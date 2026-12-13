@@ -1,0 +1,3 @@
+ALTER TABLE profiles ADD COLUMN country TEXT;
+ALTER TABLE profiles ADD COLUMN pref_countries TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE profiles ADD COLUMN langs TEXT NOT NULL DEFAULT '[]';

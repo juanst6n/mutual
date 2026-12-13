@@ -35,6 +35,26 @@ if (phase === 'main') {
   const nh = await mk('nh' + sfx, { presencial: false, virtual: true, hobbies: [] })
   check('profile without hobbies is valid (onboarding is one question)', (await nh.call('GET', 'me')).data?.profile?.hobbies?.length === 0)
   check('no session -> 401 on deck', (await new U('x').deck()).status === 401)
+
+  const geo1 = await mk('geo1' + sfx, { presencial: true, virtual: false, hobbies: ['vela'] })
+  const geo2 = await mk('geo2' + sfx, { presencial: true, virtual: false, hobbies: ['vela'] })
+  const gp = (await geo1.call('PUT', 'profile', { presencial: true, virtual: false, hobbies: ['vela'], country: 'PT', prefCountries: ['ES', 'FR'], langs: ['es', 'en'] })).status
+  check('geo: profile accepts country, preferred countries and languages', gp === 200)
+  const gm = (await geo1.call('GET', 'me')).data?.profile
+  check('geo: /me returns them', gm?.country === 'PT' && gm?.prefCountries?.join() === 'ES,FR' && gm?.langs?.join() === 'es,en')
+  check('geo: omitted fields keep their value', (await geo1.call('PUT', 'profile', { presencial: true, virtual: false, hobbies: ['vela'] })).status === 200 && (await geo1.call('GET', 'me')).data?.profile?.country === 'PT')
+  check('geo: null country clears it', (await geo1.call('PUT', 'profile', { presencial: true, virtual: false, hobbies: ['vela'], country: null })).status === 200 && (await geo1.call('GET', 'me')).data?.profile?.country === null)
+  check('geo: rejects unknown country', (await geo1.call('PUT', 'profile', { presencial: true, virtual: false, hobbies: ['vela'], country: 'XX' })).status === 400)
+  check('geo: rejects more than five preferred countries', (await geo1.call('PUT', 'profile', { presencial: true, virtual: false, hobbies: ['vela'], prefCountries: ['ES', 'FR', 'PT', 'DE', 'IT', 'AT'] })).status === 400)
+  check('geo: rejects unknown language', (await geo1.call('PUT', 'profile', { presencial: true, virtual: false, hobbies: ['vela'], langs: ['xx'] })).status === 400)
+  await geo1.call('PUT', 'profile', { presencial: true, virtual: false, hobbies: ['vela'], country: 'PT', prefCountries: ['PT'], langs: ['es'] })
+  await geo2.call('PUT', 'profile', { presencial: true, virtual: false, hobbies: ['vela'], country: 'ES', prefCountries: [], langs: ['es', 'fr'] })
+  const gd = (await geo2.deck()).data.cards.find(k => k.hobbies.join() === 'vela' && k.langs?.length === 1)
+  check('geo: card carries languages and the shared ones, never country', !!gd && gd.langs[0] === 'es' && gd.langCommon?.join() === 'es' && !/"country"|"PT"/.test(JSON.stringify(gd)))
+  const near = await geo2.call('POST', 'deck', { dids: KNOWN, near: true })
+  check('near: accepted and returns the near circle', near.status === 200 && Array.isArray(near.data.cards) && near.data.cards.length >= 1)
+  const ex = (await geo1.call('GET', 'export')).data?.profile
+  check('geo: export includes country, preferred countries and languages', ex?.country === 'PT' && ex?.pref_countries?.join() === 'PT' && ex?.langs?.join() === 'es')
   check('csrf: missing x-mutual header rejected', (await fetch(BASE + '/api/swipe', { method: 'POST', headers: { 'content-type': 'application/json', cookie: a.cookie }, body: '{}' })).status >= 400)
 
   const deckA = (await a.deck()).data

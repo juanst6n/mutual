@@ -1,4 +1,5 @@
 import { HOBBY_IDS } from './hobbies.ts'
+import { COUNTRY_BONUS, LANG_BONUS, geoError, sharedLangs } from './geo.ts'
 
 export interface Profile { presencial: boolean; virtual: boolean; hobbies: string[] }
 
@@ -17,16 +18,23 @@ export function pickVias(follows: string[], me: string, ym: string, n: number): 
   return follows.slice().sort((a, b) => fnv(`${ym}|${me}|${a}`) - fnv(`${ym}|${me}|${b}`) || (a < b ? -1 : 1)).slice(0, n)
 }
 
-export function rank<T extends { did: string; hobbies: string[] }>(me: { did: string; hobbies: string[] }, cands: T[], salt: string): T[] {
+export interface RankMe { did: string; hobbies: string[]; langs?: string[]; prefCountries?: string[] }
+export interface RankCand { did: string; hobbies: string[]; langs?: string[]; country?: string | null }
+
+export function rank<T extends RankCand>(me: RankMe, cands: T[], salt: string): T[] {
+  const pref = new Set(me.prefCountries ?? [])
+  const score = (c: T) => sharedHobbies(me.hobbies, c.hobbies).length
+    + (c.country && pref.has(c.country) ? COUNTRY_BONUS : 0)
+    + (sharedLangs(me.langs ?? [], c.langs ?? []).length ? LANG_BONUS : 0)
   return cands
-    .map(c => ({ c, n: sharedHobbies(me.hobbies, c.hobbies).length, t: fnv(`${salt}|${me.did}|${c.did}`) }))
+    .map(c => ({ c, n: score(c), t: fnv(`${salt}|${me.did}|${c.did}`) }))
     .sort((a, b) => b.n - a.n || a.t - b.t || (a.c.did < b.c.did ? -1 : 1))
     .map(x => x.c)
 }
 
-export function profileError(input: { presencial?: unknown; virtual?: unknown; hobbies?: unknown }): string | null {
+export function profileError(input: { presencial?: unknown; virtual?: unknown; hobbies?: unknown; country?: unknown; prefCountries?: unknown; langs?: unknown }): string | null {
   if (input.presencial !== true && input.virtual !== true) return 'bad_mode'
   const h = input.hobbies
   if (!Array.isArray(h) || new Set(h).size !== h.length || h.some(x => typeof x !== 'string' || !HOBBY_IDS.includes(x))) return 'bad_hobbies'
-  return null
+  return geoError(input)
 }

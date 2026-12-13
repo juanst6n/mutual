@@ -203,7 +203,7 @@ footer a{min-height:44px;display:inline-flex;align-items:center}
 .mutualtoggle small{font-size:1em;font-weight:400}
 @media (max-width:379px){.deckbar{gap:6px}.deckbar .mutualtoggle{gap:6px;padding:6px;font-size:.8rem}.deckbar .mutualtoggle input{width:40px}.restorebtn{padding:6px;font-size:.8rem}}
 @media (max-width:339px){.deckbar .mutualtoggle{font-size:.75rem;gap:6px;padding:6px 6px}.restorebtn{font-size:.75rem}}
-.restorebtn{flex:0 0 auto;width:min-content;min-width:48px;min-height:48px;padding:6px 14px;border-radius:18px;font-size:.875rem;line-height:1.15;text-align:center}
+.restorebtn{flex:0 0 auto;width:auto;white-space:nowrap;min-width:48px;min-height:48px;padding:6px 12px;border-radius:18px;font-size:.875rem;line-height:1.15;text-align:center}
 .restorebtn:disabled{opacity:.6;cursor:default}
 .mutualtoggle{display:flex;align-items:center;gap:12px;min-height:48px;margin:6px 0;padding:6px 14px;background:var(--panel);border:1px solid var(--line);border-radius:18px;font-weight:600;font-size:.95rem;cursor:pointer}
 .mutualtoggle input{width:44px;height:26px;margin:0;accent-color:var(--pink);flex:none}
@@ -347,3 +347,9 @@ footer .fbk{flex-basis:100%;font-weight:700}
 .crushtag .icon{width:16px;height:16px;stroke:#fff}
 .crushtag .icon+.icon{fill:#fff}
 @media (max-width:430px){.openrow .btn{padding-left:8px;padding-right:8px;gap:4px;font-size:.95rem}.openrow .crushbtn{flex:0 1 98px;font-size:.7rem}}
+
+.osnote{text-align:center;margin:8px 0 0}
+.psheet h3.small{margin:14px 0 6px}
+.panel select{max-width:100%}
+.deckbar .mutualtoggle small{display:block}
+.osnote a{white-space:nowrap}

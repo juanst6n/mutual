@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { daysInMonth, daysLeft, firstOfMonth, inRenewalWindow, madridMidnight, madridParts, monthlyDecision, pushDue, renewValidUntil, signupValidUntil } from '../packages/core/time.ts'
 import { HOBBIES } from '../packages/core/hobbies.ts'
 import { compatible, pickVias, profileError, rank } from '../packages/core/deck.ts'
+import { COUNTRIES, LANGS, displayName, geoError, readCodes } from '../packages/core/geo.ts'
 
 const at = (y: number, m: number, d: number, h = 12, min = 0) => madridMidnight(y, m, d) + (h * 60 + min) * 60_000
 
@@ -160,5 +161,48 @@ describe('verificadores', () => {
   it('una afición desconocida nunca muestra su código', () => {
     expect(hobbyLabel('inventada_xyz', 'es')).toBe('Otra afición')
     expect(hobbyLabel('inventada_xyz', 'en')).toBe('Other hobby')
+  })
+})
+
+describe('países e idiomas', () => {
+  it('listas sin duplicados y con nombre propio en es y en', () => {
+    expect(new Set(COUNTRIES).size).toBe(COUNTRIES.length)
+    expect(new Set(LANGS).size).toBe(LANGS.length)
+    for (const c of COUNTRIES) for (const l of ['es', 'en']) expect(displayName(c, 'region', l)).not.toBe(c)
+    for (const c of LANGS) for (const l of ['es', 'en']) expect(displayName(c, 'language', l)).not.toBe(c)
+  })
+  it('validación', () => {
+    expect(geoError({})).toBe(null)
+    expect(geoError({ country: null, prefCountries: [], langs: [] })).toBe(null)
+    expect(geoError({ country: 'ES', prefCountries: ['ES', 'FR', 'PT'], langs: ['es', 'en'] })).toBe(null)
+    expect(geoError({ country: 'XX' })).toBe('bad_country')
+    expect(geoError({ country: 'es' })).toBe('bad_country')
+    expect(geoError({ prefCountries: ['ES', 'ES'] })).toBe('bad_countries')
+    expect(geoError({ prefCountries: ['ES', 'FR', 'PT', 'DE', 'IT', 'AT'] })).toBe('bad_countries')
+    expect(geoError({ prefCountries: 'ES' })).toBe('bad_countries')
+    expect(geoError({ langs: ['es', 'en', 'fr', 'de', 'it', 'pt', 'ca'] })).toBe('bad_langs')
+    expect(geoError({ langs: ['xx'] })).toBe('bad_langs')
+    expect(profileError({ presencial: true, hobbies: [], country: 'ES', langs: ['es'] })).toBe(null)
+    expect(profileError({ presencial: true, hobbies: [], langs: ['xx'] })).toBe('bad_langs')
+  })
+  it('lectura tolerante de datos guardados', () => {
+    expect(readCodes('["ES","zz",3]', 'country')).toEqual(['ES'])
+    expect(readCodes('no json', 'lang')).toEqual([])
+    expect(readCodes(null, 'lang')).toEqual([])
+  })
+  it('el país prioritario y el idioma común suben posiciones sin dominar a las aficiones', () => {
+    const me = { did: 'me', hobbies: ['cine', 'yoga', 'surf'], langs: ['es'], prefCountries: ['PT'] }
+    const cs = [
+      { did: 'a', hobbies: ['cine', 'yoga', 'surf'], langs: [], country: 'FR' },
+      { did: 'b', hobbies: ['cine'], langs: ['en'], country: 'PT' },
+      { did: 'c', hobbies: [], langs: ['es'], country: 'ES' },
+      { did: 'd', hobbies: [], langs: [], country: null }
+    ]
+    expect(rank(me, cs, 's').map(x => x.did)).toEqual(['a', 'b', 'c', 'd'])
+    expect(rank({ did: 'me', hobbies: [] }, cs, 's').length).toBe(4)
+    const solo = rank({ did: 'me', hobbies: [], prefCountries: ['PT'] }, [cs[3]!, cs[1]!], 's')
+    expect(solo[0]!.did).toBe('b')
+    const lang = rank({ did: 'me', hobbies: [], langs: ['es'] }, [cs[3]!, cs[2]!], 's')
+    expect(lang[0]!.did).toBe('c')
   })
 })

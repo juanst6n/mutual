@@ -2,6 +2,13 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.33 (2026-12-13)
+
+- Deck: "Close circle only" replaces "Mutuals only". It shows people you follow, people who follow you and their close connections, and leaves out people outside your Bluesky surroundings.
+- Languages you want to communicate in (up to 6): shown on cards and matches, and people who share a language with you are ranked slightly higher.
+- Country you present yourself from (optional, shown to nobody) and up to 5 countries you want to see first (optional, private). They only change the order of the deck, they never hide anyone. Stored in `profiles` (migration `0010_paises_idiomas.sql`) and deleted with the profile.
+- Settings: the duplicated interface-language selector is gone (the ES/EN switch in the header remains), "Spaces for groups (coming soon)" placeholder and an open source licence line.
+
 ## 0.32 (2026-12-13)
 
 - Alerts: news items are now sorted by date, newest first (timestamps of earlier entries were wrong), and the release note carries its own entry.

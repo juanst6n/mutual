@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { COUNTRIES, LANGS, MAX_LANGS, MAX_PREF_COUNTRIES, displayName } from '../../../packages/core/geo.ts'
 import { NEWS, NEWS_DEFAULT_SEEN, type NewsItem } from '../../../packages/core/news.ts'
 import { api, ApiError, fetchPosts, type PostsResult, enablePush, feedbackHref, testPush, fmtDate, followsPage, searchPeople, pickedKey, type Person, Icon, loadGraph, relFor, type Rel, Logo, madridYm, profilesFor, publicProfile, reducedMotion, storage, useAction, useApp } from './app.tsx'
 import { HOBBIES } from '../../../packages/core/hobbies.ts'
@@ -49,6 +50,24 @@ export const LegalLinks = () => {
 export const MutualToggle = ({ on, disabled, onChange }: { on: boolean; disabled?: boolean; onChange: (v: boolean) => void }) => {
   const { t } = useApp()
   return <label className="mutualtoggle"><input type="checkbox" role="switch" checked={on} disabled={disabled} onChange={e => onChange(e.target.checked)} /><span>{t('mutualOnly')} <small>{t('mutualOnlyHint')}</small></span></label>
+}
+
+export const NearToggle = ({ on, disabled, onChange }: { on: boolean; disabled?: boolean; onChange: (v: boolean) => void }) => {
+  const { t } = useApp()
+  return <label className="mutualtoggle"><input type="checkbox" role="switch" checked={on} disabled={disabled} onChange={e => onChange(e.target.checked)} /><span>{t('nearOnly')} <small>{t('nearOnlyHint')}</small></span></label>
+}
+
+export function CodePicker({ title, hint, options, value, max, kind, onChange }: { title: string; hint: string; options: string[]; value: string[]; max: number; kind: 'region' | 'language'; onChange: (v: string[]) => void }) {
+  const { t, locale } = useApp()
+  const rest = useMemo(() => options.filter(c => !value.includes(c)).map(c => [c, displayName(c, kind, locale)] as const).sort((a, b) => a[1].localeCompare(b[1], locale)), [options, value, kind, locale])
+  return (
+    <fieldset>
+      <legend>{title}</legend>
+      <p className="muted small">{hint}</p>
+      {!!value.length && <div className="chips">{value.map(c => <Pill key={c} on label={`${t('removeItem')}: ${displayName(c, kind, locale)}`} onClick={() => onChange(value.filter(x => x !== c))}>{displayName(c, kind, locale)}</Pill>)}</div>}
+      {value.length < max && <select aria-label={title} value="" onChange={e => { if (e.target.value) onChange([...value, e.target.value]) }}><option value="">{t('addPlaceholder')}</option>{rest.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select>}
+    </fieldset>
+  )
 }
 
 export function LegalPage({ page }: { page: Page }) {
@@ -307,6 +326,7 @@ export function HobbySheet({ card, onClose }: { card: any; onClose: () => void }
           </div>
           <p className="muted small">{hobbySummary(card, t)}</p>
           <ul className="hobchips">{list.map(h => { const sh = card.common.includes(h); return <li key={h} className={sh ? 'shared' : ''}>{sh && <Icon name="check" />}{hobbyName(h, locale)}{sh && <span className="sr"> ({t('inCommon')})</span>}</li> })}</ul>
+          {!!card.langs?.length && <><h3 className="small">{t('langsCard')}</h3><ul className="hobchips">{(card.langs as string[]).map(l => { const sh = card.langCommon?.includes(l); return <li key={l} className={sh ? 'shared' : ''}>{sh && <Icon name="check" />}{displayName(l, 'language', locale)}{sh && <span className="sr"> ({t('inCommon')})</span>}</li> })}</ul></>}
         </div>
       </div>
     </div>
@@ -386,7 +406,7 @@ export function Deck({ onMatch }: { onMatch: (did: string) => void }) {
   const ym = madridYm()
   const discards = useRef<Set<string>>(new Set())
   const [pushAsk, setPushAsk] = useState(() => !storage.get('pushAsked'))
-  const [mutualOnly, setMutualOnly] = useState(() => storage.get('mutualOnly') === '1')
+  const [nearOnly, setNearOnly] = useState(() => storage.get('nearOnly') === '1')
   const [prof, setProf] = useState<any>(null)
   const [hob, setHob] = useState<any>(null)
   useEffect(() => {
@@ -394,13 +414,13 @@ export function Deck({ onMatch }: { onMatch: (did: string) => void }) {
   }, [])
   const saveDiscards = () => storage.set('discards', JSON.stringify({ ym, ids: [...discards.current] }))
 
-  const load = async (mutual = mutualOnly) => {
+  const load = async (near = nearOnly) => {
     if (busyRef.current) return
     busyRef.current = true
     setCards([]); setState('loading')
     try {
       const graph = await loadGraph(me.did)
-      const r = await api<any>('deck', 'POST', mutual ? { dids: graph.mutualCands, mutual: true } : { dids: graph.dids, nf: graph.nf, second: graph.second })
+      const r = await api<any>('deck', 'POST', { dids: graph.dids, nf: graph.nf, second: graph.second, ...(near ? { near: true } : {}) })
       const got = r.cards.filter((c: any) => !discards.current.has(c.cid))
       const first = await profilesFor(got.slice(0, 25).map((c: any) => c.did))
       setCards(got.map((c: any) => ({ ...c, profile: first.get(c.did) }))); setState(got.length ? 'ready' : 'empty')
@@ -477,13 +497,13 @@ export function Deck({ onMatch }: { onMatch: (did: string) => void }) {
       {!storage.get('peopleSeen') && <a className="btn ghost addhob" href="#/people">{t('peopleCta')}</a>}
       {!me.profile.hobbies.length && <a className="btn ghost addhob" href="#/settings">{t('addHobbies')}</a>}
       <div className="deckbar">
-        <MutualToggle on={mutualOnly} disabled={state === 'loading'} onChange={v => { setMutualOnly(v); storage.set('mutualOnly', v ? '1' : '0'); load(v) }} />
+        <NearToggle on={nearOnly} disabled={state === 'loading'} onChange={v => { setNearOnly(v); storage.set('nearOnly', v ? '1' : '0'); load(v) }} />
         <button type="button" className="restorebtn" disabled={state === 'loading'} onClick={() => { discards.current = new Set(); saveDiscards(); load() }}>{t('restoreCards')}</button>
       </div>
       <div className="stack">
         {view.slice().reverse().map(c => <Card key={c.cid} card={c} top={c === view[0]} onDecide={decide} fling={fling} onProfile={setProf} onHobbies={setHob} />)}
         {state === 'loading' && !cards.length && <div className="empty"><Shuffle /><p>{t('loading')}</p></div>}
-        {state === 'empty' && <div className="empty"><div className="orbs small" aria-hidden="true"><i className="o1" /><i className="o2" /></div><h2>{t('deckEmpty')}</h2><p className="muted">{t(mutualOnly ? 'deckEmptyMutual' : 'deckEmptyText')}</p><p className="muted small"><strong>{t('fewProfiles')}.</strong> {t('fewProfilesText')}</p><button onClick={() => load()}>{t('deckRefresh')}</button></div>}
+        {state === 'empty' && <div className="empty"><div className="orbs small" aria-hidden="true"><i className="o1" /><i className="o2" /></div><h2>{t('deckEmpty')}</h2><p className="muted">{t(nearOnly ? 'deckEmptyNear' : 'deckEmptyText')}</p><p className="muted small"><strong>{t('fewProfiles')}.</strong> {t('fewProfilesText')}</p><button onClick={() => load()}>{t('deckRefresh')}</button></div>}
         {state === 'limit' && <div className="empty"><h2>{t('dailyLimit')}</h2></div>}
         {state === 'offline' && <div className="empty"><h2>{t('offline')}</h2><button onClick={() => load()}>{t('deckRefresh')}</button></div>}
         {state === 'failed' && <div className="empty"><h2>{t('err_graph_unavailable')}</h2><button onClick={() => load()}>{t('deckRefresh')}</button></div>}
@@ -533,6 +553,7 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
               {ed.sel.length >= 2 && <p className="muted small">{t('actsMax')}</p>}
               <div className="row"><button className="primary" disabled={busy} onClick={() => act(async () => { await api('match/acts', 'PUT', { did: m.did, acts: ed.sel }); setEd(null); setDone(t('actsSaved')); load() })}>{t('actsSave')}</button><button className="ghost" onClick={() => setEd(null)}>{t('cancel')}</button></div>
             </div>}
+          {!!m.langs?.length && <p className="muted small">{t('langsCard')}: {(m.langs as string[]).map(l => displayName(l, 'language', locale)).join(', ')}</p>}
           <p className="muted small">{t('dmNote')} {fmtDate(m.at, locale)}</p>
           <div className="row">
             <button className="ghost" disabled={busy} onClick={() => confirm(t('unmatchConfirm')) && act(async () => { await api('match', 'DELETE', { did: m.did }); setDone(t('unmatched')); load() })}>{t('unmatch')}</button>
@@ -550,11 +571,15 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
 }
 
 export function Settings() {
-  const { t, locale, setLocale, me, reload, config } = useApp()
+  const { t, locale, me, reload, config } = useApp()
   const p = me.profile
   const [pr, setPr] = useState(p.presencial)
   const [vi, setVi] = useState(p.virtual)
   const [h, setH] = useState<string[]>(p.hobbies)
+  const [country, setCountry] = useState<string>(p.country ?? '')
+  const [prefC, setPrefC] = useState<string[]>(p.prefCountries ?? [])
+  const [langs, setLangs] = useState<string[]>(p.langs ?? [])
+  const countries = useMemo(() => COUNTRIES.map(c => [c, displayName(c, 'region', locale)] as const).sort((a, b) => a[1].localeCompare(b[1], locale)), [locale])
   const [msg, setMsg] = useState('')
   const [busy, act] = useAction()
   const days = me.window.daysLeft
@@ -583,7 +608,14 @@ export function Settings() {
         <h2>{t('editProfile')}</h2>
         <ModePicker presencial={pr} virtual={vi} onChange={(a, b) => { setPr(a); setVi(b) }} />
         <HobbyPicker value={h} onChange={setH} />
-        <button className="primary" disabled={busy || (!pr && !vi)} onClick={() => act(async () => { await api('profile', 'PUT', { presencial: pr, virtual: vi, hobbies: h }); await reload(); setMsg(t('saved')) })}>{t('save')}</button>
+        <CodePicker title={t('langsTitle')} hint={t('langsHint', { n: MAX_LANGS })} options={LANGS} value={langs} max={MAX_LANGS} kind="language" onChange={setLangs} />
+        <fieldset>
+          <legend>{t('countryTitle')}</legend>
+          <p className="muted small">{t('countryHint')}</p>
+          <select aria-label={t('countryTitle')} value={country} onChange={e => setCountry(e.target.value)}><option value="">{t('countryNone')}</option>{countries.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select>
+        </fieldset>
+        <CodePicker title={t('prefCountriesTitle')} hint={t('prefCountriesHint', { n: MAX_PREF_COUNTRIES })} options={COUNTRIES} value={prefC} max={MAX_PREF_COUNTRIES} kind="region" onChange={setPrefC} />
+        <button className="primary" disabled={busy || (!pr && !vi)} onClick={() => act(async () => { await api('profile', 'PUT', { presencial: pr, virtual: vi, hobbies: h, country: country || null, prefCountries: prefC, langs }); await reload(); setMsg(t('saved')) })}>{t('save')}</button>
       </section>
       <section className="panel">
         <h2>{t('wideSetting')}</h2>
@@ -614,8 +646,8 @@ export function Settings() {
         </div>
       </section>}
       <section className="panel">
-        <h2>{t('language')}</h2>
-        <div className="row">{(['es', 'en'] as const).map(l => <button key={l} aria-pressed={l === locale} className={l === locale ? 'primary' : ''} onClick={() => setLocale(l)}>{l === 'es' ? 'Español' : 'English'}</button>)}</div>
+        <h2>{t('groupsTitle')}</h2>
+        <p className="muted">{t('groupsText')}</p>
       </section>
       <section className="panel">
         <div className="row">
@@ -628,6 +660,7 @@ export function Settings() {
         <button className="danger" disabled={busy} onClick={() => confirm(t('deleteWarn')) && act(async () => { await api('profile', 'DELETE'); location.hash = ''; await reload() })}>{t('deleteProfile')}</button>
       </section>
       <LegalLinks />
+      <p className="muted small osnote">{t('openSource')} <a href="https://github.com/juanst6n/mutual/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">AGPL-3.0-or-later</a>.</p>
       <p className="appver" aria-label={`Version ${APP_VERSION}`}>v{APP_VERSION}</p>
     </main>
   )
