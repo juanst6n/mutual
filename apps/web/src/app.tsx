@@ -57,6 +57,7 @@ const ICONS: Record<string, ReactNode> = {
   external: <path d="M14 4h6v6M20 4 10 14M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />,
   more: <path d="M5 12h.01M12 12h.01M19 12h.01" />,
   chevron: <path d="M9 6l6 6-6 6" />,
+  pin: <><path d="M9 3h6l-1 6 3 3H7l3-3-1-6Z" /><path d="M12 12v9" /></>,
   bell: <><path d="M6 17v-6a6 6 0 0 1 12 0v6l1.5 2h-15L6 17Z" /><path d="M10 21a2 2 0 0 0 4 0" /></>
 }
 export const Icon = ({ name, filled }: { name: keyof typeof ICONS | string; filled?: boolean }) =>

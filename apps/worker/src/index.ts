@@ -340,9 +340,12 @@ route('GET', '/api/matches', async ({ env, me, now, wait }) => {
   const modes = new Map<string, { presencial: number; virtual: number; hobbies: string }>()
   if (rows.length) for (const r of await all<{ did: string; presencial: number; virtual: number; hobbies: string }>(env.DB, 'SELECT did,presencial,virtual,hobbies FROM profiles WHERE did IN (SELECT value FROM json_each(?))', JSON.stringify(rows.map(r => r.o)))) modes.set(r.did, r)
   const myH: string[] = mine ? JSON.parse(mine.hobbies) : []
+  const cr = await all<{ did: string; other: string }>(env.DB, 'SELECT did,other FROM crush WHERE did=?1 OR other=?1', me.did)
+  const myCrush = cr.find(x => x.did === me.did)?.other ?? null
+  const crushedBy = new Set(cr.filter(x => x.other === me.did).map(x => x.did))
   const acts = new Map<string, string[]>()
   for (const r of await all<{ did: string; other: string; acts: string }>(env.DB, 'SELECT did,other,acts FROM match_acts WHERE did=?1 OR other=?1', me.did)) acts.set(r.did + '>' + r.other, JSON.parse(r.acts))
-  return json(rows.map(r => { const o = modes.get(r.o); const oh: string[] = o ? JSON.parse(o.hobbies) : []; return { acts: acts.get(r.o + '>' + me.did) ?? [], myActs: acts.get(me.did + '>' + r.o) ?? [], hobbies: oh, common: sharedHobbies(myH, oh), did: r.o, at: r.created_at, verified: vmap.get(r.o) ?? null, presencial: !!(o?.presencial && mine?.presencial), virtual: !!(o?.virtual && mine?.virtual) } }))
+  return json(rows.map(r => { const o = modes.get(r.o); const oh: string[] = o ? JSON.parse(o.hobbies) : []; return { crush: myCrush === r.o, crushMutual: myCrush === r.o && crushedBy.has(r.o), acts: acts.get(r.o + '>' + me.did) ?? [], myActs: acts.get(me.did + '>' + r.o) ?? [], hobbies: oh, common: sharedHobbies(myH, oh), did: r.o, at: r.created_at, verified: vmap.get(r.o) ?? null, presencial: !!(o?.presencial && mine?.presencial), virtual: !!(o?.virtual && mine?.virtual) } }).sort((x, y) => +y.crushMutual - +x.crushMutual))
 })
 
 async function requireMatch(env: Env, me: string, other: unknown) {
@@ -355,9 +358,21 @@ async function requireMatch(env: Env, me: string, other: unknown) {
 route('DELETE', '/api/match', async ({ env, req, me }) => {
   const other = await requireMatch(env, me.did, (await body(req)).did)
   const [a, c] = pair(me.did, other)
-  await env.DB.batch([stmt(env.DB, 'DELETE FROM matches WHERE did_a=? AND did_b=?', a, c), stmt(env.DB, 'DELETE FROM match_acts WHERE (did=?1 AND other=?2) OR (did=?2 AND other=?1)', me.did, other)])
+  await env.DB.batch([stmt(env.DB, 'DELETE FROM matches WHERE did_a=? AND did_b=?', a, c), stmt(env.DB, 'DELETE FROM crush WHERE (did=?1 AND other=?2) OR (did=?2 AND other=?1)', me.did, other), stmt(env.DB, 'DELETE FROM match_acts WHERE (did=?1 AND other=?2) OR (did=?2 AND other=?1)', me.did, other)])
   return ok()
 })
+
+route('PUT', '/api/crush', async ({ env, req, me, now }) => {
+  const other = await requireMatch(env, me.did, (await body(req)).did)
+  await limit(env, 'crush:' + me.did, 40, DAY)
+  const prev = await first<{ other: string }>(env.DB, 'SELECT other FROM crush WHERE did=?', me.did)
+  await run(env.DB, 'INSERT INTO crush(did,other,updated_at) VALUES(?,?,?) ON CONFLICT(did) DO UPDATE SET other=excluded.other,updated_at=excluded.updated_at', me.did, other, now)
+  const mutual = !!(await first(env.DB, 'SELECT 1 x FROM crush WHERE did=? AND other=?', other, me.did))
+  if (mutual && prev?.other !== other) await Promise.all([addAlert(env, other, 'crush', now, me.did), addAlert(env, me.did, 'crush', now, other)])
+  return json({ mutual })
+})
+
+route('DELETE', '/api/crush', async ({ env, me }) => { await run(env.DB, 'DELETE FROM crush WHERE did=?', me.did); return ok() })
 
 route('PUT', '/api/match/acts', async ({ env, req, me, now }) => {
   const b = await body(req)
@@ -379,6 +394,7 @@ route('POST', '/api/block', async ({ env, req, me }) => {
     stmt(env.DB, 'INSERT OR IGNORE INTO blocks VALUES(?,?)', me.did, await hmac(env.HMAC_SECRET, 'blk', me.did, other)),
     stmt(env.DB, 'DELETE FROM matches WHERE did_a=? AND did_b=?', a, c),
     stmt(env.DB, 'DELETE FROM match_acts WHERE (did=?1 AND other=?2) OR (did=?2 AND other=?1)', me.did, other),
+    stmt(env.DB, 'DELETE FROM crush WHERE (did=?1 AND other=?2) OR (did=?2 AND other=?1)', me.did, other),
     stmt(env.DB, 'DELETE FROM swipes WHERE (owner_did=? AND huella=?) OR (owner_did=? AND huella=?)', me.did, await hmac(env.HMAC_SECRET, 'sw', me.did, other), other, await hmac(env.HMAC_SECRET, 'sw', other, me.did))
   ])
   return ok()
@@ -454,7 +470,7 @@ async function erase(env: Env, did: string) {
   const partners = await all<{ p: string }>(env.DB, 'SELECT did_b p FROM matches WHERE did_a=?1 UNION SELECT did_a FROM matches WHERE did_b=?1', did)
   for (const r of partners) await addAlert(env, r.p, 'gone', now)
   await env.DB.batch([
-    stmt(env.DB, 'DELETE FROM alerts WHERE did=?', did), stmt(env.DB, 'DELETE FROM match_acts WHERE did=?1 OR other=?1', did),
+    stmt(env.DB, 'DELETE FROM alerts WHERE did=?', did), stmt(env.DB, 'DELETE FROM match_acts WHERE did=?1 OR other=?1', did), stmt(env.DB, 'DELETE FROM crush WHERE did=?1 OR other=?1', did),
     stmt(env.DB, 'DELETE FROM profiles WHERE did=?', did), stmt(env.DB, 'DELETE FROM swipes WHERE owner_did=?', did),
     stmt(env.DB, 'DELETE FROM blocks WHERE owner_did=?', did), stmt(env.DB, 'DELETE FROM matches WHERE did_a=?1 OR did_b=?1', did),
     stmt(env.DB, 'DELETE FROM sessions WHERE did=?', did)
@@ -512,10 +528,11 @@ export async function purgePass(env: Env, now: number) {
     stmt(env.DB, 'DELETE FROM blocks WHERE owner_did NOT IN (SELECT did FROM profiles)'),
     stmt(env.DB, 'DELETE FROM matches WHERE did_a NOT IN (SELECT did FROM profiles) OR did_b NOT IN (SELECT did FROM profiles)'),
     stmt(env.DB, 'DELETE FROM swipes WHERE owner_did NOT IN (SELECT did FROM profiles)'),
-    stmt(env.DB, 'DELETE FROM match_acts WHERE did NOT IN (SELECT did FROM profiles) OR other NOT IN (SELECT did FROM profiles)')
+    stmt(env.DB, 'DELETE FROM match_acts WHERE did NOT IN (SELECT did FROM profiles) OR other NOT IN (SELECT did FROM profiles)'),
+    stmt(env.DB, 'DELETE FROM crush WHERE did NOT IN (SELECT did FROM profiles) OR other NOT IN (SELECT did FROM profiles)')
   ])
   if (reset) {
-    await env.DB.batch([stmt(env.DB, 'DELETE FROM swipes'), stmt(env.DB, 'DELETE FROM matches'), stmt(env.DB, 'UPDATE profiles SET push_pend=0'), stmt(env.DB, 'UPDATE reports SET reporter_did=NULL'), stmt(env.DB, 'DELETE FROM match_acts'), stmt(env.DB, "DELETE FROM alerts WHERE kind='match'"), stmt(env.DB, "INSERT OR REPLACE INTO meta VALUES('last_reset',?)", ym)])
+    await env.DB.batch([stmt(env.DB, 'DELETE FROM swipes'), stmt(env.DB, 'DELETE FROM matches'), stmt(env.DB, 'UPDATE profiles SET push_pend=0'), stmt(env.DB, 'UPDATE reports SET reporter_did=NULL'), stmt(env.DB, 'DELETE FROM match_acts'), stmt(env.DB, 'DELETE FROM crush'), stmt(env.DB, "DELETE FROM alerts WHERE kind='match'"), stmt(env.DB, "INSERT OR REPLACE INTO meta VALUES('last_reset',?)", ym)])
     return { reset: true }
   }
   return { reset: false }

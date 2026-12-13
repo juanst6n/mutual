@@ -332,3 +332,18 @@ footer .fbk{flex-basis:100%;font-weight:700}
 .acts .hobchips{margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px;list-style:none}
 .acts.theirs .hobchips li{background:#ffe3a3;color:#3a2a00;border-radius:999px;padding:4px 10px;font-weight:700;font-size:.85rem}
 .acts.mine .hobchips li{background:color-mix(in srgb,var(--pink) 14%,transparent);color:var(--pink-d);border-radius:999px;padding:4px 10px;font-weight:700;font-size:.85rem}
+
+.openrow{flex-wrap:wrap}
+.openrow .btn{flex:1 1 96px}
+.openrow .crushbtn{flex:0 1 112px;flex-direction:row;gap:6px;line-height:1.1;font-size:.74rem;font-weight:800;text-transform:uppercase;letter-spacing:.02em;text-align:center;background:var(--panel);color:var(--ink);border:2px solid color-mix(in srgb,var(--pink) 45%,#fff);padding:6px 10px;min-height:44px}
+.openrow .crushbtn .icon{width:18px;height:18px;flex:none;stroke:var(--pink);fill:none}
+.openrow .crushbtn.on{background:linear-gradient(135deg,#ff4d9d,#d1157a);color:#fff;border-color:#d1157a}
+.openrow .crushbtn.on .icon{stroke:#fff;fill:#fff}
+.modeact{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 0;min-width:0}
+.modeact .mtags{flex-direction:column;align-items:flex-start;margin:0;gap:6px}
+.modeact .actbtn{flex:0 1 auto;margin:0;min-width:0}
+.match.crushmutual{border:3px solid #ff0a78;box-shadow:0 0 0 4px rgba(255,10,120,.18),0 12px 32px rgba(255,10,120,.3)}
+.crushtag{display:inline-flex;align-items:center;gap:6px;margin:0 0 10px;padding:4px 12px;border-radius:999px;background:#ff0a78;color:#fff;font-weight:800;font-size:.8rem;text-transform:uppercase;letter-spacing:.03em}
+.crushtag .icon{width:16px;height:16px;stroke:#fff}
+.crushtag .icon+.icon{fill:#fff}
+@media (max-width:430px){.openrow .btn{padding-left:8px;padding-right:8px;gap:4px;font-size:.95rem}.openrow .crushbtn{flex:0 1 98px;font-size:.7rem}}

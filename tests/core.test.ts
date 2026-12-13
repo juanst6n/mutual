@@ -102,7 +102,7 @@ describe('mazo', () => {
     expect(profileError({ virtual: true, presencial: true, hobbies: ['cine', 'yoga'] })).toBe(null)
   })
   it('lista cerrada sin etiquetas sensibles', () => {
-    expect(HOBBIES.length).toBe(42)
+    expect(HOBBIES.length).toBe(47)
     for (const id of ['futbol', 'baloncesto', 'tenis', 'padel']) expect(HOBBIES.some(h => h[0] === id)).toBe(true)
     expect(new Set(HOBBIES.map(h => h[0])).size).toBe(HOBBIES.length)
     const text = HOBBIES.map(h => h.join(' ')).join(' ').toLowerCase()

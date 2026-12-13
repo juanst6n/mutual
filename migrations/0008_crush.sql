@@ -1,0 +1,2 @@
+CREATE TABLE crush (did TEXT PRIMARY KEY, other TEXT NOT NULL, updated_at INTEGER NOT NULL) WITHOUT ROWID;
+CREATE INDEX crush_other ON crush(other);

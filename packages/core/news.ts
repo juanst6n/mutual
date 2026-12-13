@@ -1,5 +1,6 @@
 export interface NewsItem { v: number; at: number; es: string; en: string }
 export const NEWS: NewsItem[] = [
+  { v: 30, at: Date.UTC(2026, 11, 13, 17), es: 'Nuevo «Hazlo crush» en Coincidencias: elige a una persona y, si ella también te elige, vuestras tarjetas quedan fijadas arriba. Nueva afición: chatear.', en: 'New "Set as crush" in Matches: pick one person and, if they pick you too, your cards are pinned at the top. New hobby: chatting.' },
   { v: 29, at: Date.UTC(2026, 11, 13, 21), es: 'En Coincidencias puedes proponer una o dos actividades para compartir con esa persona, y ella verá cuáles has elegido.', en: 'In Matches you can suggest one or two activities to share with that person, and they will see which ones you picked.' },
   { v: 28, at: Date.UTC(2026, 11, 13, 18), es: 'Nueva sección Alertas con tus avisos, y una animación de carga nueva.', en: 'New Alerts section with your notices, and a new loading animation.' },
   { v: 27, at: Date.UTC(2026, 11, 13, 14), es: 'Las fichas muestran si esa persona te sigue y si os seguís.', en: 'Cards now show whether that person follows you and whether you follow each other.' },

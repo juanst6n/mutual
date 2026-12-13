@@ -2,6 +2,12 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.30 (2026-12-13)
+
+- "Set as crush": from Matches you can pick one match as your crush (one at a time, changeable). It stays secret unless the other person picks you too; then both cards are pinned first with a bold pink border and both get an alert. Stored in `crush` (migration `0008_crush.sql`), deleted on unmatch, block, profile deletion and every 1st.
+- New hobbies: chatting, fishing, nudism, mountains, van life.
+- Matches card layout: the crush button sits next to the profile buttons, and the modes and "Suggest an activity" share one row.
+
 ## 0.29 (2026-12-13)
 
 - Matches: you can suggest one or two activities to share with a match (optional). The other person sees them in their matches list and gets an alert. Stored in `match_acts` (migration `0007_actividades.sql`), deleted on unmatch, block, profile deletion and every 1st.

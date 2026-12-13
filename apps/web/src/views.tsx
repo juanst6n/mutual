@@ -155,7 +155,7 @@ export function RelTag({ rel }: { rel: Rel | null }) {
   return <span className={`relt ${rel}`} role="img" aria-label={t(`${k}Long` as Key)}>{t(k as Key)}</span>
 }
 
-export function Reveal({ did, compact, verified, hobbies, common, rel }: { did: string; compact?: boolean; rel?: Rel | null; verified?: { label: string; handle: string } | null; hobbies?: string[]; common?: string[] }) {
+export function Reveal({ did, compact, verified, hobbies, common, rel, extra }: { did: string; compact?: boolean; extra?: ReactNode; rel?: Rel | null; verified?: { label: string; handle: string } | null; hobbies?: string[]; common?: string[] }) {
   const { t } = useApp()
   const [p, setP] = useState<any>(undefined)
   const [open, setOpen] = useState(false)
@@ -173,7 +173,7 @@ export function Reveal({ did, compact, verified, hobbies, common, rel }: { did: 
       </div>
       {open && <ProfileSheet card={{ did, profile: p || undefined, verified }} onClose={() => setOpen(false)} />}
       {hob && !!hobbies && <HobbySheet card={{ did, profile: p || undefined, hobbies, common: common ?? [] }} onClose={() => setHob(false)} />}
-      <div className="openrow"><a className="btn mubtn" aria-label={t('openMuLabel')} href={`https://mu.social/profile/${p?.handle || did}`} target="_blank" rel="noopener noreferrer"><Icon name="external" />{t('openMu')}</a><a className="btn bskybtn" aria-label={t('openBlueskyLabel')} href={`https://bsky.app/profile/${did}`} target="_blank" rel="noopener noreferrer"><Icon name="external" />{t('openBluesky')}</a></div>
+      <div className="openrow"><a className="btn mubtn" aria-label={t('openMuLabel')} href={`https://mu.social/profile/${p?.handle || did}`} target="_blank" rel="noopener noreferrer"><Icon name="external" />{t('openMu')}</a><a className="btn bskybtn" aria-label={t('openBlueskyLabel')} href={`https://bsky.app/profile/${did}`} target="_blank" rel="noopener noreferrer"><Icon name="external" />{t('openBluesky')}</a>{extra}</div>
       {!!hobbies && !compact && <button type="button" className="hobbtn light" aria-haspopup="dialog" aria-label={`${hobbySummary({ hobbies, common: common ?? [] }, t)}. ${t('seeHobbies')}`} onClick={() => setHob(true)}><span>{hobbies.length ? hobbySummary({ hobbies, common: common ?? [] }, t) : t('noHobbies')}</span><Icon name="chevron" /></button>}
     </div>
   )
@@ -514,19 +514,25 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
       {done && <p role="status" className="notice">{done}</p>}
       {list && !list.length && <div className="empty inline"><div className="orbs small" aria-hidden="true"><i className="o1" /><i className="o2" /></div><h2>{t('noMatches')}</h2><p className="muted">{t('noMatchesText')}</p></div>}
       {list?.map(m => (
-        <article className="match" key={m.did}>
-          <Reveal did={m.did} verified={m.verified} hobbies={m.hobbies} common={m.common} rel={rel(m.did)} />
+        <article className={m.crushMutual ? 'match crushmutual' : 'match'} key={m.did}>
+          {m.crushMutual && <p className="crushtag"><Icon name="pin" /><Icon name="heart" />{t('crushMutual')}</p>}
+          <Reveal did={m.did} verified={m.verified} hobbies={m.hobbies} common={m.common} rel={rel(m.did)} extra={<button type="button" className={m.crush ? 'btn crushbtn on' : 'btn crushbtn'} aria-pressed={!!m.crush} disabled={busy} onClick={() => {
+            if (m.crush) { if (confirm(t('crushRemove'))) act(async () => { await api('crush', 'DELETE'); setDone(t('crushRemoved')); load() }); return }
+            if (!confirm(t(list.some(x => x.crush) ? 'crushSwap' : 'crushAsk'))) return
+            act(async () => { const r = await api<{ mutual: boolean }>('crush', 'PUT', { did: m.did }); setDone(t(r.mutual ? 'crushMutualNow' : 'crushSaved')); load() })
+          }}><Icon name="heart" /><span>{t(m.crush ? 'crushOn' : 'crushSet')}</span></button>} />
+          <div className="modeact">
           {(m.presencial || m.virtual) && <p className="mtags">{m.presencial && <span><Icon name="person" />{t('presencial')}</span>}{m.virtual && <span><Icon name="globe" />{t('virtual')}</span>}</p>}
+          {!(ed && ed.did === m.did) && !!m.hobbies?.length && <button type="button" className="ghost actbtn" onClick={() => setEd({ did: m.did, sel: m.myActs ?? [] })}>{t(m.myActs?.length ? 'actsChange' : 'actsPick')}</button>}
+          </div>
           {!!m.acts?.length && <div className="acts theirs"><span className="small">{t('actsTheirs')}</span><ul className="hobchips">{m.acts.map((h: string) => <li key={h} className={m.common.includes(h) ? 'shared' : ''}>{hobbyName(h, lc)}</li>)}</ul></div>}
           {!!m.myActs?.length && !(ed && ed.did === m.did) && <div className="acts mine"><span className="small">{t('actsMine')}</span><ul className="hobchips">{m.myActs.map((h: string) => <li key={h}>{hobbyName(h, lc)}</li>)}</ul></div>}
-          {ed && ed.did === m.did
-            ? <div className="panel inner">
+          {ed && ed.did === m.did && <div className="panel inner">
               <p className="muted small">{t('actsHelp')}</p>
               <div className="chips">{[...m.hobbies as string[]].sort((x, y) => +m.common.includes(y) - +m.common.includes(x)).map(h => { const on = ed.sel.includes(h); return <Pill key={h} on={on} onClick={() => setEd({ did: m.did, sel: on ? ed.sel.filter(x => x !== h) : ed.sel.length < 2 ? [...ed.sel, h] : ed.sel })}>{hobbyName(h, lc)}</Pill> })}</div>
               {ed.sel.length >= 2 && <p className="muted small">{t('actsMax')}</p>}
               <div className="row"><button className="primary" disabled={busy} onClick={() => act(async () => { await api('match/acts', 'PUT', { did: m.did, acts: ed.sel }); setEd(null); setDone(t('actsSaved')); load() })}>{t('actsSave')}</button><button className="ghost" onClick={() => setEd(null)}>{t('cancel')}</button></div>
-            </div>
-            : !!m.hobbies?.length && <p><button className="ghost" onClick={() => setEd({ did: m.did, sel: m.myActs ?? [] })}>{t(m.myActs?.length ? 'actsChange' : 'actsPick')}</button></p>}
+            </div>}
           <p className="muted small">{t('dmNote')} {fmtDate(m.at, locale)}</p>
           <div className="row">
             <button className="ghost" disabled={busy} onClick={() => confirm(t('unmatchConfirm')) && act(async () => { await api('match', 'DELETE', { did: m.did }); setDone(t('unmatched')); load() })}>{t('unmatch')}</button>
@@ -816,9 +822,10 @@ type AlertItem = { key: string; at: number; unread: boolean; kind: string; ref?:
 function AlertRow({ a }: { a: AlertItem }) {
   const { t, locale, me } = useApp()
   const [name, setName] = useState('')
-  useEffect(() => { if ((a.kind === 'match' || a.kind === 'acts') && a.ref) publicProfile(a.ref).then(p => setName(p?.name || p?.handle || '')) }, [a.ref])
+  useEffect(() => { if ((a.kind === 'match' || a.kind === 'acts' || a.kind === 'crush') && a.ref) publicProfile(a.ref).then(p => setName(p?.name || p?.handle || '')) }, [a.ref])
   const days = me.window.daysLeft
   const [icon, text, href] = a.kind === 'match' ? ['matches', t('alertMatch', { name: name || t('someone') }), '#/matches']
+    : a.kind === 'crush' ? ['heart', t('alertCrush', { name: name || t('someone') }), '#/matches']
     : a.kind === 'acts' ? ['heart', t('alertActs', { name: name || t('someone') }), '#/matches']
     : a.kind === 'gone' ? ['person', t('alertGone'), '#/matches']
     : a.kind === 'expired' ? ['person', t(a.n === 1 ? 'alertExpired1' : 'alertExpiredN', { n: a.n ?? 0 }), '#/matches']
