@@ -612,9 +612,13 @@ export function Settings() {
         <p className="followus">{t('followUs')} <a href="https://bsky.app/profile/mutual.eurosky.social" target="_blank" rel="noopener noreferrer">@mutual.eurosky.social</a></p>
       </section>
       <section className="panel">
-        <h2>{t('editProfile')}</h2>
+        <h2>{t('hobbiesPanel')}</h2>
         <ModePicker presencial={pr} virtual={vi} onChange={(a, b) => { setPr(a); setVi(b) }} />
         <HobbyPicker value={h} onChange={setH} />
+        <button className="primary" disabled={busy || (!pr && !vi)} onClick={() => act(async () => { await api('profile', 'PUT', { presencial: pr, virtual: vi, hobbies: h }); await reload(); setMsg(t('saved')) })}>{t('save')}</button>
+      </section>
+      <section className="panel">
+        <h2>{t('commPanel')}</h2>
         <CodePicker title={t('langsTitle')} hint={t('langsHint', { n: MAX_LANGS })} options={LANGS} value={langs} max={MAX_LANGS} kind="language" onChange={setLangs} />
         <fieldset>
           <legend>{t('countryTitle')}</legend>
@@ -622,7 +626,7 @@ export function Settings() {
           <select aria-label={t('countryTitle')} value={country} onChange={e => setCountry(e.target.value)}><option value="">{t('countryNone')}</option>{countries.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select>
         </fieldset>
         <CodePicker title={t('prefCountriesTitle')} hint={t('prefCountriesHint', { n: MAX_PREF_COUNTRIES })} options={COUNTRIES} value={prefC} max={MAX_PREF_COUNTRIES} kind="region" onChange={setPrefC} />
-        <button className="primary" disabled={busy || (!pr && !vi)} onClick={() => act(async () => { await api('profile', 'PUT', { presencial: pr, virtual: vi, hobbies: h, country: country || null, prefCountries: prefC, langs }); await reload(); setMsg(t('saved')) })}>{t('save')}</button>
+        <button className="primary" disabled={busy} onClick={() => act(async () => { await api('profile', 'PUT', { presencial: p.presencial, virtual: p.virtual, hobbies: p.hobbies, country: country || null, prefCountries: prefC, langs }); await reload(); setMsg(t('saved')) })}>{t('save')}</button>
       </section>
       <section className="panel">
         <h2>{t('wideSetting')}</h2>
