@@ -54,7 +54,7 @@ export const MutualToggle = ({ on, disabled, onChange }: { on: boolean; disabled
 
 export const NearToggle = ({ on, disabled, onChange }: { on: boolean; disabled?: boolean; onChange: (v: boolean) => void }) => {
   const { t } = useApp()
-  return <label className="mutualtoggle"><input type="checkbox" role="switch" checked={on} disabled={disabled} onChange={e => onChange(e.target.checked)} /><span>{t('nearOnly')} <small>{t('nearOnlyHint')}</small></span></label>
+  return <label className="mutualtoggle"><input type="checkbox" role="switch" checked={on} disabled={disabled} onChange={e => onChange(e.target.checked)} /><span>{t('nearOnly')}</span></label>
 }
 
 export function CodePicker({ title, hint, options, value, max, kind, onChange }: { title: string; hint: string; options: string[]; value: string[]; max: number; kind: 'region' | 'language'; onChange: (v: string[]) => void }) {
@@ -535,15 +535,75 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
   const [done, setDone] = useState('')
   const load = () => api<any[]>('matches').then(l => { setList(l); storage.set('matchesSeen', String(Date.now())) }).catch(say)
   useEffect(() => { load() }, [reloadKey])
+  const [order, setOrder] = useState<string[]>(() => { try { const v = JSON.parse(storage.get('matchOrder') ?? '[]'); return Array.isArray(v) ? v.filter((x: unknown) => typeof x === 'string') : [] } catch { return [] } })
+  const [sorting, setSorting] = useState(false)
+  const rowsRef = useRef<HTMLUListElement>(null)
+  const drag = useRef<{ did: string; y0: number; mids: number[]; from: number } | null>(null)
+  const [dnd, setDnd] = useState<{ did: string; dy: number; to: number } | null>(null)
+  const shown = useMemo(() => {
+    if (!list) return null
+    const pos = new Map(order.map((d, i) => [d, i]))
+    return [...list.filter(m => !pos.has(m.did)), ...list.filter(m => pos.has(m.did)).sort((a, b) => pos.get(a.did)! - pos.get(b.did)!)]
+  }, [list, order])
+  const move = (did: string, to: number) => {
+    const ids = (shown ?? []).map(m => m.did)
+    const from = ids.indexOf(did)
+    if (from < 0 || to < 0 || to >= ids.length || to === from) return
+    ids.splice(to, 0, ids.splice(from, 1)[0]!)
+    setOrder(ids); storage.set('matchOrder', JSON.stringify(ids))
+  }
+  const dragStart = (did: string, y: number) => {
+    if (!rowsRef.current) return
+    const rows = [...rowsRef.current.querySelectorAll<HTMLElement>('[data-did]')]
+    const from = rows.findIndex(r => r.dataset.did === did)
+    drag.current = { did, y0: y, from, mids: rows.map(r => { const b = r.getBoundingClientRect(); return b.top + b.height / 2 }) }
+    setDnd({ did, dy: 0, to: from })
+  }
+  const dragMove = (y: number) => {
+    const d = drag.current
+    if (!d) return
+    let to = 0
+    d.mids.forEach((m, i) => { if (i !== d.from && y > m) to++ })
+    setDnd({ did: d.did, dy: y - d.y0, to })
+  }
+  const dragEnd = (commit: boolean) => {
+    const d = drag.current
+    drag.current = null
+    if (d && commit) { const cur = dndRef.current; if (cur) move(d.did, cur.to) }
+    setDnd(null)
+  }
+  const dndRef = useRef(dnd)
+  dndRef.current = dnd
   return (
     <main>
-      <h1>{t('matches')}</h1>
+      <div className="mhead">
+        <h1>{t('matches')}</h1>
+        {!!list && list.length > 1 && <button type="button" className="ghost sortbtn" aria-pressed={sorting} onClick={() => setSorting(v => !v)}>{t(sorting ? 'sortDone' : 'sortList')}</button>}
+      </div>
       {done && <p role="status" className="notice">{done}</p>}
+      {sorting && !!shown && <section className="panel sortpanel">
+        <p className="muted small">{t('sortHelp')}</p>
+        <ul className="orows" ref={rowsRef}>
+          {shown.map((m, i) => (
+            <li key={m.did} data-did={m.did} className={`orow${dnd?.did === m.did ? ' dragging' : ''}${dnd && dnd.did !== m.did && dnd.to === i ? ' droptarget' : ''}`} style={dnd?.did === m.did ? { transform: `translateY(${dnd!.dy}px)` } : undefined}>
+              <button type="button" className="ohandle" aria-label={t('moveHandle')} onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); dragStart(m.did, e.clientY) }} onPointerMove={e => dragMove(e.clientY)} onPointerUp={() => dragEnd(true)} onPointerCancel={() => dragEnd(false)}>
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" /></svg>
+              </button>
+              <Reveal did={m.did} compact verified={m.verified} rel={rel(m.did)} />
+              <div className="oarrows">
+                <button type="button" className="ghost" aria-label={t('moveUp')} disabled={i === 0} onClick={() => move(m.did, i - 1)}>▲</button>
+                <button type="button" className="ghost" aria-label={t('moveDown')} disabled={i === shown.length - 1} onClick={() => move(m.did, i + 1)}>▼</button>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <button type="button" className="primary" onClick={() => setSorting(false)}>{t('sortDone')}</button>
+      </section>}
       {list && !list.length && <div className="empty inline"><div className="orbs small" aria-hidden="true"><i className="o1" /><i className="o2" /></div><h2>{t('noMatches')}</h2><p className="muted">{t('noMatchesText')}</p></div>}
-      {list?.map(m => (
+      {!sorting && shown?.map(m => (
         <article className={m.crushMutual ? 'match crushmutual' : 'match'} key={m.did}>
           {m.crushMutual && <p className="crushtag"><Icon name="pin" /><Icon name="heart" />{t('crushMutual')}</p>}
-          <Reveal did={m.did} verified={m.verified} hobbies={m.hobbies} common={m.common} rel={rel(m.did)} extra={list.some(x => x.crush) && !m.crush ? undefined : <button type="button" className={m.crush ? 'btn crushbtn on' : 'btn crushbtn'} aria-pressed={!!m.crush} disabled={busy} onClick={() => {
+          <Reveal did={m.did} verified={m.verified} hobbies={m.hobbies} common={m.common} rel={rel(m.did)} extra={list?.some(x => x.crush) && !m.crush ? undefined : <button type="button" className={m.crush ? 'btn crushbtn on' : 'btn crushbtn'} aria-pressed={!!m.crush} disabled={busy} onClick={() => {
             if (m.crush) { if (confirm(t('crushRemove'))) act(async () => { await api('crush', 'DELETE'); setDone(t('crushRemoved')); load() }); return }
             if (!confirm(t('crushAsk'))) return
             act(async () => { const r = await api<{ mutual: boolean }>('crush', 'PUT', { did: m.did }); setDone(t(r.mutual ? 'crushMutualNow' : 'crushSaved')); load() })

@@ -2,6 +2,13 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.36 (2026-12-13)
+
+- Matches: you can sort the list. Tap "Sort" and drag the handle of each row, or use the arrows. The order is stored only on your device.
+- Deck: the "Close circle only" filter loses its redundant hint, so it fits on one line.
+- Wording of the monthly deletion note on the People screen clarified.
+- Mobile layout checked at 390 and 320 px wide in portrait (no horizontal overflow, touch targets of at least 44 px).
+
 ## 0.35 (2026-12-13)
 
 - Deck: a block button on each card lets you block someone before any match. They never show up for you again and you never show up for them. Reuses the existing block table, no new data.

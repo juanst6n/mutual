@@ -1,5 +1,6 @@
 export interface NewsItem { v: number; at: number; es: string; en: string }
 export const NEWS: NewsItem[] = [
+  { v: 36, at: Date.UTC(2026, 11, 13, 19, 55), es: 'Ya puedes ordenar tus coincidencias: pulsa «Ordenar» y arrastra por el asa o usa las flechas. En el mazo, el filtro «Solo cercanos» queda más limpio.', en: 'You can now sort your matches: tap "Sort" and drag the handle or use the arrows. The "Close circle only" filter in the deck is also tidier.' },
   { v: 35, at: Date.UTC(2026, 11, 13, 18, 40), es: 'Nuevo botón para bloquear a una persona directamente desde su tarjeta del mazo, sin esperar a tener coincidencia. Además, mejoras de seguridad.', en: 'New button to block someone straight from their deck card, without waiting for a match. Plus security improvements.' },
   { v: 33, at: Date.UTC(2026, 11, 13, 18), es: 'Nuevo «Solo cercanos» en el mazo. En Ajustes puedes elegir los idiomas en los que quieres comunicarte y los países que quieres ver primero.', en: 'New "Close circle only" in the deck. In Settings you can choose the languages you want to communicate in and the countries you want to see first.' },
   { v: 32, at: Date.UTC(2026, 11, 13, 16, 30), es: 'Las novedades de Alertas salen ahora ordenadas por fecha, con la más reciente arriba.', en: 'News in Alerts now appear sorted by date, newest first.' },
