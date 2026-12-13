@@ -10,7 +10,6 @@ Security hardening after an internal audit.
 - Daily swipe cap is now enforced atomically (concurrent requests could exceed it).
 - Request bodies are rejected by `Content-Length` before being read.
 - Extra headers: `object-src 'none'`, `Cross-Origin-Opener-Policy: same-origin`, `X-Frame-Options: DENY`, HSTS with `includeSubDomains`.
-- New `SECURITY.md` with how to report vulnerabilities.
 
 ## 0.33 (2026-12-13)
 
