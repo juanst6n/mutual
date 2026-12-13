@@ -98,7 +98,10 @@ function Shell() {
 }
 
 createRoot(document.getElementById('root')!).render(<StrictMode><Shell /></StrictMode>)
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {})
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {})
+  navigator.serviceWorker.addEventListener('message', e => { const d = e.data; if (d && d.type === 'nav' && typeof d.url === 'string' && d.url.startsWith('/#/')) location.hash = d.url.slice(1) })
+}
 
 const loadedBundle = () => document.querySelector<HTMLScriptElement>('script[src*="/assets/index-"]')?.getAttribute('src') ?? ''
 async function checkForUpdate() {

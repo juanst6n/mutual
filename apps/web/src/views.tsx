@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { api, ApiError, fetchPosts, type PostsResult, enablePush, feedbackHref, testPush, fmtDate, followsPage, searchPeople, pickedKey, type Person, Icon, loadGraph, Logo, madridYm, profilesFor, publicProfile, reducedMotion, storage, useAction, useApp } from './app.tsx'
+import { api, ApiError, fetchPosts, type PostsResult, enablePush, feedbackHref, testPush, fmtDate, followsPage, searchPeople, pickedKey, type Person, Icon, loadGraph, relFor, type Rel, Logo, madridYm, profilesFor, publicProfile, reducedMotion, storage, useAction, useApp } from './app.tsx'
 import { HOBBIES } from '../../../packages/core/hobbies.ts'
 import { APP_VERSION } from '../../../packages/core/version.ts'
 import { hobbyName, type Key, type Locale } from '../../../packages/i18n/index.ts'
@@ -42,7 +42,7 @@ export function Landing() {
 
 export const LegalLinks = () => {
   const { t, locale, config } = useApp()
-  return <><p className="followus">{t('followUs')} <a href="https://bsky.app/profile/mutual.eurosky.social" target="_blank" rel="noopener noreferrer">@mutual.eurosky.social</a></p><footer>{!!config.contact && <a className="fbk" href={feedbackHref(config.contact, t, locale, config.consentVersion)}>{t('feedbackShort')}</a>}{(['how', 'privacy', 'conditions'] as Page[]).map(p => <a key={p} href={`#/legal/${p}`}>{t(p)}</a>)}<a href="https://github.com/juanst6n/mutual" target="_blank" rel="noopener noreferrer">{t('sourceCode')}</a></footer></>
+  return <><footer>{!!config.contact && <a className="fbk" href={feedbackHref(config.contact, t, locale, config.consentVersion)}>{t('feedbackShort')}</a>}{(['how', 'privacy', 'conditions'] as Page[]).map(p => <a key={p} href={`#/legal/${p}`}>{t(p)}</a>)}<a href="https://github.com/juanst6n/mutual" target="_blank" rel="noopener noreferrer">{t('sourceCode')}</a></footer></>
 }
 
 export const MutualToggle = ({ on, disabled, onChange }: { on: boolean; disabled?: boolean; onChange: (v: boolean) => void }) => {
@@ -140,7 +140,21 @@ export function VBadge({ v }: { v?: { label: string; handle: string } | null }) 
   )
 }
 
-export function Reveal({ did, compact, verified, hobbies, common }: { did: string; compact?: boolean; verified?: { label: string; handle: string } | null; hobbies?: string[]; common?: string[] }) {
+export function useRel(): (did: string) => Rel | null {
+  const { me } = useApp()
+  const [, bump] = useState(0)
+  useEffect(() => { let ok = true; loadGraph(me.did).then(() => { if (ok) bump(n => n + 1) }).catch(() => {}); return () => { ok = false } }, [me.did])
+  return (d: string) => relFor(me.did, d)
+}
+
+export function RelTag({ rel }: { rel: Rel | null }) {
+  const { t } = useApp()
+  if (!rel) return null
+  const k = rel === 'follows' ? 'relFollows' : rel === 'mutual' ? 'relMutual' : rel === 'ifollow' ? 'relIFollow' : 'relNone'
+  return <span className={`relt ${rel}`} role="img" aria-label={t(`${k}Long` as Key)}>{t(k as Key)}</span>
+}
+
+export function Reveal({ did, compact, verified, hobbies, common, rel }: { did: string; compact?: boolean; rel?: Rel | null; verified?: { label: string; handle: string } | null; hobbies?: string[]; common?: string[] }) {
   const { t } = useApp()
   const [p, setP] = useState<any>(undefined)
   const [open, setOpen] = useState(false)
@@ -153,7 +167,7 @@ export function Reveal({ did, compact, verified, hobbies, common }: { did: strin
       </button>
       <div className="who">
         <div className="nameline"><h3>{p === undefined ? t('loading') : p?.name || did}</h3><VBadge v={verified} /></div>
-        {p === null ? <p className="muted small">{t('unresolved')}</p> : p && <p className="muted">@{p.handle}</p>}
+        {p === null ? <p className="muted small">{t('unresolved')}</p> : p && <div className="hline"><p className="muted">@{p.handle}</p><RelTag rel={rel ?? null} /></div>}
         {!compact && !!p && <p className="muted small">{t('seeProfileHint')}</p>}
       </div>
       {open && <ProfileSheet card={{ did, profile: p || undefined, verified }} onClose={() => setOpen(false)} />}
@@ -304,7 +318,7 @@ const hashIdx = (s: string) => [...s].reduce((n, c) => (n * 31 + c.charCodeAt(0)
 type Fling = { current: ((d: 'left' | 'right') => void) | null }
 
 function Card({ card, top, onDecide, fling, onProfile, onHobbies }: { card: any; top: boolean; onDecide: (d: 'left' | 'right') => void; fling: Fling; onProfile: (c: any) => void; onHobbies: (c: any) => void }) {
-  const { t, locale } = useApp()
+  const { t, locale, me } = useApp()
   const ref = useRef<HTMLElement>(null)
   const st = useRef({ id: -1, x0: 0, y0: 0, done: false, pic: false, hob: false, mv: false })
   const g = hashIdx(card.cid)
@@ -349,7 +363,7 @@ function Card({ card, top, onDecide, fling, onProfile, onHobbies }: { card: any;
           <button type="button" className="picbtn" tabIndex={top ? 0 : -1} aria-label={`${t('seeProfile')} ${card.profile?.name || ''}`.trim()} onClick={e => { if (e.detail === 0) onProfile(card) }}>{card.profile?.avatar ? <img className="pic" src={card.profile.avatar} alt="" draggable={false} /> : <span className="pic ph" aria-hidden="true">{(card.profile?.name || '?')[0]?.toUpperCase()}</span>}</button>
           <div className="wtxt">
             <div className="nameline"><h2 className="wname">{card.profile?.name || t('someone')}</h2><VBadge v={card.verified} /></div>
-            {!!card.profile?.handle && <p className="whandle">@{card.profile.handle}</p>}
+            {!!card.profile?.handle && <div className="hline"><p className="whandle">@{card.profile.handle}</p><RelTag rel={relFor(me.did, card.did)} /></div>}
             <p className="pichint" aria-hidden="true">{t('seeProfileHint')}</p>
           </div>
         </div>
@@ -484,6 +498,7 @@ export function Deck({ onMatch }: { onMatch: (did: string) => void }) {
 
 export function Matches({ reloadKey }: { reloadKey: number }) {
   const { t, locale, say } = useApp()
+  const rel = useRel()
   const [list, setList] = useState<any[] | null>(null)
   const [busy, act] = useAction()
   const [rep, setRep] = useState<{ did: string; reason: string } | null>(null)
@@ -497,7 +512,7 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
       {list && !list.length && <div className="empty inline"><div className="orbs small" aria-hidden="true"><i className="o1" /><i className="o2" /></div><h2>{t('noMatches')}</h2><p className="muted">{t('noMatchesText')}</p></div>}
       {list?.map(m => (
         <article className="match" key={m.did}>
-          <Reveal did={m.did} verified={m.verified} hobbies={m.hobbies} common={m.common} />
+          <Reveal did={m.did} verified={m.verified} hobbies={m.hobbies} common={m.common} rel={rel(m.did)} />
           {(m.presencial || m.virtual) && <p className="mtags">{m.presencial && <span><Icon name="person" />{t('presencial')}</span>}{m.virtual && <span><Icon name="globe" />{t('virtual')}</span>}</p>}
           <p className="muted small">{t('dmNote')} {fmtDate(m.at, locale)}</p>
           <div className="row">
@@ -541,7 +556,10 @@ export function Settings() {
         {showRenew && <><p className="muted">{t(days === 1 ? 'windowDay' : 'windowDays', { n: days })} {t('windowText')}</p><button className="primary" disabled={busy} onClick={() => act(async () => { await api('renew', 'POST'); await reload(); setMsg(t('renewed')) })}>{t('renew')}</button></>}
         {me.window.renewed && me.window.open && <p className="muted">{t('renewed')}</p>}
       </section>
-      <section className="panel"><Install /></section>
+      <section className="panel">
+        <Install />
+        <p className="followus">{t('followUs')} <a href="https://bsky.app/profile/mutual.eurosky.social" target="_blank" rel="noopener noreferrer">@mutual.eurosky.social</a></p>
+      </section>
       <section className="panel">
         <h2>{t('editProfile')}</h2>
         <ModePicker presencial={pr} virtual={vi} onChange={(a, b) => { setPr(a); setVi(b) }} />
@@ -623,7 +641,10 @@ export function Admin() {
       </section>
       {list && !list.length && <p>{t('noReports')}</p>}
       {list?.map(r => <article className="panel" key={r.id}>
+        <p className="muted small">{t('reportAbout')}</p>
         <Reveal did={r.did} compact />
+        <p className="muted small repby">{t('reportBy')}</p>
+        {r.rep ? <Reveal did={r.rep} compact /> : <p className="muted small">{t('reportByNone')}</p>}
         <p>{t(r.reason as Key)}. <span className="muted">{fmtDate(r.at, locale)}</span> <a className="small" href={`https://mu.social/profile/${r.did}`} target="_blank" rel="noopener noreferrer">{t('openMu')}</a></p>
         <div className="row"><button disabled={busy} onClick={() => act(async () => { await api(`admin/reports/${r.id}`, 'POST', { action: 'dismiss' }); load() })}>{t('dismiss')}</button><button className="danger" disabled={busy} onClick={() => act(async () => { await api(`admin/reports/${r.id}`, 'POST', { action: 'suspend' }); load() })}>{t('suspend')}</button></div>
       </article>)}

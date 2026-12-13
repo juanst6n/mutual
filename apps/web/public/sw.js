@@ -36,7 +36,10 @@ self.addEventListener('notificationclick', e => {
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
     for (const c of all) {
       if (new URL(c.url).origin === location.origin) {
-        try { await c.focus(); if ('navigate' in c) await c.navigate(target); return } catch {}
+        try { c.postMessage({ type: 'nav', url: target }) } catch {}
+        try { await c.focus() } catch {}
+        try { if ('navigate' in c) await c.navigate(target) } catch {}
+        return
       }
     }
     await self.clients.openWindow(target)

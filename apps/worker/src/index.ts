@@ -359,7 +359,7 @@ route('POST', '/api/report', async ({ env, req, me, now }) => {
   const other = await requireMatch(env, me.did, b.did)
   if (!REASONS.includes(b.reason)) fail(400, 'bad_request')
   await limit(env, 'report:' + me.did, 20, DAY)
-  await run(env.DB, 'INSERT INTO reports(id,reported_did,reason,created_at) VALUES(?,?,?,?)', randomId(8), other, b.reason, now)
+  await run(env.DB, 'INSERT INTO reports(id,reported_did,reason,created_at,reporter_did) VALUES(?,?,?,?,?)', randomId(8), other, b.reason, now, me.did)
   await notifyAdmins(env)
   return ok()
 })
@@ -430,7 +430,7 @@ route('DELETE', '/api/profile', async ({ env, me }) => {
 }, 'user')
 
 const admin = (h: Handler): Handler => async c => (c.me.admin ? h(c) : fail(404, 'not_found'))
-route('GET', '/api/admin/reports', admin(async ({ env }) => json(await all(env.DB, "SELECT id,reported_did did,reason,created_at at FROM reports WHERE status='open' ORDER BY created_at DESC LIMIT 100"))), 'user')
+route('GET', '/api/admin/reports', admin(async ({ env }) => json(await all(env.DB, "SELECT id,reported_did did,reporter_did rep,reason,created_at at FROM reports WHERE status='open' ORDER BY created_at DESC LIMIT 100"))), 'user')
 route('POST', '/api/admin/reports/:id', admin(async ({ env, req, p }) => {
   const action = (await body(req)).action
   const r = await first<{ reported_did: string }>(env.DB, "SELECT reported_did FROM reports WHERE id=? AND status='open'", p[0])
@@ -461,6 +461,8 @@ route('POST', '/api/dev/verification', async ({ env, req }) => {
 }, 'public')
 
 export async function purgePass(env: Env, now: number) {
+  const adm = String(env.ADMIN_DIDS ?? '').split(',').map(s => s.trim()).filter(Boolean)
+  if (adm.length) { const p = madridParts(now); await env.DB.batch(adm.map(d => stmt(env.DB, 'UPDATE profiles SET valid_until=? WHERE did=? AND valid_until<?', firstOfMonth(p.y, p.m, 2), d, firstOfMonth(p.y, p.m, 2)))) }
   await env.DB.batch([
     stmt(env.DB, 'DELETE FROM sessions WHERE expires_at<?', now), stmt(env.DB, 'DELETE FROM oauth_states WHERE expires_at<?', now),
     stmt(env.DB, 'DELETE FROM rate_limits WHERE expires_at<?', now), stmt(env.DB, 'DELETE FROM reports WHERE created_at<?', now - 90 * DAY)

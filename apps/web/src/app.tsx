@@ -124,6 +124,16 @@ export async function fetchPosts(did: string, signal?: AbortSignal): Promise<Pos
 
 export const fmtDate = (ms: number, locale: Locale) => new Intl.DateTimeFormat(locale, { timeZone: 'Europe/Madrid', day: 'numeric', month: 'long', year: 'numeric' }).format(ms)
 
+export type Rel = 'follows' | 'mutual' | 'ifollow' | 'none'
+let relData: { did: string; fo: Set<string>; fr: Set<string>; complete: boolean } | null = null
+export function relFor(me: string, did: string): Rel | null {
+  if (!relData || relData.did !== me) return null
+  const a = relData.fo.has(did), b = relData.fr.has(did)
+  if (a && b) return 'mutual'
+  if (b) return 'follows'
+  if (a) return 'ifollow'
+  return relData.complete ? 'none' : null
+}
 export interface Graph { dids: string[]; nf: number; mutuals: string[]; mutualCands: string[]; second: Record<string, string[]> }
 let graphCache: { did: string; at: number; graph: Graph } | null = null
 const SECOND_VIAS = 15, SECOND_PAGE = 60, SECOND_MAX = 1800
@@ -188,6 +198,7 @@ export async function loadGraph(did: string): Promise<Graph> {
   const mutualCands = fr.complete ? mutuals : [...follows].slice(0, MAX_SEND)
   const graph = { dids, nf: Math.min(follows.size, dids.length), mutuals, mutualCands, second }
   graphCache = { did, at: Date.now(), graph }
+  relData = { did, fo: follows, fr: followers, complete: fo.complete && fr.complete }
   return graph
 }
 

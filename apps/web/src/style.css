@@ -295,3 +295,14 @@ footer .fbk{flex-basis:100%;font-weight:700}
 .who p,.who .muted,.phead .who p{overflow-wrap:anywhere}
 .followus{margin:18px 4px 0;text-align:center;font-size:.9rem;color:var(--muted,inherit);overflow-wrap:anywhere}.followus a{font-weight:600}
 @media (max-width:420px){.phead .who .muted{font-size:.85rem;line-height:1.25}.phead button{padding-left:12px;padding-right:12px}}
+
+.hline{display:flex;align-items:center;gap:8px;min-width:0;margin:4px 0 0}
+.hline>p{margin:0;min-width:0;flex:0 1 auto}
+.relt{flex:none;display:inline-block;font-size:.64rem;font-weight:800;letter-spacing:.03em;line-height:1;padding:3px 6px;border-radius:5px;white-space:nowrap;text-transform:uppercase}
+.relt.follows{background:#ffd60a;color:#000}
+.relt.mutual{background:#177a30;color:#fff}
+.relt.none{background:#3a3a40;color:#fff}
+.relt.ifollow{background:#e6dcf5;color:#2b1d4a}
+.panel .followus{margin:0;text-align:center}
+.panel .install+.followus{margin-top:14px}
+.repby{margin-top:10px}
