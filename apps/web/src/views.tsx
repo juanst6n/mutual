@@ -516,9 +516,9 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
       {list?.map(m => (
         <article className={m.crushMutual ? 'match crushmutual' : 'match'} key={m.did}>
           {m.crushMutual && <p className="crushtag"><Icon name="pin" /><Icon name="heart" />{t('crushMutual')}</p>}
-          <Reveal did={m.did} verified={m.verified} hobbies={m.hobbies} common={m.common} rel={rel(m.did)} extra={<button type="button" className={m.crush ? 'btn crushbtn on' : 'btn crushbtn'} aria-pressed={!!m.crush} disabled={busy} onClick={() => {
+          <Reveal did={m.did} verified={m.verified} hobbies={m.hobbies} common={m.common} rel={rel(m.did)} extra={list.some(x => x.crush) && !m.crush ? undefined : <button type="button" className={m.crush ? 'btn crushbtn on' : 'btn crushbtn'} aria-pressed={!!m.crush} disabled={busy} onClick={() => {
             if (m.crush) { if (confirm(t('crushRemove'))) act(async () => { await api('crush', 'DELETE'); setDone(t('crushRemoved')); load() }); return }
-            if (!confirm(t(list.some(x => x.crush) ? 'crushSwap' : 'crushAsk'))) return
+            if (!confirm(t('crushAsk'))) return
             act(async () => { const r = await api<{ mutual: boolean }>('crush', 'PUT', { did: m.did }); setDone(t(r.mutual ? 'crushMutualNow' : 'crushSaved')); load() })
           }}><Icon name="heart" /><span>{t(m.crush ? 'crushOn' : 'crushSet')}</span></button>} />
           <div className="modeact">

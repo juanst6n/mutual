@@ -366,6 +366,7 @@ route('PUT', '/api/crush', async ({ env, req, me, now }) => {
   const other = await requireMatch(env, me.did, (await body(req)).did)
   await limit(env, 'crush:' + me.did, 40, DAY)
   const prev = await first<{ other: string }>(env.DB, 'SELECT other FROM crush WHERE did=?', me.did)
+  if (prev && prev.other !== other) fail(409, 'crush_exists')
   await run(env.DB, 'INSERT INTO crush(did,other,updated_at) VALUES(?,?,?) ON CONFLICT(did) DO UPDATE SET other=excluded.other,updated_at=excluded.updated_at', me.did, other, now)
   const mutual = !!(await first(env.DB, 'SELECT 1 x FROM crush WHERE did=? AND other=?', other, me.did))
   if (mutual && prev?.other !== other) await Promise.all([addAlert(env, other, 'crush', now, me.did), addAlert(env, me.did, 'crush', now, other)])

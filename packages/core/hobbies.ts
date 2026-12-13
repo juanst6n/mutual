@@ -8,7 +8,7 @@ export const HOBBIES = [
   ['yoga', 'Yoga', 'Yoga'], ['gimnasio', 'Gimnasio', 'Gym'], ['escalada', 'Escalada', 'Climbing'], ['surf', 'Surf', 'Surfing'],
   ['vela', 'Vela', 'Sailing'], ['viajes', 'Viajes', 'Travel'], ['idiomas', 'Idiomas', 'Languages'], ['astronomia', 'Astronomía', 'Astronomy'],
   ['naturaleza_aves', 'Naturaleza y aves', 'Nature and birds'], ['jardineria', 'Jardinería', 'Gardening'], ['podcasts', 'Podcasts', 'Podcasts'], ['costura_moda', 'Costura y moda', 'Sewing and fashion'],
-  ['ceramica_artesania', 'Cerámica y artesanía', 'Ceramics and crafts'], ['mascotas', 'Mascotas', 'Pets'], ['chatear', 'Chatear', 'Chatting'], ['pesca', 'Pesca', 'Fishing'], ['nudismo', 'Nudismo', 'Nudism'], ['montana', 'Montaña', 'Mountains'], ['furgo', 'Furgo', 'Van life']
+  ['ceramica_artesania', 'Cerámica y artesanía', 'Ceramics and crafts'], ['mascotas', 'Mascotas', 'Pets'], ['chatear', 'Chatear', 'Chatting'], ['pesca', 'Pesca', 'Fishing'], ['naturismo', 'Naturismo', 'Naturism'], ['montana', 'Montaña', 'Mountains'], ['furgo', 'Furgo', 'Van life']
 ] as const
 
 export type HobbyId = (typeof HOBBIES)[number][0]
