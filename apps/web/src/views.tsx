@@ -21,7 +21,7 @@ export function Landing() {
       <h1>{t('tagline')}</h1>
       <ol className="steps">{(['how1', 'how2', 'how3', 'how4'] as Key[]).map((k, i) => <li key={k}><b>{i + 1}</b><span>{t(k)}</span></li>)}</ol>
       <form className="panel" onSubmit={e => { e.preventDefault(); setLerr(''); act(async () => { try { location.href = (await api('auth/start', 'POST', { handle })).url } catch (x) { setLerr(x instanceof ApiError ? (x.code === 'offline' ? 'server' : x.code) : 'server') } }) }}>
-        <label>{t('handle')}<input autoCapitalize="none" autoCorrect="off" autoComplete="username" spellCheck={false} required placeholder="nombre.bsky.social" value={handle} onChange={e => setHandle(e.target.value)} /></label>
+        <label>{t('handle')}<input autoCapitalize="none" autoCorrect="off" autoComplete="username" spellCheck={false} required placeholder={t('handlePlaceholder')} value={handle} onChange={e => setHandle(e.target.value)} /></label>
         <p className="muted small">{t('handleHint')}</p>
         <button className="primary big" disabled={busy}>{t('login')}</button>
         {lerr && <p className="error" role="alert" ref={lref}>{t(('err_' + lerr) as Key)}</p>}
