@@ -56,7 +56,8 @@ const ICONS: Record<string, ReactNode> = {
   globe: <><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c3 3.2 3 13.8 0 17M12 3.5c-3 3.2-3 13.8 0 17" /></>,
   external: <path d="M14 4h6v6M20 4 10 14M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" />,
   more: <path d="M5 12h.01M12 12h.01M19 12h.01" />,
-  chevron: <path d="M9 6l6 6-6 6" />
+  chevron: <path d="M9 6l6 6-6 6" />,
+  bell: <><path d="M6 17v-6a6 6 0 0 1 12 0v6l1.5 2h-15L6 17Z" /><path d="M10 21a2 2 0 0 0 4 0" /></>
 }
 export const Icon = ({ name, filled }: { name: keyof typeof ICONS | string; filled?: boolean }) =>
   <svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill={filled ? 'currentColor' : 'none'}>{ICONS[name]}</svg>

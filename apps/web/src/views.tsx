@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { NEWS, NEWS_DEFAULT_SEEN, type NewsItem } from '../../../packages/core/news.ts'
 import { api, ApiError, fetchPosts, type PostsResult, enablePush, feedbackHref, testPush, fmtDate, followsPage, searchPeople, pickedKey, type Person, Icon, loadGraph, relFor, type Rel, Logo, madridYm, profilesFor, publicProfile, reducedMotion, storage, useAction, useApp } from './app.tsx'
 import { HOBBIES } from '../../../packages/core/hobbies.ts'
 import { APP_VERSION } from '../../../packages/core/version.ts'
@@ -481,7 +482,7 @@ export function Deck({ onMatch }: { onMatch: (did: string) => void }) {
       </div>
       <div className="stack">
         {view.slice().reverse().map(c => <Card key={c.cid} card={c} top={c === view[0]} onDecide={decide} fling={fling} onProfile={setProf} onHobbies={setHob} />)}
-        {state === 'loading' && !cards.length && <div className="empty"><div className="spinner" aria-hidden="true" /><p>{t('loading')}</p></div>}
+        {state === 'loading' && !cards.length && <div className="empty"><Shuffle /><p>{t('loading')}</p></div>}
         {state === 'empty' && <div className="empty"><div className="orbs small" aria-hidden="true"><i className="o1" /><i className="o2" /></div><h2>{t('deckEmpty')}</h2><p className="muted">{t(mutualOnly ? 'deckEmptyMutual' : 'deckEmptyText')}</p><p className="muted small"><strong>{t('fewProfiles')}.</strong> {t('fewProfilesText')}</p><button onClick={() => load()}>{t('deckRefresh')}</button></div>}
         {state === 'limit' && <div className="empty"><h2>{t('dailyLimit')}</h2></div>}
         {state === 'offline' && <div className="empty"><h2>{t('offline')}</h2><button onClick={() => load()}>{t('deckRefresh')}</button></div>}
@@ -502,6 +503,8 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
   const [list, setList] = useState<any[] | null>(null)
   const [busy, act] = useAction()
   const [rep, setRep] = useState<{ did: string; reason: string } | null>(null)
+  const [ed, setEd] = useState<{ did: string; sel: string[] } | null>(null)
+  const { locale: lc } = useApp()
   const [done, setDone] = useState('')
   const load = () => api<any[]>('matches').then(l => { setList(l); storage.set('matchesSeen', String(Date.now())) }).catch(say)
   useEffect(() => { load() }, [reloadKey])
@@ -514,6 +517,16 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
         <article className="match" key={m.did}>
           <Reveal did={m.did} verified={m.verified} hobbies={m.hobbies} common={m.common} rel={rel(m.did)} />
           {(m.presencial || m.virtual) && <p className="mtags">{m.presencial && <span><Icon name="person" />{t('presencial')}</span>}{m.virtual && <span><Icon name="globe" />{t('virtual')}</span>}</p>}
+          {!!m.acts?.length && <div className="acts theirs"><span className="small">{t('actsTheirs')}</span><ul className="hobchips">{m.acts.map((h: string) => <li key={h} className={m.common.includes(h) ? 'shared' : ''}>{hobbyName(h, lc)}</li>)}</ul></div>}
+          {!!m.myActs?.length && !(ed && ed.did === m.did) && <div className="acts mine"><span className="small">{t('actsMine')}</span><ul className="hobchips">{m.myActs.map((h: string) => <li key={h}>{hobbyName(h, lc)}</li>)}</ul></div>}
+          {ed && ed.did === m.did
+            ? <div className="panel inner">
+              <p className="muted small">{t('actsHelp')}</p>
+              <div className="chips">{[...m.hobbies as string[]].sort((x, y) => +m.common.includes(y) - +m.common.includes(x)).map(h => { const on = ed.sel.includes(h); return <Pill key={h} on={on} onClick={() => setEd({ did: m.did, sel: on ? ed.sel.filter(x => x !== h) : ed.sel.length < 2 ? [...ed.sel, h] : ed.sel })}>{hobbyName(h, lc)}</Pill> })}</div>
+              {ed.sel.length >= 2 && <p className="muted small">{t('actsMax')}</p>}
+              <div className="row"><button className="primary" disabled={busy} onClick={() => act(async () => { await api('match/acts', 'PUT', { did: m.did, acts: ed.sel }); setEd(null); setDone(t('actsSaved')); load() })}>{t('actsSave')}</button><button className="ghost" onClick={() => setEd(null)}>{t('cancel')}</button></div>
+            </div>
+            : !!m.hobbies?.length && <p><button className="ghost" onClick={() => setEd({ did: m.did, sel: m.myActs ?? [] })}>{t(m.myActs?.length ? 'actsChange' : 'actsPick')}</button></p>}
           <p className="muted small">{t('dmNote')} {fmtDate(m.at, locale)}</p>
           <div className="row">
             <button className="ghost" disabled={busy} onClick={() => confirm(t('unmatchConfirm')) && act(async () => { await api('match', 'DELETE', { did: m.did }); setDone(t('unmatched')); load() })}>{t('unmatch')}</button>
@@ -627,6 +640,15 @@ export function Admin() {
     <main>
       <p><a className="btn ghost" href="#/settings">{t('back')}</a></p>
       <h1>{t('admin')}</h1>
+      {list && !list.length && <p>{t('noReports')}</p>}
+      {list?.map(r => <article className="panel" key={r.id}>
+        <p className="muted small">{t('reportAbout')}</p>
+        <Reveal did={r.did} compact />
+        <p className="muted small repby">{t('reportBy')}</p>
+        {r.rep ? <Reveal did={r.rep} compact /> : <p className="muted small">{t('reportByNone')}</p>}
+        <p>{t(r.reason as Key)}. <span className="muted">{fmtDate(r.at, locale)}</span> <a className="small" href={`https://mu.social/profile/${r.did}`} target="_blank" rel="noopener noreferrer">{t('openMu')}</a></p>
+        <div className="row"><button disabled={busy} onClick={() => act(async () => { await api(`admin/reports/${r.id}`, 'POST', { action: 'dismiss' }); load() })}>{t('dismiss')}</button><button className="danger" disabled={busy} onClick={() => act(async () => { await api(`admin/reports/${r.id}`, 'POST', { action: 'suspend' }); load() })}>{t('suspend')}</button></div>
+      </article>)}
       <section className="panel">
         <h2 className="small">{t('adminVerifiers')}</h2>
         <p className="muted small">{t('verifiersHelp')}</p>
@@ -639,15 +661,6 @@ export function Admin() {
           <button className="ghost" disabled={busy} onClick={() => act(async () => { v.disabled ? await api('admin/verifiers', 'POST', { handle: v.handle }) : await api('admin/verifiers', 'DELETE', { handle: v.handle }); loadV() })}>{v.disabled ? t('verifierOn') : t('verifierOff')}</button>
         </div>)}
       </section>
-      {list && !list.length && <p>{t('noReports')}</p>}
-      {list?.map(r => <article className="panel" key={r.id}>
-        <p className="muted small">{t('reportAbout')}</p>
-        <Reveal did={r.did} compact />
-        <p className="muted small repby">{t('reportBy')}</p>
-        {r.rep ? <Reveal did={r.rep} compact /> : <p className="muted small">{t('reportByNone')}</p>}
-        <p>{t(r.reason as Key)}. <span className="muted">{fmtDate(r.at, locale)}</span> <a className="small" href={`https://mu.social/profile/${r.did}`} target="_blank" rel="noopener noreferrer">{t('openMu')}</a></p>
-        <div className="row"><button disabled={busy} onClick={() => act(async () => { await api(`admin/reports/${r.id}`, 'POST', { action: 'dismiss' }); load() })}>{t('dismiss')}</button><button className="danger" disabled={busy} onClick={() => act(async () => { await api(`admin/reports/${r.id}`, 'POST', { action: 'suspend' }); load() })}>{t('suspend')}</button></div>
-      </article>)}
     </main>
   )
 }
@@ -790,5 +803,66 @@ export function Install() {
         <p className="muted small">{t('installNote')}</p>
       </div>
     </details>
+  )
+}
+
+export function Shuffle() {
+  const { t } = useApp()
+  return <div className="shuffle" role="status" aria-label={t('loading')}>{[0, 1, 2, 3].map(k => <i key={k} className={`sc c${k}`} style={{ animationDelay: `${-(((4 - k) % 4) * 0.8)}s` }}><b /><u /><u /></i>)}</div>
+}
+
+type AlertItem = { key: string; at: number; unread: boolean; kind: string; ref?: string | null; n?: number | null; news?: NewsItem }
+
+function AlertRow({ a }: { a: AlertItem }) {
+  const { t, locale, me } = useApp()
+  const [name, setName] = useState('')
+  useEffect(() => { if ((a.kind === 'match' || a.kind === 'acts') && a.ref) publicProfile(a.ref).then(p => setName(p?.name || p?.handle || '')) }, [a.ref])
+  const days = me.window.daysLeft
+  const [icon, text, href] = a.kind === 'match' ? ['matches', t('alertMatch', { name: name || t('someone') }), '#/matches']
+    : a.kind === 'acts' ? ['heart', t('alertActs', { name: name || t('someone') }), '#/matches']
+    : a.kind === 'gone' ? ['person', t('alertGone'), '#/matches']
+    : a.kind === 'expired' ? ['person', t(a.n === 1 ? 'alertExpired1' : 'alertExpiredN', { n: a.n ?? 0 }), '#/matches']
+    : a.kind === 'report' ? ['bell', t('alertReport'), '#/admin']
+    : a.kind === 'renew' ? ['check', `${t(days === 1 ? 'windowDay' : 'windowDays', { n: days })} ${t('windowText')}`, '#/settings']
+    : ['heart', `${t('alertNews', { v: String(a.news?.v ?? '') })} ${locale === 'en' ? a.news?.en : a.news?.es}`, '#/']
+  return (
+    <a className={`arow${a.unread ? ' unread' : ''}`} href={href}>
+      <span className="aico"><Icon name={icon} /></span>
+      <span className="atxt"><span>{text}</span><span className="muted small">{fmtDate(a.at, locale)}</span></span>
+      {a.unread && <i className="adot" role="img" aria-label={t('alertNew')} />}
+    </a>
+  )
+}
+
+export function Alerts({ onRead }: { onRead: () => void }) {
+  const { t, me, say } = useApp()
+  const [items, setItems] = useState<AlertItem[] | null>(null)
+  useEffect(() => {
+    let ok = true
+    ;(async () => {
+      try {
+        const srv = await api<any[]>('alerts')
+        const seen = Number(storage.get('newsSeen')) || null
+        const ym = madridYm()
+        const list: AlertItem[] = srv.map(x => ({ key: 's' + x.id, at: x.at, unread: !x.read, kind: x.kind, ref: x.ref, n: x.n }))
+        for (const n of NEWS) list.push({ key: 'n' + n.v, at: n.at, unread: n.v > (seen ?? NEWS_DEFAULT_SEEN), kind: 'news', news: n })
+        if (me.window.open && !me.window.renewed) list.push({ key: 'renew', at: me.now, unread: storage.get('renewSeen') !== ym, kind: 'renew' })
+        list.sort((x, y) => y.at - x.at)
+        if (!ok) return
+        setItems(list)
+        await api('alerts/read', 'POST')
+        storage.set('newsSeen', String(NEWS[0]!.v)); storage.set('renewSeen', ym)
+        onRead()
+      } catch (e) { say(e) }
+    })()
+    return () => { ok = false }
+  }, [])
+  return (
+    <main>
+      <h1>{t('alertsTitle')}</h1>
+      <p className="muted small">{t('alertsNote')}</p>
+      {!items && <div className="empty"><Shuffle /></div>}
+      {items && <div className="alist">{items.map(a => <AlertRow key={a.key} a={a} />)}</div>}
+    </main>
   )
 }

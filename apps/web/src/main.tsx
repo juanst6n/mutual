@@ -1,8 +1,9 @@
 import { StrictMode, useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { api, ApiError, appviewRef, C, Icon, Logo, madridYm, pickedKey, storage, translator, useApp, useLocale } from './app.tsx'
-import { WideAsk, Admin, People, Deck, Landing, LegalPage, MatchOverlay, Matches, Settings, Signup } from './views.tsx'
+import { WideAsk, Admin, Alerts, Shuffle, People, Deck, Landing, LegalPage, MatchOverlay, Matches, Settings, Signup } from './views.tsx'
 import { LOCALES, type Key } from '../../../packages/i18n/index.ts'
+import { newsUnread } from '../../../packages/core/news.ts'
 import type { Page } from '../../../packages/i18n/legal.ts'
 import './style.css'
 
@@ -28,6 +29,7 @@ function Shell() {
   const [match, setMatch] = useState<string | null>(null)
   const [bump, setBump] = useState(0)
   const [dot, setDot] = useState(false)
+  const [unread, setUnread] = useState(0)
   const [deckKey, setDeckKey] = useState(0)
   const reload = async () => { setMe(await api('me').catch(() => null)) }
   const say = (e: unknown) => { const code = e instanceof ApiError ? e.code : 'server'; setError(code === 'offline' ? 'server' : code); if (code === 'unauthorized') setMe(null) }
@@ -38,6 +40,10 @@ function Shell() {
     reload()
     return () => removeEventListener('hashchange', f)
   }, [])
+  useEffect(() => {
+    if (!me?.profile) { setUnread(0); return }
+    api<{ unread: number }>('alerts/count').then(r => setUnread(r.unread + newsUnread(Number(storage.get('newsSeen')) || null) + (me.window.open && !me.window.renewed && storage.get('renewSeen') !== madridYm() ? 1 : 0))).catch(() => {})
+  }, [me?.did, !!me?.profile, hash, bump, me?.window?.open, me?.window?.renewed])
   useEffect(() => {
     if (!me?.profile) { setDot(false); return }
     api<any[]>('matches').then(l => { const seen = +(storage.get('matchesSeen') ?? 0); setDot(location.hash.startsWith('#/matches') ? false : l.some(m => m.at > seen)) }).catch(() => {})
@@ -63,19 +69,20 @@ function Shell() {
   let content: ReactNode
   let nav = false
   if (legalPage && ['how', 'privacy', 'conditions'].includes(legalPage)) content = <LegalPage page={legalPage} />
-  else if (me === undefined) content = <main><div className="empty"><div className="spinner" aria-hidden="true" /></div></main>
+  else if (me === undefined) content = <main><div className="empty"><Shuffle /></div></main>
   else if (!me) content = <Landing />
   else if (!me.profile) content = <Signup />
   else {
     nav = true
     if (route === 'matches') content = <Matches reloadKey={bump} />
+    else if (route === 'alerts') content = <Alerts onRead={() => setUnread(0)} />
     else if (route === 'settings') content = <Settings />
     else if (route === 'people') content = <People onMatch={setMatch} />
     else if (route === 'admin' && me.admin) content = <Admin />
     else content = <main className="deckpage"><Banner /><Deck key={deckKey} onMatch={setMatch} /></main>
   }
-  const tab = route === 'matches' || route === 'settings' ? route : 'deck'
-  const tabs = [['deck', 'tabDeck', 'deck'], ['matches', 'tabMatches', 'matches'], ['settings', 'tabSettings', 'settings']] as const
+  const tab = route === 'matches' || route === 'settings' || route === 'alerts' ? route : 'deck'
+  const tabs = [['deck', 'tabDeck', 'deck'], ['matches', 'tabMatches', 'matches'], ['alerts', 'tabAlerts', 'bell'], ['settings', 'tabSettings', 'settings']] as const
   return (
     <C.Provider value={{ t, locale, setLocale, me, reload, config, say }}>
       <header className="top">
@@ -90,7 +97,7 @@ function Shell() {
       </header>
       {error && <p className="error notice" role="alert">{t(('err_' + error) as Key)}</p>}
       {content}
-      {nav && <nav className="tabs" aria-label={t('brand')}>{tabs.map(([r, k, icon]) => <a key={r} href={`#/${r === 'deck' ? '' : r}`} aria-current={tab === r ? 'page' : undefined}><span className="ico"><Icon name={icon} />{r === 'matches' && dot && <i className="dot" role="img" aria-label={t('newMatch')} />}</span>{t(k)}</a>)}</nav>}
+      {nav && <nav className="tabs" aria-label={t('brand')}>{tabs.map(([r, k, icon]) => <a key={r} href={`#/${r === 'deck' ? '' : r}`} aria-current={tab === r ? 'page' : undefined}><span className="ico"><Icon name={icon} />{r === 'matches' && dot && <i className="dot" role="img" aria-label={t('newMatch')} />}{r === 'alerts' && unread > 0 && <i className="cnt" role="img" aria-label={t('alertsUnread', { n: unread })}>{unread > 9 ? '9+' : unread}</i>}</span>{t(k)}</a>)}</nav>}
       {nav && me.profile && !me.profile.wideAsked && !me.profile.suspended && !match && <WideAsk onDone={on => { if (on) setDeckKey(k => k + 1) }} />}
       {match && <MatchOverlay did={match} onClose={() => { setMatch(null); setBump(b => b + 1) }} />}
     </C.Provider>

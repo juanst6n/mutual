@@ -3,6 +3,7 @@ import { createSession, currentUser, oauthClient, type Me } from './auth.ts'
 import { pushReady, sendPush, sendPushDetailed, validEndpoint } from './push.ts'
 import { verifyCandidates } from './graph.ts'
 import { addVerifier, listVerifiers, maybeSync, removeVerifier, syncVerifiers, verifiedBy } from './verif.ts'
+import { HOBBY_IDS } from '../../../packages/core/hobbies.ts'
 import { compatible, profileError, rank, sharedHobbies } from '../../../packages/core/deck.ts'
 import { daysLeft, firstOfMonth, inRenewalWindow, madridParts, monthlyDecision, pushDue, renewValidUntil, signupValidUntil, ymKey } from '../../../packages/core/time.ts'
 
@@ -24,6 +25,10 @@ const parse = (r: Row) => ({ ...r, presencial: !!r.presencial, virtual: !!r.virt
 async function activeProfile(env: Env, did: string, now: number) {
   const r = await first<Row>(env.DB, 'SELECT * FROM profiles WHERE did=? AND valid_until>?', did, now)
   return r ? parse(r) : null
+}
+
+async function addAlert(env: Env, did: string, kind: string, now: number, ref: string | null = null, n: number | null = null) {
+  try { await run(env.DB, 'INSERT INTO alerts(did,kind,ref,n,created_at) VALUES(?,?,?,?,?)', did, kind, ref, n, now) } catch { console.log('alert_failed') }
 }
 
 async function notifyMatch(env: Env, did: string, now: number) {
@@ -280,6 +285,7 @@ route('POST', '/api/like', async ({ env, req, me, now, wait }) => {
     const r = await run(env.DB, 'INSERT OR IGNORE INTO matches VALUES(?,?,?)', a, c, now)
     if ((r as any)?.meta?.changes === 0) continue
     matches.push(target)
+    wait(Promise.all([addAlert(env, target, 'match', now, me.did), addAlert(env, me.did, 'match', now, target)]))
     wait(notifyMatch(env, target, now))
   }
   return json({ matches, saved: fresh.length })
@@ -314,9 +320,17 @@ route('POST', '/api/swipe', async ({ env, req, me, now, wait }) => {
   const back = await first(env.DB, 'SELECT 1 x FROM swipes WHERE owner_did=? AND huella=?', target, await hmac(env.HMAC_SECRET, 'sw', target!, me.did))
   if (!back) return json({ match: false })
   await run(env.DB, 'INSERT OR IGNORE INTO matches VALUES(?,?,?)', a, c, now)
+  wait(Promise.all([addAlert(env, target!, 'match', now, me.did), addAlert(env, me.did, 'match', now, target!)]))
   wait(notifyMatch(env, target!, now))
   return json({ match: true, did: target })
 })
+
+route('GET', '/api/alerts', async ({ env, me }) => {
+  const rows = await all<any>(env.DB, 'SELECT id,kind,ref,n,created_at at,read_at FROM alerts WHERE did=? ORDER BY created_at DESC,id DESC LIMIT 50', me.did)
+  return json(rows.map(r => ({ id: r.id, kind: r.kind, ref: r.ref, n: r.n, at: r.at, read: r.read_at !== null })))
+}, 'user')
+route('GET', '/api/alerts/count', async ({ env, me }) => json({ unread: (await first<{ n: number }>(env.DB, 'SELECT COUNT(*) n FROM alerts WHERE did=? AND read_at IS NULL', me.did))?.n ?? 0 }), 'user')
+route('POST', '/api/alerts/read', async ({ env, me, now }) => { await run(env.DB, 'UPDATE alerts SET read_at=? WHERE did=? AND read_at IS NULL', now, me.did); return ok() }, 'user')
 
 route('GET', '/api/matches', async ({ env, me, now, wait }) => {
   const rows = await all<{ o: string; created_at: number }>(env.DB, 'SELECT CASE WHEN did_a=?1 THEN did_b ELSE did_a END o, created_at FROM matches WHERE did_a=?1 OR did_b=?1 ORDER BY created_at DESC', me.did)
@@ -326,7 +340,9 @@ route('GET', '/api/matches', async ({ env, me, now, wait }) => {
   const modes = new Map<string, { presencial: number; virtual: number; hobbies: string }>()
   if (rows.length) for (const r of await all<{ did: string; presencial: number; virtual: number; hobbies: string }>(env.DB, 'SELECT did,presencial,virtual,hobbies FROM profiles WHERE did IN (SELECT value FROM json_each(?))', JSON.stringify(rows.map(r => r.o)))) modes.set(r.did, r)
   const myH: string[] = mine ? JSON.parse(mine.hobbies) : []
-  return json(rows.map(r => { const o = modes.get(r.o); const oh: string[] = o ? JSON.parse(o.hobbies) : []; return { hobbies: oh, common: sharedHobbies(myH, oh), did: r.o, at: r.created_at, verified: vmap.get(r.o) ?? null, presencial: !!(o?.presencial && mine?.presencial), virtual: !!(o?.virtual && mine?.virtual) } }))
+  const acts = new Map<string, string[]>()
+  for (const r of await all<{ did: string; other: string; acts: string }>(env.DB, 'SELECT did,other,acts FROM match_acts WHERE did=?1 OR other=?1', me.did)) acts.set(r.did + '>' + r.other, JSON.parse(r.acts))
+  return json(rows.map(r => { const o = modes.get(r.o); const oh: string[] = o ? JSON.parse(o.hobbies) : []; return { acts: acts.get(r.o + '>' + me.did) ?? [], myActs: acts.get(me.did + '>' + r.o) ?? [], hobbies: oh, common: sharedHobbies(myH, oh), did: r.o, at: r.created_at, verified: vmap.get(r.o) ?? null, presencial: !!(o?.presencial && mine?.presencial), virtual: !!(o?.virtual && mine?.virtual) } }))
 })
 
 async function requireMatch(env: Env, me: string, other: unknown) {
@@ -339,7 +355,20 @@ async function requireMatch(env: Env, me: string, other: unknown) {
 route('DELETE', '/api/match', async ({ env, req, me }) => {
   const other = await requireMatch(env, me.did, (await body(req)).did)
   const [a, c] = pair(me.did, other)
-  await run(env.DB, 'DELETE FROM matches WHERE did_a=? AND did_b=?', a, c)
+  await env.DB.batch([stmt(env.DB, 'DELETE FROM matches WHERE did_a=? AND did_b=?', a, c), stmt(env.DB, 'DELETE FROM match_acts WHERE (did=?1 AND other=?2) OR (did=?2 AND other=?1)', me.did, other)])
+  return ok()
+})
+
+route('PUT', '/api/match/acts', async ({ env, req, me, now }) => {
+  const b = await body(req)
+  const other = await requireMatch(env, me.did, b.did)
+  if (!Array.isArray(b.acts) || b.acts.length > 2 || new Set(b.acts).size !== b.acts.length || !b.acts.every((x: unknown) => typeof x === 'string' && HOBBY_IDS.includes(x))) fail(400, 'bad_request')
+  await limit(env, 'acts:' + me.did, 40, DAY)
+  if (!b.acts.length) { await run(env.DB, 'DELETE FROM match_acts WHERE did=? AND other=?', me.did, other); return ok() }
+  const prev = await first<{ acts: string }>(env.DB, 'SELECT acts FROM match_acts WHERE did=? AND other=?', me.did, other)
+  const next = JSON.stringify(b.acts)
+  await run(env.DB, 'INSERT INTO match_acts(did,other,acts,updated_at) VALUES(?,?,?,?) ON CONFLICT(did,other) DO UPDATE SET acts=excluded.acts,updated_at=excluded.updated_at', me.did, other, next, now)
+  if (prev?.acts !== next) await addAlert(env, other, 'acts', now, me.did)
   return ok()
 })
 
@@ -349,6 +378,7 @@ route('POST', '/api/block', async ({ env, req, me }) => {
   await env.DB.batch([
     stmt(env.DB, 'INSERT OR IGNORE INTO blocks VALUES(?,?)', me.did, await hmac(env.HMAC_SECRET, 'blk', me.did, other)),
     stmt(env.DB, 'DELETE FROM matches WHERE did_a=? AND did_b=?', a, c),
+    stmt(env.DB, 'DELETE FROM match_acts WHERE (did=?1 AND other=?2) OR (did=?2 AND other=?1)', me.did, other),
     stmt(env.DB, 'DELETE FROM swipes WHERE (owner_did=? AND huella=?) OR (owner_did=? AND huella=?)', me.did, await hmac(env.HMAC_SECRET, 'sw', me.did, other), other, await hmac(env.HMAC_SECRET, 'sw', other, me.did))
   ])
   return ok()
@@ -360,14 +390,16 @@ route('POST', '/api/report', async ({ env, req, me, now }) => {
   if (!REASONS.includes(b.reason)) fail(400, 'bad_request')
   await limit(env, 'report:' + me.did, 20, DAY)
   await run(env.DB, 'INSERT INTO reports(id,reported_did,reason,created_at,reporter_did) VALUES(?,?,?,?,?)', randomId(8), other, b.reason, now, me.did)
-  await notifyAdmins(env)
+  await notifyAdmins(env, now)
   return ok()
 })
 
-async function notifyAdmins(env: Env) {
+async function notifyAdmins(env: Env, now: number) {
+  const adm = String(env.ADMIN_DIDS ?? '').split(',').map(s => s.trim()).filter(Boolean)
+  for (const did of adm) await addAlert(env, did, 'report', now)
   try {
     if (!pushReady(env)) return
-    for (const did of String(env.ADMIN_DIDS ?? '').split(',').map(s => s.trim()).filter(Boolean)) {
+    for (const did of adm) {
       const p = await first<{ push_endpoint: string | null }>(env.DB, "SELECT push_endpoint FROM profiles WHERE did=? AND push_estado='on'", did)
       if (p?.push_endpoint) await sendPush(env, p.push_endpoint, 'high')
     }
@@ -418,7 +450,11 @@ route('GET', '/api/export', async ({ env, me, now }) => {
 }, 'user')
 
 async function erase(env: Env, did: string) {
+  const now = clock(env)
+  const partners = await all<{ p: string }>(env.DB, 'SELECT did_b p FROM matches WHERE did_a=?1 UNION SELECT did_a FROM matches WHERE did_b=?1', did)
+  for (const r of partners) await addAlert(env, r.p, 'gone', now)
   await env.DB.batch([
+    stmt(env.DB, 'DELETE FROM alerts WHERE did=?', did), stmt(env.DB, 'DELETE FROM match_acts WHERE did=?1 OR other=?1', did),
     stmt(env.DB, 'DELETE FROM profiles WHERE did=?', did), stmt(env.DB, 'DELETE FROM swipes WHERE owner_did=?', did),
     stmt(env.DB, 'DELETE FROM blocks WHERE owner_did=?', did), stmt(env.DB, 'DELETE FROM matches WHERE did_a=?1 OR did_b=?1', did),
     stmt(env.DB, 'DELETE FROM sessions WHERE did=?', did)
@@ -461,6 +497,9 @@ route('POST', '/api/dev/verification', async ({ env, req }) => {
 }, 'public')
 
 export async function purgePass(env: Env, now: number) {
+  const gone = await all<{ did: string; n: number }>(env.DB, `SELECT x.stay did, COUNT(*) n FROM (SELECT did_a gone, did_b stay FROM matches UNION ALL SELECT did_b, did_a FROM matches) x JOIN profiles s ON s.did=x.stay AND s.valid_until>?1 WHERE x.gone IN (SELECT did FROM profiles WHERE valid_until<=?1) GROUP BY x.stay`, now)
+  for (const g of gone) await addAlert(env, g.did, 'expired', now, null, g.n)
+  await run(env.DB, 'DELETE FROM alerts WHERE created_at<?', now - 30 * DAY)
   const adm = String(env.ADMIN_DIDS ?? '').split(',').map(s => s.trim()).filter(Boolean)
   if (adm.length) { const p = madridParts(now); await env.DB.batch(adm.map(d => stmt(env.DB, 'UPDATE profiles SET valid_until=? WHERE did=? AND valid_until<?', firstOfMonth(p.y, p.m, 2), d, firstOfMonth(p.y, p.m, 2)))) }
   await env.DB.batch([
@@ -472,10 +511,11 @@ export async function purgePass(env: Env, now: number) {
     stmt(env.DB, 'DELETE FROM profiles WHERE valid_until<=?', now),
     stmt(env.DB, 'DELETE FROM blocks WHERE owner_did NOT IN (SELECT did FROM profiles)'),
     stmt(env.DB, 'DELETE FROM matches WHERE did_a NOT IN (SELECT did FROM profiles) OR did_b NOT IN (SELECT did FROM profiles)'),
-    stmt(env.DB, 'DELETE FROM swipes WHERE owner_did NOT IN (SELECT did FROM profiles)')
+    stmt(env.DB, 'DELETE FROM swipes WHERE owner_did NOT IN (SELECT did FROM profiles)'),
+    stmt(env.DB, 'DELETE FROM match_acts WHERE did NOT IN (SELECT did FROM profiles) OR other NOT IN (SELECT did FROM profiles)')
   ])
   if (reset) {
-    await env.DB.batch([stmt(env.DB, 'DELETE FROM swipes'), stmt(env.DB, 'DELETE FROM matches'), stmt(env.DB, 'UPDATE profiles SET push_pend=0'), stmt(env.DB, "INSERT OR REPLACE INTO meta VALUES('last_reset',?)", ym)])
+    await env.DB.batch([stmt(env.DB, 'DELETE FROM swipes'), stmt(env.DB, 'DELETE FROM matches'), stmt(env.DB, 'UPDATE profiles SET push_pend=0'), stmt(env.DB, 'UPDATE reports SET reporter_did=NULL'), stmt(env.DB, 'DELETE FROM match_acts'), stmt(env.DB, "DELETE FROM alerts WHERE kind='match'"), stmt(env.DB, "INSERT OR REPLACE INTO meta VALUES('last_reset',?)", ym)])
     return { reset: true }
   }
   return { reset: false }

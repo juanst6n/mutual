@@ -2,6 +2,16 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.29 (2026-12-13)
+
+- Matches: you can suggest one or two activities to share with a match (optional). The other person sees them in their matches list and gets an alert. Stored in `match_acts` (migration `0007_actividades.sql`), deleted on unmatch, block, profile deletion and every 1st.
+
+## 0.28 (2026-12-13)
+
+- New Alerts tab (bell icon, unread badge): new matches, matches that left or did not renew, version news, the renewal notice and, for moderators, new reports. Server alerts live in the `alerts` table (migration `0006_alertas.sql`) and are deleted after 30 days; match alerts also every 1st.
+- New loading animation (shuffling anonymous cards, static with reduced motion).
+- Moderation page: reports first, trusted verifiers below. The reporter identifier is deleted every 1st.
+
 ## 0.27 (2026-12-13)
 
 - Deck and matches: a small label shows the follow relationship (follows you, mutual follow, you follow, no follow) without changing the card size. It is computed in the browser from the public follow lists; nothing new is stored.
