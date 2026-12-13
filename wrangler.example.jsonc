@@ -12,7 +12,7 @@
       "name": "mutual-swipe",
       "routes": [{ "pattern": "mutual.example.org", "custom_domain": true }],
       "d1_databases": [{ "binding": "DB", "database_name": "mutual-swipe", "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID", "migrations_dir": "migrations" }],
-      "triggers": { "crons": ["30 22,23 * * *", "0 8,9 * * *"] },
+      "triggers": { "crons": ["30 22,23 * * *", "0 8,9,12,13,17,18 * * *"] },
       "vars": {
         "HOST": "mutual.example.org",
         "DEV_MODE": "0",

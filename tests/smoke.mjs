@@ -124,6 +124,11 @@ if (phase === 'main') {
   check('push endpoint outside allowlist rejected', sv.status >= 400)
   const sv2 = await a.call('PUT', 'push', { endpoint: 'https://fcm.googleapis.com/fcm/send/abc' })
   check('push unavailable without VAPID (409)', sv2.status === 409)
+  check('push peek is empty for non-admins', JSON.stringify((await a.call('GET', 'push/peek')).data) === '{}')
+  check('push mode defaults to instant', (await a.call('GET', 'me')).data.profile.pushMode === 'instant')
+  check('push mode rejects invalid value', (await a.call('PUT', 'push/mode', { mode: 'x' })).status === 400)
+  check('push mode grouped saved', (await a.call('PUT', 'push/mode', { mode: 'grouped' })).status === 200 && (await a.call('GET', 'me')).data.profile.pushMode === 'grouped')
+  check('push mode back to instant', (await a.call('PUT', 'push/mode', { mode: 'instant' })).status === 200 && (await a.call('GET', 'me')).data.profile.pushMode === 'instant')
 
   const me = (await a.call('GET', 'me')).data
   check('me exposes window info', me && me.window && typeof me.window.daysLeft === 'number')

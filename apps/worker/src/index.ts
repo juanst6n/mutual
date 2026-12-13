@@ -18,7 +18,7 @@ const route = (method: string, path: string, h: Handler, who: 'public' | 'user' 
   routes.push([method, new RegExp('^' + path.replace(/:\w+/g, '([^/]+)') + '$'), h, who])
 const ok = () => json({ ok: true })
 
-interface Row { did: string; presencial: number; virtual: number; hobbies: string; valid_until: number; suspended: number; wide: number; wide_asked: number; push_endpoint: string | null; push_estado: string }
+interface Row { did: string; presencial: number; virtual: number; hobbies: string; valid_until: number; suspended: number; wide: number; wide_asked: number; push_endpoint: string | null; push_estado: string; push_modo: string }
 const parse = (r: Row) => ({ ...r, presencial: !!r.presencial, virtual: !!r.virtual, hobbies: JSON.parse(r.hobbies) as string[] })
 
 async function activeProfile(env: Env, did: string, now: number) {
@@ -29,16 +29,23 @@ async function activeProfile(env: Env, did: string, now: number) {
 async function notifyMatch(env: Env, did: string, now: number) {
   try {
     if (!pushReady(env)) return
-    const p = await first<{ push_endpoint: string | null; push_estado: string }>(env.DB, "SELECT push_endpoint,push_estado FROM profiles WHERE did=? AND valid_until>?", did, now)
+    const p = await first<{ push_endpoint: string | null; push_estado: string; push_modo: string }>(env.DB, "SELECT push_endpoint,push_estado,push_modo FROM profiles WHERE did=? AND valid_until>?", did, now)
     if (!p?.push_endpoint || p.push_estado !== 'on') return
-    const day = madridParts(now)
-    const k = `pm:${did}:${ymKey(day)}-${day.d}`
-    const used = await first<{ count: number }>(env.DB, 'SELECT count FROM rate_limits WHERE key=?', k)
-    if ((used?.count ?? 0) >= 3) return
+    if (p.push_modo === 'grouped') { await run(env.DB, 'UPDATE profiles SET push_pend=push_pend+1 WHERE did=?', did); return }
     const res = await sendPush(env, p.push_endpoint, 'high')
-    if (res === 'ok') await count(env, k, now + 2 * DAY)
-    else if (res === 'gone') await run(env.DB, "UPDATE profiles SET push_endpoint=NULL,push_estado='off' WHERE did=?", did)
+    if (res === 'gone') await run(env.DB, "UPDATE profiles SET push_endpoint=NULL,push_estado='off' WHERE did=?", did)
   } catch { console.log('notify_failed') }
+}
+
+export async function digestPass(env: Env, now: number) {
+  if (!pushReady(env)) return 0
+  let sent = 0
+  for (const r of await all<{ did: string; push_endpoint: string }>(env.DB, "SELECT did,push_endpoint FROM profiles WHERE push_estado='on' AND push_endpoint IS NOT NULL AND push_modo='grouped' AND push_pend>0 AND valid_until>? LIMIT 40", now)) {
+    const res = await sendPush(env, r.push_endpoint, 'high')
+    if (res === 'gone') await run(env.DB, "UPDATE profiles SET push_endpoint=NULL,push_estado='off',push_pend=0 WHERE did=?", r.did)
+    else if (res === 'ok') { sent++; await run(env.DB, 'UPDATE profiles SET push_pend=0 WHERE did=?', r.did) }
+  }
+  return sent
 }
 
 const pair = (a: string, b: string) => (a < b ? [a, b] : [b, a]) as [string, string]
@@ -95,7 +102,7 @@ route('GET', '/api/me', async ({ env, req, now }) => {
   return json({
     did: me.did, admin: me.admin, now,
     window: { open: inRenewalWindow(now), daysLeft: daysLeft(now), renewed: !!p && p.valid_until > firstOfMonth(madridParts(now).y, madridParts(now).m, 1) },
-    profile: p && { presencial: p.presencial, virtual: p.virtual, hobbies: p.hobbies, validUntil: p.valid_until, push: p.push_estado === 'on', suspended: !!p.suspended, wide: !!p.wide, wideAsked: !!p.wide_asked }
+    profile: p && { presencial: p.presencial, virtual: p.virtual, hobbies: p.hobbies, validUntil: p.valid_until, push: p.push_estado === 'on', pushMode: p.push_modo === 'grouped' ? 'grouped' : 'instant', suspended: !!p.suspended, wide: !!p.wide, wideAsked: !!p.wide_asked }
   })
 }, 'public')
 
@@ -112,7 +119,7 @@ route('PUT', '/api/profile', async ({ env, req, me, now }) => {
   if (b.adult !== true) fail(400, 'adult_required')
   if (b.consent !== true || b.monthly !== true) fail(400, 'consent_required')
   await run(env.DB, `INSERT INTO profiles(did,presencial,virtual,hobbies,consent_at,consent_version,adult_at,valid_until,created_at) VALUES(?,?,?,?,?,?,?,?,?)
-    ON CONFLICT(did) DO UPDATE SET presencial=excluded.presencial,virtual=excluded.virtual,hobbies=excluded.hobbies,consent_at=excluded.consent_at,consent_version=excluded.consent_version,adult_at=excluded.adult_at,valid_until=excluded.valid_until,created_at=excluded.created_at,push_endpoint=NULL,push_estado='off',push_open_ym=NULL,push_last_ym=NULL`,
+    ON CONFLICT(did) DO UPDATE SET presencial=excluded.presencial,virtual=excluded.virtual,hobbies=excluded.hobbies,consent_at=excluded.consent_at,consent_version=excluded.consent_version,adult_at=excluded.adult_at,valid_until=excluded.valid_until,created_at=excluded.created_at,push_endpoint=NULL,push_estado='off',push_pend=0,push_open_ym=NULL,push_last_ym=NULL`,
     me.did, +!!b.presencial, +!!b.virtual, hobbies, now, CONSENT_VERSION, now, signupValidUntil(now), now)
   return ok()
 }, 'user')
@@ -353,8 +360,25 @@ route('POST', '/api/report', async ({ env, req, me, now }) => {
   if (!REASONS.includes(b.reason)) fail(400, 'bad_request')
   await limit(env, 'report:' + me.did, 20, DAY)
   await run(env.DB, 'INSERT INTO reports(id,reported_did,reason,created_at) VALUES(?,?,?,?)', randomId(8), other, b.reason, now)
+  await notifyAdmins(env)
   return ok()
 })
+
+async function notifyAdmins(env: Env) {
+  try {
+    if (!pushReady(env)) return
+    for (const did of String(env.ADMIN_DIDS ?? '').split(',').map(s => s.trim()).filter(Boolean)) {
+      const p = await first<{ push_endpoint: string | null }>(env.DB, "SELECT push_endpoint FROM profiles WHERE did=? AND push_estado='on'", did)
+      if (p?.push_endpoint) await sendPush(env, p.push_endpoint, 'high')
+    }
+  } catch { console.log('notify_admins_failed') }
+}
+
+route('GET', '/api/push/peek', async ({ env, me, now }) => {
+  if (!me.admin) return json({})
+  const r = await first<{ n: number }>(env.DB, "SELECT COUNT(*) n FROM reports WHERE status='open' AND created_at>?", now - 30 * 60_000)
+  return json((r?.n ?? 0) > 0 ? { kind: 'report' } : {})
+}, 'user')
 
 route('PUT', '/api/push', async ({ env, req, me, now }) => {
   if (!pushReady(env)) fail(409, 'push_unavailable')
@@ -362,6 +386,13 @@ route('PUT', '/api/push', async ({ env, req, me, now }) => {
   if (!validEndpoint(endpoint)) fail(400, 'bad_request')
   if (!(await activeProfile(env, me.did, now))) fail(404, 'not_found')
   await run(env.DB, "UPDATE profiles SET push_endpoint=?,push_estado='on' WHERE did=?", endpoint, me.did)
+  return ok()
+})
+route('PUT', '/api/push/mode', async ({ env, req, me, now }) => {
+  const mode = (await body(req)).mode
+  if (mode !== 'instant' && mode !== 'grouped') fail(400, 'bad_request')
+  if (!(await activeProfile(env, me.did, now))) fail(404, 'not_found')
+  await run(env.DB, 'UPDATE profiles SET push_modo=?,push_pend=0 WHERE did=?', mode, me.did)
   return ok()
 })
 route('POST', '/api/push/test', async ({ env, me, now }) => {
@@ -380,7 +411,7 @@ route('DELETE', '/api/push', async ({ env, me }) => {
 }, 'user')
 
 route('GET', '/api/export', async ({ env, me, now }) => {
-  const p = await first<any>(env.DB, 'SELECT presencial,virtual,hobbies,consent_at,consent_version,adult_at,valid_until,push_estado,created_at FROM profiles WHERE did=?', me.did)
+  const p = await first<any>(env.DB, 'SELECT presencial,virtual,hobbies,consent_at,consent_version,adult_at,valid_until,push_estado,push_modo,created_at FROM profiles WHERE did=?', me.did)
   const m = await all(env.DB, 'SELECT CASE WHEN did_a=?1 THEN did_b ELSE did_a END did, created_at FROM matches WHERE did_a=?1 OR did_b=?1', me.did)
   const [s, bl] = [await first<any>(env.DB, 'SELECT COUNT(*) n FROM swipes WHERE owner_did=?', me.did), await first<any>(env.DB, 'SELECT COUNT(*) n FROM blocks WHERE owner_did=?', me.did)]
   return json({ exportedAt: now, did: me.did, profile: p && { ...p, hobbies: JSON.parse(p.hobbies) }, matches: m, rightSwipes: s.n, blocks: bl.n, note: 'Swipes y bloqueos se guardan como huellas HMAC y no se pueden listar en claro.' })
@@ -399,7 +430,7 @@ route('DELETE', '/api/profile', async ({ env, me }) => {
 }, 'user')
 
 const admin = (h: Handler): Handler => async c => (c.me.admin ? h(c) : fail(404, 'not_found'))
-route('GET', '/api/admin/reports', admin(async ({ env }) => json(await all(env.DB, "SELECT id,reported_did did,reason,created_at at FROM reports WHERE status='open' ORDER BY created_at LIMIT 100"))), 'user')
+route('GET', '/api/admin/reports', admin(async ({ env }) => json(await all(env.DB, "SELECT id,reported_did did,reason,created_at at FROM reports WHERE status='open' ORDER BY created_at DESC LIMIT 100"))), 'user')
 route('POST', '/api/admin/reports/:id', admin(async ({ env, req, p }) => {
   const action = (await body(req)).action
   const r = await first<{ reported_did: string }>(env.DB, "SELECT reported_did FROM reports WHERE id=? AND status='open'", p[0])
@@ -442,7 +473,7 @@ export async function purgePass(env: Env, now: number) {
     stmt(env.DB, 'DELETE FROM swipes WHERE owner_did NOT IN (SELECT did FROM profiles)')
   ])
   if (reset) {
-    await env.DB.batch([stmt(env.DB, 'DELETE FROM swipes'), stmt(env.DB, 'DELETE FROM matches'), stmt(env.DB, "INSERT OR REPLACE INTO meta VALUES('last_reset',?)", ym)])
+    await env.DB.batch([stmt(env.DB, 'DELETE FROM swipes'), stmt(env.DB, 'DELETE FROM matches'), stmt(env.DB, 'UPDATE profiles SET push_pend=0'), stmt(env.DB, "INSERT OR REPLACE INTO meta VALUES('last_reset',?)", ym)])
     return { reset: true }
   }
   return { reset: false }
@@ -511,6 +542,10 @@ export default {
   async scheduled(ev: ScheduledController, env: Env) {
     const now = clock(env)
     if (ev.cron.startsWith('30 22')) await purgePass(env, now)
-    else if (ev.cron.startsWith('0 8')) { await pushPass(env, now); await syncVerifiers(env, now).catch(() => {}) }
+    else if (ev.cron.startsWith('0 8')) {
+      const h = madridParts(now).h
+      if (h === 10) { await pushPass(env, now); await syncVerifiers(env, now).catch(() => {}) }
+      if (h === 10 || h === 14 || h === 19) await digestPass(env, now)
+    }
   }
 }

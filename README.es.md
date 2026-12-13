@@ -20,7 +20,7 @@ Instancia en funcionamiento (beta): <https://mutual.allbut.art> · Interfaz y te
 - Mazo de tarjetas a partir de tus seguidos, tus seguidores y las personas a las que siguen. Cada tarjeta muestra el nombre, la foto y la biografía públicos de Bluesky, cómo quiere quedar la persona (en persona, en línea) y sus aficiones, con las que compartís resaltadas.
 - 42 aficiones de una lista cerrada. El perfil de Mutual no tiene texto libre.
 - Filtro «Solo mutuals», búsqueda de personas para marcarlas aunque no te sigan y una visibilidad ampliada opcional (se pregunta con una elección explícita, nunca premarcada) para conocer también a personas sin relación contigo.
-- El interés mutuo revela la coincidencia. Aviso push opcional sin contenido (máximo tres al día).
+- El interés mutuo revela la coincidencia. Aviso push opcional sin contenido, al momento (por defecto) o agrupado tres veces al día. Quien administra recibe además un aviso cuando llega una denuncia.
 - Bloquear, denunciar y eliminar una coincidencia. Panel de moderación para las personas administradoras de `ADMIN_DIDS`.
 - Insignia de verificación, leída de los registros públicos `app.bsky.graph.verification` de una lista de verificadores de confianza que la administración puede editar.
 - Ventana de renovación mensual con avisos en la app, exportación de tus datos en JSON y botón para borrarlo todo.

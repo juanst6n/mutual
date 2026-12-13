@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, ApiError, fetchPosts, type PostsResult, enablePush, feedbackHref, testPush, fmtDate, followsPage, searchPeople, pickedKey, type Person, Icon, loadGraph, Logo, madridYm, profilesFor, publicProfile, reducedMotion, storage, useAction, useApp } from './app.tsx'
 import { HOBBIES } from '../../../packages/core/hobbies.ts'
+import { APP_VERSION } from '../../../packages/core/version.ts'
 import { hobbyName, type Key, type Locale } from '../../../packages/i18n/index.ts'
 import { legal, type Page } from '../../../packages/i18n/legal.ts'
 
@@ -41,7 +42,7 @@ export function Landing() {
 
 export const LegalLinks = () => {
   const { t, locale, config } = useApp()
-  return <footer>{!!config.contact && <a className="fbk" href={feedbackHref(config.contact, t, locale, config.consentVersion)}>{t('feedbackShort')}</a>}{(['how', 'privacy', 'conditions'] as Page[]).map(p => <a key={p} href={`#/legal/${p}`}>{t(p)}</a>)}<a href="https://github.com/juanst6n/mutual" target="_blank" rel="noopener noreferrer">{t('sourceCode')}</a></footer>
+  return <><p className="followus">{t('followUs')} <a href="https://bsky.app/profile/mutual.eurosky.social" target="_blank" rel="noopener noreferrer">@mutual.eurosky.social</a></p><footer>{!!config.contact && <a className="fbk" href={feedbackHref(config.contact, t, locale, config.consentVersion)}>{t('feedbackShort')}</a>}{(['how', 'privacy', 'conditions'] as Page[]).map(p => <a key={p} href={`#/legal/${p}`}>{t(p)}</a>)}<a href="https://github.com/juanst6n/mutual" target="_blank" rel="noopener noreferrer">{t('sourceCode')}</a></footer></>
 }
 
 export const MutualToggle = ({ on, disabled, onChange }: { on: boolean; disabled?: boolean; onChange: (v: boolean) => void }) => {
@@ -151,9 +152,8 @@ export function Reveal({ did, compact, verified, hobbies, common }: { did: strin
         {p?.avatar ? <img className="avatar" src={p.avatar} alt="" /> : <span className="avatar" aria-hidden="true">{(p?.name || '?')[0]?.toUpperCase()}</span>}
       </button>
       <div className="who">
-        <h3>{p === undefined ? t('loading') : p?.name || did}</h3>
+        <div className="nameline"><h3>{p === undefined ? t('loading') : p?.name || did}</h3><VBadge v={verified} /></div>
         {p === null ? <p className="muted small">{t('unresolved')}</p> : p && <p className="muted">@{p.handle}</p>}
-        <VBadge v={verified} />
         {!compact && !!p && <p className="muted small">{t('seeProfileHint')}</p>}
       </div>
       {open && <ProfileSheet card={{ did, profile: p || undefined, verified }} onClose={() => setOpen(false)} />}
@@ -227,9 +227,8 @@ export function ProfileSheet({ card, onClose }: { card: any; onClose: () => void
           <div className="phead">
             {card.profile?.avatar ? <img className="avatar" src={card.profile.avatar} alt="" /> : <span className="avatar" aria-hidden="true">{String(name)[0]?.toUpperCase()}</span>}
             <div className="who">
-              <h2 id="psheet-title">{name}</h2>
+              <div className="nameline"><h2 id="psheet-title">{name}</h2><VBadge v={card.verified} /></div>
               {!!card.profile?.handle && <p className="muted">@{card.profile.handle}</p>}
-              <VBadge v={card.verified} />
             </div>
             <button className="ghost" onClick={onClose}>{t('close')}</button>
           </div>
@@ -349,9 +348,8 @@ function Card({ card, top, onDecide, fling, onProfile, onHobbies }: { card: any;
         <div className="cwho">
           <button type="button" className="picbtn" tabIndex={top ? 0 : -1} aria-label={`${t('seeProfile')} ${card.profile?.name || ''}`.trim()} onClick={e => { if (e.detail === 0) onProfile(card) }}>{card.profile?.avatar ? <img className="pic" src={card.profile.avatar} alt="" draggable={false} /> : <span className="pic ph" aria-hidden="true">{(card.profile?.name || '?')[0]?.toUpperCase()}</span>}</button>
           <div className="wtxt">
-            <h2 className="wname">{card.profile?.name || t('someone')}</h2>
+            <div className="nameline"><h2 className="wname">{card.profile?.name || t('someone')}</h2><VBadge v={card.verified} /></div>
             {!!card.profile?.handle && <p className="whandle">@{card.profile.handle}</p>}
-            <VBadge v={card.verified} />
             <p className="pichint" aria-hidden="true">{t('seeProfileHint')}</p>
           </div>
         </div>
@@ -565,6 +563,10 @@ export function Settings() {
             try { const r = await testPush(); setMsg(r.result === 'ok' ? t('pushTestOk') : r.result === 'gone' ? t('pushTestGone') : t('pushTestFail', { status: r.status || '-', service: r.service })); if (r.result === 'gone') await reload() } catch (e) { setMsg(''); throw e }
           })}>{t('pushTest')}</button>}
         </div>
+        {p.push && <fieldset className="pushmode"><legend>{t('pushMode')}</legend>
+          {(['instant', 'grouped'] as const).map(m => <label className="check" key={m}><input type="radio" name="pushmode" disabled={busy} checked={p.pushMode === m} onChange={() => act(async () => { await api('push/mode', 'PUT', { mode: m }); await reload(); setMsg(t('pushModeSaved')) })} /><span>{m === 'instant' ? t('pushInstant') : t('pushGrouped')}</span></label>)}
+          {p.pushMode === 'grouped' && <p className="muted small">{t('pushGroupedHint')}</p>}
+        </fieldset>}
       </section>
       {!!config.contact && <section className="panel">
         <h2>{t('feedbackTitle')}</h2>
@@ -589,6 +591,7 @@ export function Settings() {
         <button className="danger" disabled={busy} onClick={() => confirm(t('deleteWarn')) && act(async () => { await api('profile', 'DELETE'); location.hash = ''; await reload() })}>{t('deleteProfile')}</button>
       </section>
       <LegalLinks />
+      <p className="appver" aria-label={`Version ${APP_VERSION}`}>v{APP_VERSION}</p>
     </main>
   )
 }
@@ -621,7 +624,7 @@ export function Admin() {
       {list && !list.length && <p>{t('noReports')}</p>}
       {list?.map(r => <article className="panel" key={r.id}>
         <Reveal did={r.did} compact />
-        <p>{t(r.reason as Key)}. <span className="muted">{fmtDate(r.at, locale)}</span></p>
+        <p>{t(r.reason as Key)}. <span className="muted">{fmtDate(r.at, locale)}</span> <a className="small" href={`https://mu.social/profile/${r.did}`} target="_blank" rel="noopener noreferrer">{t('openMu')}</a></p>
         <div className="row"><button disabled={busy} onClick={() => act(async () => { await api(`admin/reports/${r.id}`, 'POST', { action: 'dismiss' }); load() })}>{t('dismiss')}</button><button className="danger" disabled={busy} onClick={() => act(async () => { await api(`admin/reports/${r.id}`, 'POST', { action: 'suspend' }); load() })}>{t('suspend')}</button></div>
       </article>)}
     </main>

@@ -16,17 +16,29 @@ self.addEventListener('fetch', e => {
 })
 self.addEventListener('push', e => {
   const es = (self.navigator.language || 'es').toLowerCase().startsWith('es')
-  e.waitUntil(self.registration.showNotification(es ? 'Tienes una acción pendiente' : 'You have a pending action', { tag: 'pending', renotify: true, icon: '/icon-192.png', data: { url: '/#/matches' } }))
+  e.waitUntil((async () => {
+    let kind = ''
+    try {
+      const ac = new AbortController()
+      const timer = setTimeout(() => ac.abort(), 3500)
+      const r = await fetch('/api/push/peek', { credentials: 'same-origin', signal: ac.signal })
+      clearTimeout(timer)
+      if (r.ok) kind = String((await r.json()).kind || '')
+    } catch {}
+    if (kind === 'report') await self.registration.showNotification(es ? 'Nueva denuncia' : 'New report', { tag: 'report', renotify: true, icon: '/icon-192.png', data: { url: '/#/admin' } })
+    else await self.registration.showNotification(es ? 'Tienes una acción pendiente' : 'You have a pending action', { tag: 'pending', renotify: true, icon: '/icon-192.png', data: { url: '/#/matches' } })
+  })())
 })
 self.addEventListener('notificationclick', e => {
   e.notification.close()
+  const target = (e.notification.data && e.notification.data.url) || '/#/matches'
   e.waitUntil((async () => {
     const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
     for (const c of all) {
       if (new URL(c.url).origin === location.origin) {
-        try { await c.focus(); if ('navigate' in c) await c.navigate('/#/matches'); return } catch {}
+        try { await c.focus(); if ('navigate' in c) await c.navigate(target); return } catch {}
       }
     }
-    await self.clients.openWindow('/#/matches')
+    await self.clients.openWindow(target)
   })())
 })

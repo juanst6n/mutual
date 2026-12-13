@@ -35,7 +35,7 @@ Check `npx wrangler d1 create --help` for the option that keeps the database in 
 npm run deploy
 ```
 
-This builds the client, applies the migrations to the remote database and deploys the `production` environment. The Worker runs two scheduled jobs: a daily clean-up pass, which wipes everything on the 1st of each month, shortly after 00:00 Madrid time, and a push-notification pass at 10:00 Madrid time. Both are defined in `triggers.crons`.
+This builds the client, applies the migrations to the remote database and deploys the `production` environment. The Worker runs two scheduled jobs: a daily clean-up pass, which wipes everything on the 1st of each month, shortly after 00:00 Madrid time, and a second job that runs at 10:00 Madrid time (renewal reminders and verifier sync) and sends the grouped notifications at 10:00, 14:00 and 19:00 Madrid time. Both are defined in `triggers.crons`; the second one lists the UTC hours for winter and summer time, and the code only acts at the right Madrid hour.
 
 ## 3. Secrets
 

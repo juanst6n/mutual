@@ -278,3 +278,20 @@ footer .fbk{flex-basis:100%;font-weight:700}
 .deckpage{padding-bottom:0}
 .deckpage:has(.deck[data-over]){padding-bottom:calc(var(--nav) + 12px + env(safe-area-inset-bottom))}
 @media (max-height:520px) and (orientation:landscape){.deckpage{padding-bottom:calc(var(--nav) + 12px + env(safe-area-inset-bottom))}}
+
+.appver{margin:2px 4px 0;text-align:right;font-size:.7rem;line-height:1;opacity:.6;color:var(--muted,inherit)}
+
+.nameline{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;min-width:0}
+.nameline>h2,.nameline>h3{margin:0;min-width:0;flex:0 1 auto}
+.nameline .vbadge{margin:0;flex:none}
+@media (max-width:359px){.nameline .vbadge{padding:2px}.nameline .vbadge span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}}
+.wtxt .nameline .vbadge{padding:3px}.wtxt .nameline .vbadge svg{width:22px;height:22px}.wtxt .nameline .vbadge span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+.pushmode{border:0;margin:12px 0 0;padding:0;min-width:0}.pushmode legend{padding:0;margin-bottom:6px;font-weight:700}.pushmode .check{margin:4px 0}
+.pushmode .check{align-items:center;min-height:44px;padding:4px 0;margin:2px 0}
+
+.sheet{overflow:hidden;display:flex;flex-direction:column}
+.sheet>.sheet-body{overflow-y:auto;overflow-x:hidden;min-height:0;flex:1 1 auto;grid-template-columns:minmax(0,1fr);scrollbar-width:thin;scrollbar-color:#d4a8c4 transparent}
+.who p,.who .muted,.phead .who p{overflow-wrap:anywhere}
+.followus{margin:18px 4px 0;text-align:center;font-size:.9rem;color:var(--muted,inherit);overflow-wrap:anywhere}.followus a{font-weight:600}
+@media (max-width:420px){.phead .who .muted{font-size:.85rem;line-height:1.25}.phead button{padding-left:12px;padding-right:12px}}
