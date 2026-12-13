@@ -353,3 +353,6 @@ footer .fbk{flex-basis:100%;font-weight:700}
 .panel select{max-width:100%}
 .deckbar .mutualtoggle small{display:block}
 .osnote a{white-space:nowrap}
+
+.cardblock{position:absolute;top:12px;right:12px;z-index:3;width:44px;height:44px;min-width:44px;min-height:44px;max-height:44px;padding:0;border-radius:50%;display:grid;place-items:center;background:rgba(0,0,0,.28);color:#fff;border:1px solid rgba(255,255,255,.4);box-shadow:none;backdrop-filter:blur(6px)}
+.cardblock:focus-visible{outline:3px solid #fff;outline-offset:2px}

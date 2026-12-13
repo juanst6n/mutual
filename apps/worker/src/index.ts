@@ -163,6 +163,11 @@ async function eligible(env: Env, me: Awaited<ReturnType<typeof activeProfile>> 
   return rank({ did, hobbies: me.hobbies, langs: me.langs, prefCountries: me.prefCountries }, rows.map(parse), ymKey(madridParts(now)))
 }
 
+async function cidTarget(env: Env, prof: NonNullable<Awaited<ReturnType<typeof activeProfile>>>, did: string, now: number, cid: string) {
+  for (const c of await eligible(env, prof, did, now)) if ((await hmac(env.HMAC_SECRET, 'cid', did, c.did)).slice(0, 24) === cid) return c.did
+  return null
+}
+
 async function blockedSets(env: Env, did: string, cands: string[], secret: string) {
   const mine = new Map<string, string>()
   const theirs = new Map<string, string>()
@@ -319,8 +324,7 @@ route('POST', '/api/swipe', async ({ env, req, me, now, wait }) => {
   if (!/^[\w-]{24}$/.test(cid)) fail(400, 'bad_request')
   const prof = await activeProfile(env, me.did, now)
   if (!prof || prof.suspended) fail(403, 'no_profile')
-  let target: string | null = null
-  for (const c of await eligible(env, prof!, me.did, now)) if ((await hmac(env.HMAC_SECRET, 'cid', me.did, c.did)).slice(0, 24) === cid) { target = c.did; break }
+  const target = await cidTarget(env, prof!, me.did, now, cid)
   if (!target) fail(404, 'not_found')
   if ((await blockedSets(env, me.did, [target!], env.HMAC_SECRET)).size) fail(404, 'not_found')
   const mine = await hmac(env.HMAC_SECRET, 'sw', me.did, target!)
@@ -403,8 +407,18 @@ route('PUT', '/api/match/acts', async ({ env, req, me, now }) => {
   return ok()
 })
 
-route('POST', '/api/block', async ({ env, req, me }) => {
-  const other = await requireMatch(env, me.did, (await body(req)).did)
+route('POST', '/api/block', async ({ env, req, me, now }) => {
+  const b = await body(req)
+  let other: string
+  if (b.cid !== undefined) {
+    if (typeof b.cid !== 'string' || !/^[\w-]{24}$/.test(b.cid)) fail(400, 'bad_request')
+    const prof = await activeProfile(env, me.did, now)
+    if (!prof || prof.suspended) fail(403, 'no_profile')
+    await limit(env, 'blockc:' + me.did, 60, DAY)
+    const t = await cidTarget(env, prof!, me.did, now, b.cid)
+    if (!t) fail(404, 'not_found')
+    other = t!
+  } else other = await requireMatch(env, me.did, b.did)
   const [a, c] = pair(me.did, other)
   await env.DB.batch([
     stmt(env.DB, 'INSERT OR IGNORE INTO blocks VALUES(?,?)', me.did, await hmac(env.HMAC_SECRET, 'blk', me.did, other)),
@@ -595,7 +609,7 @@ async function handle(req: Request, env: Env, wait: (p: Promise<unknown>) => voi
     const me = who === 'public' ? null : await currentUser(env, req)
     if (who !== 'public') {
       if (!me) fail(401, 'unauthorized')
-      await limit(env, 'api:' + me!.did, 180, 60_000)
+      if (req.method !== 'GET') await limit(env, 'api:' + me!.did, 180, 60_000)
     }
     return h({ env, req, url, me: me!, p: m.slice(1).map(decodeURIComponent), now, wait })
   }

@@ -338,7 +338,7 @@ const hashIdx = (s: string) => [...s].reduce((n, c) => (n * 31 + c.charCodeAt(0)
 
 type Fling = { current: ((d: 'left' | 'right') => void) | null }
 
-function Card({ card, top, onDecide, fling, onProfile, onHobbies }: { card: any; top: boolean; onDecide: (d: 'left' | 'right') => void; fling: Fling; onProfile: (c: any) => void; onHobbies: (c: any) => void }) {
+function Card({ card, top, onDecide, fling, onProfile, onHobbies, onBlock }: { card: any; top: boolean; onDecide: (d: 'left' | 'right') => void; fling: Fling; onProfile: (c: any) => void; onHobbies: (c: any) => void; onBlock: (c: any) => void }) {
   const { t, locale, me } = useApp()
   const ref = useRef<HTMLElement>(null)
   const st = useRef({ id: -1, x0: 0, y0: 0, done: false, pic: false, hob: false, mv: false })
@@ -377,6 +377,7 @@ function Card({ card, top, onDecide, fling, onProfile, onHobbies }: { card: any;
         {card.presencial && <span className="mchip"><Icon name="person" />{t('presencial')}</span>}
         {card.virtual && <span className="mchip"><Icon name="globe" />{t('virtual')}</span>}
       </div>
+      {top && <button type="button" className="cardblock" aria-label={t('blockCard')} title={t('blockCard')} onPointerDown={e => e.stopPropagation()} onClick={() => onBlock(card)}><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M6 6l12 12" /></svg></button>}
       <div className="stamp like" aria-hidden="true">{t('like')}</div>
       <div className="stamp pass" aria-hidden="true">{t('pass')}</div>
       <div className="body">
@@ -432,6 +433,12 @@ export function Deck({ onMatch }: { onMatch: (did: string) => void }) {
     } finally { busyRef.current = false }
   }
   useEffect(() => { load() }, [])
+
+  const blockCard = (c: any) => {
+    if (!confirm(t('blockCardConfirm'))) return
+    setCards(cur => cur.filter(x => x.cid !== c.cid)); if (cards.length <= 1) setState('empty')
+    discards.current.add(c.cid); saveDiscards(); api('block', 'POST', { cid: c.cid }).catch(say)
+  }
 
   const decide = async (d: 'left' | 'right') => {
     const c = cards[0]
@@ -501,7 +508,7 @@ export function Deck({ onMatch }: { onMatch: (did: string) => void }) {
         <button type="button" className="restorebtn" disabled={state === 'loading'} onClick={() => { discards.current = new Set(); saveDiscards(); load() }}>{t('restoreCards')}</button>
       </div>
       <div className="stack">
-        {view.slice().reverse().map(c => <Card key={c.cid} card={c} top={c === view[0]} onDecide={decide} fling={fling} onProfile={setProf} onHobbies={setHob} />)}
+        {view.slice().reverse().map(c => <Card key={c.cid} card={c} top={c === view[0]} onDecide={decide} fling={fling} onProfile={setProf} onHobbies={setHob} onBlock={blockCard} />)}
         {state === 'loading' && !cards.length && <div className="empty"><Shuffle /><p>{t('loading')}</p></div>}
         {state === 'empty' && <div className="empty"><div className="orbs small" aria-hidden="true"><i className="o1" /><i className="o2" /></div><h2>{t('deckEmpty')}</h2><p className="muted">{t(nearOnly ? 'deckEmptyNear' : 'deckEmptyText')}</p><p className="muted small"><strong>{t('fewProfiles')}.</strong> {t('fewProfilesText')}</p><button onClick={() => load()}>{t('deckRefresh')}</button></div>}
         {state === 'limit' && <div className="empty"><h2>{t('dailyLimit')}</h2></div>}

@@ -2,6 +2,12 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.35 (2026-12-13)
+
+- Deck: a block button on each card lets you block someone before any match. They never show up for you again and you never show up for them. Reuses the existing block table, no new data.
+- Authenticated read requests (GET) no longer write a rate-limit row in the database; writes keep the per-user limit. This cuts database writes by a large factor. A rate-limiting rule at the edge (Cloudflare) is recommended to cover reads.
+- Smoke tests cover blocking by card.
+
 ## 0.34 (2026-12-13)
 
 Security hardening after an internal audit.
