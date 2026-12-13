@@ -1,7 +1,7 @@
 import { DAY, HttpError, appview, all, baseUrl, body, clock, count, devMode, fail, first, hmac, isLocal, json, limit, num, randomId, run, sha256, stmt, type Env } from './lib.ts'
 import { createSession, currentUser, oauthClient, type Me } from './auth.ts'
 import { pushReady, sendPush, sendPushDetailed, validEndpoint } from './push.ts'
-import { verifyCandidates } from './graph.ts'
+import { relatedDids, verifyCandidates } from './graph.ts'
 import { addVerifier, listVerifiers, maybeSync, removeVerifier, syncVerifiers, verifiedBy } from './verif.ts'
 import { HOBBY_IDS } from '../../../packages/core/hobbies.ts'
 import { readCodes, sharedLangs } from '../../../packages/core/geo.ts'
@@ -275,9 +275,13 @@ route('POST', '/api/like', async ({ env, req, me, now, wait }) => {
   if (!dids.length) return json({ matches: [], saved: 0 })
   const live = new Set((await all<{ did: string }>(env.DB, 'SELECT did FROM profiles WHERE suspended=0 AND valid_until>? AND did IN (SELECT value FROM json_each(?))', now, JSON.stringify(dids))).map(r => r.did))
   const blocked = await blockedSets(env, me.did, dids, env.HMAC_SECRET)
+  let cands = dids.filter(x => live.has(x) && !blocked.has(x))
+  if (cands.length && !devMode(env)) {
+    try { const ok = await relatedDids(me.did, cands, fetch, appview(env), 'following'); cands = cands.filter(d => ok.has(d)) } catch (e) { console.log('graph_failed', (e as Error).message.slice(0, 40)); return fail(502, 'graph_unavailable') }
+  }
   const mine = new Map<string, string>()
   const back = new Map<string, string>()
-  for (const d of dids.filter(x => live.has(x) && !blocked.has(x))) { mine.set(d, await hmac(env.HMAC_SECRET, 'sw', me.did, d)); back.set(await hmac(env.HMAC_SECRET, 'sw', d, me.did), d) }
+  for (const d of cands) { mine.set(d, await hmac(env.HMAC_SECRET, 'sw', me.did, d)); back.set(await hmac(env.HMAC_SECRET, 'sw', d, me.did), d) }
   const have = new Set((await all<{ huella: string }>(env.DB, 'SELECT huella FROM swipes WHERE owner_did=? AND huella IN (SELECT value FROM json_each(?))', me.did, JSON.stringify([...mine.values()]))).map(r => r.huella))
   const fresh = [...mine.entries()].filter(([, h]) => !have.has(h))
   const key = `pk:${me.did}:${ymKey(madridParts(now))}`
@@ -324,10 +328,8 @@ route('POST', '/api/swipe', async ({ env, req, me, now, wait }) => {
   const [a, c] = pair(me.did, target!)
   if (await first(env.DB, 'SELECT 1 x FROM matches WHERE did_a=? AND did_b=?', a, c)) return json({ match: false })
   const day = madridParts(now)
-  const used = await first<{ count: number }>(env.DB, 'SELECT count FROM rate_limits WHERE key=?', `sw:${me.did}:${ymKey(day)}-${day.d}`)
   const cap = num(env.MAX_SWIPES_PER_DAY, 50)
-  if ((used?.count ?? 0) >= cap) fail(429, 'daily_limit')
-  await count(env, `sw:${me.did}:${ymKey(day)}-${day.d}`, now + 2 * DAY)
+  if ((await count(env, `sw:${me.did}:${ymKey(day)}-${day.d}`, now + 2 * DAY)) > cap) fail(429, 'daily_limit')
   await run(env.DB, 'INSERT OR IGNORE INTO swipes VALUES(?,?)', me.did, mine)
   const back = await first(env.DB, 'SELECT 1 x FROM swipes WHERE owner_did=? AND huella=?', target, await hmac(env.HMAC_SECRET, 'sw', target!, me.did))
   if (!back) return json({ match: false })
@@ -567,9 +569,10 @@ export async function pushPass(env: Env, now: number) {
 }
 
 const HEADERS = (env: Env): Record<string, string> => ({
-  'content-security-policy': `default-src 'self'; img-src 'self' data: https:; connect-src 'self' ${appview(env)}; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`,
+  'content-security-policy': `default-src 'self'; img-src 'self' data: https:; connect-src 'self' ${appview(env)}; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`,
   'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'permissions-policy': 'geolocation=(), camera=(), microphone=()',
-  ...(isLocal(env) ? {} : { 'strict-transport-security': 'max-age=31536000' })
+  'cross-origin-opener-policy': 'same-origin', 'x-frame-options': 'DENY',
+  ...(isLocal(env) ? {} : { 'strict-transport-security': 'max-age=31536000; includeSubDomains' })
 })
 
 async function handle(req: Request, env: Env, wait: (p: Promise<unknown>) => void): Promise<Response> {

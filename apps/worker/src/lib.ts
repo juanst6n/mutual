@@ -74,6 +74,7 @@ export async function limit(env: Env, key: string, max: number, windowMs: number
 }
 
 export async function body(req: Request, max = 8_000): Promise<Record<string, any>> {
+  if (+(req.headers.get('content-length') ?? 0) > max * 4) fail(413, 'too_large')
   const text = await req.text()
   if (text.length > max) fail(413, 'too_large')
   if (!text) return {}

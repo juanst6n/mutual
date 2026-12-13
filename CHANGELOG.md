@@ -2,6 +2,16 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.34 (2026-12-13)
+
+Security hardening after an internal audit.
+
+- Likes sent from the People list are now checked against your Bluesky follows, so the endpoint can no longer be used to find out whether an arbitrary account uses Mutual or to appear in the deck of someone you have no connection with.
+- Daily swipe cap is now enforced atomically (concurrent requests could exceed it).
+- Request bodies are rejected by `Content-Length` before being read.
+- Extra headers: `object-src 'none'`, `Cross-Origin-Opener-Policy: same-origin`, `X-Frame-Options: DENY`, HSTS with `includeSubDomains`.
+- New `SECURITY.md` with how to report vulnerabilities.
+
 ## 0.33 (2026-12-13)
 
 - Deck: "Close circle only" replaces "Mutuals only". It shows people you follow, people who follow you and their close connections, and leaves out people outside your Bluesky surroundings.
