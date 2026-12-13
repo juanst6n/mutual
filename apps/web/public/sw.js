@@ -1,0 +1,32 @@
+const SHELL = 'mutual-shell-v1'
+self.addEventListener('install', e => { self.skipWaiting() })
+self.addEventListener('activate', e => e.waitUntil((async () => {
+  for (const k of await caches.keys()) if (k !== SHELL) await caches.delete(k)
+  await self.clients.claim()
+})()))
+self.addEventListener('fetch', e => {
+  const u = new URL(e.request.url)
+  if (e.request.method !== 'GET' || u.origin !== location.origin) return
+  if (u.pathname.startsWith('/api/') || u.pathname === '/sw.js' || u.pathname === '/client-metadata.json' || u.pathname === '/jwks.json' || u.pathname === '/manifest.webmanifest') return
+  if (e.request.mode === 'navigate') {
+    e.respondWith(fetch(e.request).then(r => { const c = r.clone(); caches.open(SHELL).then(x => x.put('/', c)); return r }).catch(() => caches.match('/')))
+    return
+  }
+  e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request).then(r => { if (r.ok && u.pathname.startsWith('/assets/')) { const c = r.clone(); caches.open(SHELL).then(x => x.put(e.request, c)) } return r })))
+})
+self.addEventListener('push', e => {
+  const es = (self.navigator.language || 'es').toLowerCase().startsWith('es')
+  e.waitUntil(self.registration.showNotification(es ? 'Tienes una acción pendiente' : 'You have a pending action', { tag: 'pending', renotify: true, icon: '/icon-192.png', data: { url: '/#/matches' } }))
+})
+self.addEventListener('notificationclick', e => {
+  e.notification.close()
+  e.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+    for (const c of all) {
+      if (new URL(c.url).origin === location.origin) {
+        try { await c.focus(); if ('navigate' in c) await c.navigate('/#/matches'); return } catch {}
+      }
+    }
+    await self.clients.openWindow('/#/matches')
+  })())
+})

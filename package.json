@@ -1,0 +1,54 @@
+{
+  "name": "mutual",
+  "version": "0.1.0",
+  "description": "Swipe-style progressive web app to meet people around you on AT Protocol (Bluesky, Eurosky and others) by what you like doing, in person or online.",
+  "license": "AGPL-3.0-or-later",
+  "author": "Juan A. Esteban Ruiz",
+  "homepage": "https://mutual.allbut.art",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/juanst6n/mutual.git"
+  },
+  "bugs": {
+    "url": "https://github.com/juanst6n/mutual/issues"
+  },
+  "keywords": [
+    "atproto",
+    "bluesky",
+    "eurosky",
+    "pwa",
+    "cloudflare-workers",
+    "d1",
+    "privacy",
+    "open-source"
+  ],
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --root .",
+    "db:local": "wrangler d1 migrations apply mutual-swipe --local",
+    "dev": "vite build && wrangler dev --port 8787 --test-scheduled",
+    "test:smoke": "node tests/smoke.mjs",
+    "deploy": "vite build && wrangler d1 migrations apply mutual-swipe --remote --env production && wrangler deploy --env production"
+  },
+  "dependencies": {
+    "@atcute/identity-resolver": "^3.0.0",
+    "@atcute/oauth-node-client": "^3.0.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261208.1",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "axe-core": "^4.14.1",
+    "typescript": "~5.9.3",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.172.1"
+  }
+}

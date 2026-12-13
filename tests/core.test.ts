@@ -1,0 +1,164 @@
+import { describe, expect, it } from 'vitest'
+import { daysInMonth, daysLeft, firstOfMonth, inRenewalWindow, madridMidnight, madridParts, monthlyDecision, pushDue, renewValidUntil, signupValidUntil } from '../packages/core/time.ts'
+import { HOBBIES } from '../packages/core/hobbies.ts'
+import { compatible, pickVias, profileError, rank } from '../packages/core/deck.ts'
+
+const at = (y: number, m: number, d: number, h = 12, min = 0) => madridMidnight(y, m, d) + (h * 60 + min) * 60_000
+
+describe('hora de Madrid', () => {
+  it('medianoche del día 1 en invierno y verano', () => {
+    expect(new Date(firstOfMonth(2027, 1, 0)).toISOString()).toBe('2026-12-31T23:00:00.000Z')
+    expect(new Date(firstOfMonth(2027, 7, 0)).toISOString()).toBe('2027-06-30T22:00:00.000Z')
+  })
+  it('cambio de hora de marzo y octubre', () => {
+    expect(new Date(madridMidnight(2027, 3, 28)).toISOString()).toBe('2027-03-27T23:00:00.000Z')
+    expect(new Date(madridMidnight(2027, 3, 29)).toISOString()).toBe('2027-03-28T22:00:00.000Z')
+    expect(new Date(madridMidnight(2027, 10, 31)).toISOString()).toBe('2027-10-30T22:00:00.000Z')
+    expect(new Date(madridMidnight(2027, 11, 1)).toISOString()).toBe('2027-10-31T23:00:00.000Z')
+    expect(madridParts(Date.UTC(2027, 2, 28, 1, 30))).toMatchObject({ d: 28, h: 3 })
+  })
+  it('vencimiento de un mes con cambio de hora dentro', () => {
+    expect(signupValidUntil(at(2027, 10, 5))).toBe(madridMidnight(2027, 11, 1))
+    expect(signupValidUntil(at(2027, 3, 10))).toBe(madridMidnight(2027, 4, 1))
+  })
+})
+
+describe('ventana de renovación', () => {
+  const first = (y: number, m: number) => { for (let d = 1; d <= 31; d++) if (d <= daysInMonth(y, m) && inRenewalWindow(at(y, m, d))) return d; return 0 }
+  it('siete últimos días del calendario real', () => {
+    expect(first(2026, 12)).toBe(25)
+    expect(first(2027, 4)).toBe(24)
+    expect(first(2027, 2)).toBe(22)
+    expect(first(2028, 2)).toBe(23)
+  })
+  it('días que quedan', () => {
+    expect(daysLeft(at(2026, 12, 25))).toBe(7)
+    expect(daysLeft(at(2026, 12, 31))).toBe(1)
+  })
+  it('alta dentro de la ventana vale hasta fin del mes siguiente', () => {
+    expect(signupValidUntil(at(2026, 12, 27))).toBe(madridMidnight(2027, 2, 1))
+    expect(signupValidUntil(at(2026, 12, 10))).toBe(madridMidnight(2027, 1, 1))
+  })
+  it('renovar prolonga una vez y no suma al repetir', () => {
+    const now = at(2026, 12, 28)
+    const cur = madridMidnight(2027, 1, 1)
+    const once = renewValidUntil(now, cur)
+    expect(once).toBe(madridMidnight(2027, 2, 1))
+    expect(renewValidUntil(now, once)).toBe(once)
+  })
+  it('fuera de la ventana renovar no hace nada', () => {
+    const cur = madridMidnight(2027, 1, 1)
+    expect(renewValidUntil(at(2026, 12, 20), cur)).toBe(cur)
+  })
+})
+
+describe('reinicio mensual', () => {
+  it('solo el día 1 y una vez por mes', () => {
+    expect(monthlyDecision(Date.UTC(2026, 11, 31, 22, 30), null).reset).toBe(false)
+    const d = monthlyDecision(Date.UTC(2026, 11, 31, 23, 30), '2026-12')
+    expect(d).toEqual({ firstDay: true, ym: '2027-01', reset: true })
+    expect(monthlyDecision(Date.UTC(2026, 11, 31, 23, 30), '2027-01').reset).toBe(false)
+  })
+  it('verano: la pasada de las 22:30 UTC ya es día 1', () => {
+    expect(monthlyDecision(Date.UTC(2027, 5, 30, 22, 30), null).reset).toBe(true)
+    expect(monthlyDecision(Date.UTC(2027, 5, 30, 21, 30), null).reset).toBe(false)
+  })
+})
+
+describe('avisos push', () => {
+  const vu = madridMidnight(2027, 1, 1)
+  it('apertura de ventana y víspera, a las 10:00', () => {
+    expect(pushDue(at(2026, 12, 25, 10), vu, null, null)).toBe('open')
+    expect(pushDue(at(2026, 12, 25, 9), vu, null, null)).toBe(null)
+    expect(pushDue(at(2026, 12, 31, 10), vu, '2026-12', null)).toBe('last')
+  })
+  it('no repite ni avisa a quien ya renovó', () => {
+    expect(pushDue(at(2026, 12, 25, 10), vu, '2026-12', null)).toBe(null)
+    expect(pushDue(at(2026, 12, 25, 10), madridMidnight(2027, 2, 1), null, null)).toBe(null)
+    expect(pushDue(at(2026, 12, 28, 10), vu, null, null)).toBe(null)
+  })
+})
+
+describe('mazo', () => {
+  it('compatibilidad de modo', () => {
+    expect(compatible({ presencial: true, virtual: false }, { presencial: false, virtual: true })).toBe(false)
+    expect(compatible({ presencial: true, virtual: true }, { presencial: false, virtual: true })).toBe(true)
+  })
+  it('orden por aficiones en común y desempate estable', () => {
+    const cs = [{ did: 'a', hobbies: ['cine'] }, { did: 'b', hobbies: ['cine', 'yoga'] }, { did: 'c', hobbies: ['surf'] }, { did: 'd', hobbies: ['vela'] }]
+    const me = { did: 'me', hobbies: ['cine', 'yoga'] }
+    const r = rank(me, cs, '2026-12')
+    expect(r.map(x => x.did).slice(0, 2)).toEqual(['b', 'a'])
+    expect(rank(me, [...cs].reverse(), '2026-12').map(x => x.did)).toEqual(r.map(x => x.did))
+  })
+  it('validación del perfil', () => {
+    expect(profileError({ presencial: false, virtual: false, hobbies: ['cine'] })).toBe('bad_mode')
+    expect(profileError({ presencial: true, hobbies: [] })).toBe(null)
+    expect(profileError({ presencial: true })).toBe('bad_hobbies')
+    expect(profileError({ presencial: true, hobbies: ['cine', 'cine'] })).toBe('bad_hobbies')
+    expect(profileError({ presencial: true, hobbies: ['a', 'b', 'c', 'd', 'e', 'f'] })).toBe('bad_hobbies')
+    expect(profileError({ presencial: true, hobbies: ['cine', 'series', 'lectura', 'escritura', 'cantar', 'baile'] })).toBe(null)
+    expect(profileError({ presencial: true, hobbies: HOBBIES.map(h => h[0]) })).toBe(null)
+    expect(profileError({ virtual: true, presencial: true, hobbies: ['cine', 'yoga'] })).toBe(null)
+  })
+  it('lista cerrada sin etiquetas sensibles', () => {
+    expect(HOBBIES.length).toBe(42)
+    for (const id of ['futbol', 'baloncesto', 'tenis', 'padel']) expect(HOBBIES.some(h => h[0] === id)).toBe(true)
+    expect(new Set(HOBBIES.map(h => h[0])).size).toBe(HOBBIES.length)
+    const text = HOBBIES.map(h => h.join(' ')).join(' ').toLowerCase()
+    for (const w of ['relig', 'polít', 'politic', 'salud', 'health', 'gay', 'lgbt', 'church', 'iglesia']) expect(text).not.toContain(w)
+  })
+})
+
+describe('contactos de segundo grado', () => {
+  const follows = Array.from({ length: 200 }, (_, i) => `did:plc:f${i}`)
+  it('la elección es estable entre recargas del mismo mes', () => {
+    const a = pickVias(follows, 'did:plc:yo', '2026-12', 15)
+    const b = pickVias(follows.slice().reverse(), 'did:plc:yo', '2026-12', 15)
+    expect(a).toEqual(b)
+    expect(a.length).toBe(15)
+    expect(new Set(a).size).toBe(15)
+  })
+  it('cambia de mes y de persona', () => {
+    const a = pickVias(follows, 'did:plc:yo', '2026-12', 15)
+    expect(pickVias(follows, 'did:plc:yo', '2027-01', 15)).not.toEqual(a)
+    expect(pickVias(follows, 'did:plc:otra', '2026-12', 15)).not.toEqual(a)
+  })
+  it('con pocos seguidos devuelve todos', () => {
+    expect(pickVias(['did:plc:a', 'did:plc:b'], 'did:plc:yo', '2026-12', 15).sort()).toEqual(['did:plc:a', 'did:plc:b'])
+  })
+})
+
+import { normHandle, parseVerification, safePds, SEED_VERIFIERS } from '../packages/core/verifiers'
+import { hobbyLabel } from '../packages/core/hobbies'
+describe('verificadores', () => {
+  it('normaliza handles', () => {
+    expect(normHandle('@Spain-Atmosphe.re')).toBe('spain-atmosphe.re')
+    expect(normHandle('no es handle')).toBeNull()
+    expect(normHandle('localhost')).toBeNull()
+    expect(normHandle(5)).toBeNull()
+  })
+  it('la lista inicial es válida y sin duplicados', () => {
+    expect(SEED_VERIFIERS.every(h => normHandle(h) === h)).toBe(true)
+    expect(new Set(SEED_VERIFIERS).size).toBe(SEED_VERIFIERS.length)
+    expect(SEED_VERIFIERS[0]).toBe('eurosky.social')
+  })
+  it('lee solo registros de verificación bien formados', () => {
+    const ok = { uri: 'at://did:plc:a/app.bsky.graph.verification/1', value: { $type: 'app.bsky.graph.verification', subject: 'did:plc:b', handle: 'x.y' } }
+    expect(parseVerification(ok)).toEqual({ subject: 'did:plc:b', uri: ok.uri })
+    expect(parseVerification({ ...ok, value: { ...ok.value, $type: 'app.bsky.graph.follow' } })).toBeNull()
+    expect(parseVerification({ ...ok, value: { ...ok.value, subject: 'https://x' } })).toBeNull()
+    expect(parseVerification(null)).toBeNull()
+  })
+  it('acepta solo PDS https con dominio', () => {
+    expect(safePds('https://eurosky.social')).toBe('https://eurosky.social')
+    expect(safePds('http://eurosky.social')).toBeNull()
+    expect(safePds('https://127.0.0.1')).toBeNull()
+    expect(safePds('https://localhost')).toBeNull()
+    expect(safePds('https://a.b/ruta')).toBeNull()
+  })
+  it('una afición desconocida nunca muestra su código', () => {
+    expect(hobbyLabel('inventada_xyz', 'es')).toBe('Otra afición')
+    expect(hobbyLabel('inventada_xyz', 'en')).toBe('Other hobby')
+  })
+})

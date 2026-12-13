@@ -1,0 +1,26 @@
+{
+  "name": "mutual-swipe",
+  "main": "apps/worker/src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": { "directory": "dist", "binding": "ASSETS", "not_found_handling": "single-page-application", "run_worker_first": true },
+  "d1_databases": [{ "binding": "DB", "database_name": "mutual-swipe", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }],
+  "triggers": { "crons": [] },
+  "vars": { "HOST": "localhost:8787", "DEV_MODE": "1", "CONTACT_EMAIL": "", "MAX_SWIPES_PER_DAY": "50" },
+  "env": {
+    "production": {
+      "name": "mutual-swipe",
+      "routes": [{ "pattern": "mutual.example.org", "custom_domain": true }],
+      "d1_databases": [{ "binding": "DB", "database_name": "mutual-swipe", "database_id": "REPLACE_WITH_YOUR_D1_DATABASE_ID", "migrations_dir": "migrations" }],
+      "triggers": { "crons": ["30 22,23 * * *", "0 8,9 * * *"] },
+      "vars": {
+        "HOST": "mutual.example.org",
+        "DEV_MODE": "0",
+        "ADMIN_DIDS": "did:plc:replace-with-your-own-did",
+        "CONTACT_EMAIL": "contact@example.org",
+        "MAX_SWIPES_PER_DAY": "50",
+        "VAPID_PUBLIC": "REPLACE_WITH_THE_PUBLIC_VAPID_KEY"
+      }
+    }
+  }
+}

@@ -1,0 +1,516 @@
+import { DAY, HttpError, appview, all, baseUrl, body, clock, count, devMode, fail, first, hmac, isLocal, json, limit, num, randomId, run, sha256, stmt, type Env } from './lib.ts'
+import { createSession, currentUser, oauthClient, type Me } from './auth.ts'
+import { pushReady, sendPush, sendPushDetailed, validEndpoint } from './push.ts'
+import { verifyCandidates } from './graph.ts'
+import { addVerifier, listVerifiers, maybeSync, removeVerifier, syncVerifiers, verifiedBy } from './verif.ts'
+import { compatible, profileError, rank, sharedHobbies } from '../../../packages/core/deck.ts'
+import { daysLeft, firstOfMonth, inRenewalWindow, madridParts, monthlyDecision, pushDue, renewValidUntil, signupValidUntil, ymKey } from '../../../packages/core/time.ts'
+
+const CONSENT_VERSION = '2026-12-borrador-5'
+const REASONS = ['acoso', 'amenazas', 'sexual', 'suplantacion', 'spam', 'menor', 'datos_personales', 'discriminacion', 'fraude', 'otro']
+const DECK_PAGE = 100
+const SCAN_LIMIT = 1500
+
+interface Ctx { env: Env; req: Request; url: URL; me: Me; p: string[]; now: number; wait: (p: Promise<unknown>) => void }
+type Handler = (c: Ctx) => Promise<Response>
+const routes: [string, RegExp, Handler, 'public' | 'user' | 'member'][] = []
+const route = (method: string, path: string, h: Handler, who: 'public' | 'user' | 'member' = 'member') =>
+  routes.push([method, new RegExp('^' + path.replace(/:\w+/g, '([^/]+)') + '$'), h, who])
+const ok = () => json({ ok: true })
+
+interface Row { did: string; presencial: number; virtual: number; hobbies: string; valid_until: number; suspended: number; wide: number; wide_asked: number; push_endpoint: string | null; push_estado: string }
+const parse = (r: Row) => ({ ...r, presencial: !!r.presencial, virtual: !!r.virtual, hobbies: JSON.parse(r.hobbies) as string[] })
+
+async function activeProfile(env: Env, did: string, now: number) {
+  const r = await first<Row>(env.DB, 'SELECT * FROM profiles WHERE did=? AND valid_until>?', did, now)
+  return r ? parse(r) : null
+}
+
+async function notifyMatch(env: Env, did: string, now: number) {
+  try {
+    if (!pushReady(env)) return
+    const p = await first<{ push_endpoint: string | null; push_estado: string }>(env.DB, "SELECT push_endpoint,push_estado FROM profiles WHERE did=? AND valid_until>?", did, now)
+    if (!p?.push_endpoint || p.push_estado !== 'on') return
+    const day = madridParts(now)
+    const k = `pm:${did}:${ymKey(day)}-${day.d}`
+    const used = await first<{ count: number }>(env.DB, 'SELECT count FROM rate_limits WHERE key=?', k)
+    if ((used?.count ?? 0) >= 3) return
+    const res = await sendPush(env, p.push_endpoint, 'high')
+    if (res === 'ok') await count(env, k, now + 2 * DAY)
+    else if (res === 'gone') await run(env.DB, "UPDATE profiles SET push_endpoint=NULL,push_estado='off' WHERE did=?", did)
+  } catch { console.log('notify_failed') }
+}
+
+const pair = (a: string, b: string) => (a < b ? [a, b] : [b, a]) as [string, string]
+
+route('GET', '/api/health', async ({ env }) => json({ ok: !!(await first(env.DB, 'SELECT 1 x')) }), 'public')
+route('GET', '/api/config', async ({ env }) => json({ contact: env.CONTACT_EMAIL ?? '', vapid: pushReady(env) ? env.VAPID_PUBLIC : '', dev: devMode(env), maxSwipes: num(env.MAX_SWIPES_PER_DAY, 50), consentVersion: CONSENT_VERSION, appview: appview(env) }), 'public')
+
+route('POST', '/api/auth/start', async ({ env, req }) => {
+  await limit(env, 'login:' + (await sha256(req.headers.get('cf-connecting-ip') ?? 'local')), 200, 900_000)
+  const handle = String((await body(req)).handle ?? '').trim().slice(0, 253).replace(/^@/, '').toLowerCase()
+  if (!/^(did:(plc|web):[a-z0-9.:%-]+|([a-z0-9-]+\.)+[a-z][a-z0-9-]*)$/.test(handle)) fail(400, 'bad_handle')
+  await limit(env, 'loginh:' + (await sha256(handle)), 10, 900_000)
+  try {
+    const { url, stateId } = await oauthClient(env).authorize({ target: { type: 'account', identifier: handle as `${string}.${string}` } })
+    const secure = isLocal(env) ? '' : ' Secure;'
+    return json({ url: url.toString() }, 200, { 'set-cookie': `mutual_state=${await sha256(stateId)}; HttpOnly;${secure} SameSite=Lax; Path=/api/auth; Max-Age=600` })
+  } catch (e) {
+    console.log('oauth_start_failed', (e as Error).name)
+    return fail(502, 'oauth_failed')
+  }
+}, 'public')
+
+route('GET', '/api/auth/callback', async ({ env, req, url }) => {
+  const home = baseUrl(env)
+  try {
+    const bound = /(?:^|;\s*)mutual_state=([\w-]+)/.exec(req.headers.get('cookie') ?? '')?.[1]
+    if (!isLocal(env) && bound !== (await sha256(url.searchParams.get('state') ?? ''))) throw new Error('state')
+    const { session } = await oauthClient(env).callback(url.searchParams)
+    const did = session.did
+    await session.signOut().catch(() => console.log('oauth_revoke_failed'))
+    return new Response(null, { status: 302, headers: { location: home + '/', 'set-cookie': await createSession(env, did) } })
+  } catch (e) {
+    console.log('oauth_callback_failed', (e as Error).name)
+    return new Response(null, { status: 302, headers: { location: home + '/?error=oauth_failed' } })
+  }
+}, 'public')
+
+route('POST', '/api/dev/login', async ({ env, req }) => {
+  if (!devMode(env)) fail(404, 'not_found')
+  const did = String((await body(req)).did ?? '')
+  if (!/^did:dev:[a-z0-9-]{1,30}$/.test(did)) fail(400, 'bad_request')
+  return json({ ok: true }, 200, { 'set-cookie': await createSession(env, did) })
+}, 'public')
+
+route('POST', '/api/auth/logout', async ({ env, me }) => {
+  await run(env.DB, 'DELETE FROM sessions WHERE token_hash=?', me.token_hash)
+  return json({ ok: true }, 200, { 'set-cookie': 'mutual_session=; Path=/; Max-Age=0' })
+}, 'user')
+
+route('GET', '/api/me', async ({ env, req, now }) => {
+  const me = await currentUser(env, req)
+  if (!me) return json(null)
+  const p = await activeProfile(env, me.did, now)
+  return json({
+    did: me.did, admin: me.admin, now,
+    window: { open: inRenewalWindow(now), daysLeft: daysLeft(now), renewed: !!p && p.valid_until > firstOfMonth(madridParts(now).y, madridParts(now).m, 1) },
+    profile: p && { presencial: p.presencial, virtual: p.virtual, hobbies: p.hobbies, validUntil: p.valid_until, push: p.push_estado === 'on', suspended: !!p.suspended, wide: !!p.wide, wideAsked: !!p.wide_asked }
+  })
+}, 'public')
+
+route('PUT', '/api/profile', async ({ env, req, me, now }) => {
+  const b = await body(req)
+  const err = profileError(b)
+  if (err) fail(400, err)
+  const existing = await activeProfile(env, me.did, now)
+  const hobbies = JSON.stringify(b.hobbies)
+  if (existing) {
+    await run(env.DB, 'UPDATE profiles SET presencial=?,virtual=?,hobbies=? WHERE did=?', +!!b.presencial, +!!b.virtual, hobbies, me.did)
+    return ok()
+  }
+  if (b.adult !== true) fail(400, 'adult_required')
+  if (b.consent !== true || b.monthly !== true) fail(400, 'consent_required')
+  await run(env.DB, `INSERT INTO profiles(did,presencial,virtual,hobbies,consent_at,consent_version,adult_at,valid_until,created_at) VALUES(?,?,?,?,?,?,?,?,?)
+    ON CONFLICT(did) DO UPDATE SET presencial=excluded.presencial,virtual=excluded.virtual,hobbies=excluded.hobbies,consent_at=excluded.consent_at,consent_version=excluded.consent_version,adult_at=excluded.adult_at,valid_until=excluded.valid_until,created_at=excluded.created_at,push_endpoint=NULL,push_estado='off',push_open_ym=NULL,push_last_ym=NULL`,
+    me.did, +!!b.presencial, +!!b.virtual, hobbies, now, CONSENT_VERSION, now, signupValidUntil(now), now)
+  return ok()
+}, 'user')
+
+route('PUT', '/api/wide', async ({ env, req, me, now }) => {
+  const on = (await body(req)).on
+  if (typeof on !== 'boolean') fail(400, 'bad_request')
+  const r = await run(env.DB, 'UPDATE profiles SET wide=?,wide_asked=1,wide_at=? WHERE did=? AND valid_until>?', +on, on ? now : null, me.did, now)
+  if (!(r as any)?.meta?.changes) fail(404, 'not_found')
+  return ok()
+}, 'user')
+
+route('POST', '/api/renew', async ({ env, me, now }) => {
+  const p = await activeProfile(env, me.did, now)
+  if (!p) fail(404, 'not_found')
+  const next = renewValidUntil(now, p!.valid_until)
+  if (next !== p!.valid_until) await run(env.DB, 'UPDATE profiles SET valid_until=? WHERE did=?', next, me.did)
+  return json({ validUntil: next })
+}, 'user')
+
+async function eligible(env: Env, me: Awaited<ReturnType<typeof activeProfile>> & {}, did: string, now: number) {
+  const rows = await all<Row>(env.DB,
+    `SELECT * FROM profiles WHERE did<>?1 AND suspended=0 AND valid_until>?2 AND ((?3=1 AND presencial=1) OR (?4=1 AND virtual=1)) LIMIT ${SCAN_LIMIT}`,
+    did, now, +me.presencial, +me.virtual)
+  return rank({ did, hobbies: me.hobbies }, rows.map(parse), ymKey(madridParts(now)))
+}
+
+async function blockedSets(env: Env, did: string, cands: string[], secret: string) {
+  const mine = new Map<string, string>()
+  const theirs = new Map<string, string>()
+  for (const c of cands) { mine.set(await hmac(secret, 'blk', did, c), c); theirs.set(await hmac(secret, 'blk', c, did), c) }
+  const hs = JSON.stringify([...mine.keys(), ...theirs.keys()])
+  const found = await all<{ huella: string }>(env.DB, 'SELECT huella FROM blocks WHERE huella IN (SELECT value FROM json_each(?))', hs)
+  const out = new Set<string>()
+  for (const f of found) { const d = mine.get(f.huella) ?? theirs.get(f.huella); if (d) out.add(d) }
+  return out
+}
+
+const MAX_GRAPH = 6000
+const DECK_MAX = 90
+const MAX_VIAS = 20
+const MAX_SECOND = 1800
+const SECOND_POOL = 30
+const SECOND_VIAS = 12
+const REST_POOL = 40
+const isDid = (d: unknown): d is string => typeof d === 'string' && d.length <= 80 && d.startsWith('did:')
+route('POST', '/api/deck', async ({ env, req, me, now, wait }) => {
+  const prof = await activeProfile(env, me.did, now)
+  if (!prof || prof.suspended) fail(403, 'no_profile')
+  const b = await body(req, 400_000)
+  const raw = b.dids
+  if (!Array.isArray(raw) || raw.length > MAX_GRAPH) fail(400, 'bad_request')
+  const claimed = new Set<string>(raw.filter(isDid))
+  const mutualOnly = b.mutual === true
+  const second = new Map<string, string>()
+  if (b.second !== undefined && !mutualOnly) {
+    if (!b.second || typeof b.second !== 'object' || Array.isArray(b.second) || Object.keys(b.second).length > MAX_VIAS) fail(400, 'bad_request')
+    for (const [via, list] of Object.entries(b.second as Record<string, unknown>)) {
+      if (!isDid(via) || !Array.isArray(list)) fail(400, 'bad_request')
+      for (const d of list as unknown[]) if (isDid(d) && !second.has(d)) { second.set(d, via); if (second.size > MAX_SECOND) fail(400, 'bad_request') }
+    }
+  }
+  const nf = Number.isInteger(b.nf) && b.nf >= 0 ? b.nf as number : 0
+  const followTier = new Set<string>(raw.slice(0, nf).filter(isDid))
+  const everyone = await eligible(env, prof!, me.did, now)
+  const tier = (d: string) => followTier.has(d) ? 0 : claimed.has(d) ? 1 : 2
+  const ranked = everyone.filter(c => claimed.has(c.did) || second.has(c.did)).sort((x, y) => tier(x.did) - tier(y.did))
+  const outside = mutualOnly ? [] : everyone.filter(c => !claimed.has(c.did) && !second.has(c.did))
+  const likers = new Set<string>()
+  if (outside.length) {
+    const back = new Map<string, string>()
+    for (const c of outside) back.set(await hmac(env.HMAC_SECRET, 'sw', c.did, me.did), c.did)
+    const keys = [...back.keys()]
+    for (let i = 0; i < keys.length; i += 400) for (const f of await all<{ huella: string }>(env.DB, 'SELECT huella FROM swipes WHERE huella IN (SELECT value FROM json_each(?))', JSON.stringify(keys.slice(i, i + 400)))) { const d = back.get(f.huella); if (d) likers.add(d) }
+  }
+  const restCands = outside.filter(c => likers.has(c.did) || (prof!.wide && c.wide))
+  const swiped = new Set((await all<{ huella: string }>(env.DB, 'SELECT huella FROM swipes WHERE owner_did=?', me.did)).map(r => r.huella))
+  const matched = new Set((await all<{ o: string }>(env.DB, 'SELECT CASE WHEN did_a=?1 THEN did_b ELSE did_a END o FROM matches WHERE did_a=?1 OR did_b=?1', me.did)).map(r => r.o))
+  const pool: typeof ranked = []
+  const usedVias = new Set<string>()
+  let secondN = 0
+  for (let i = 0; i < ranked.length && pool.length < DECK_MAX; i += 50) {
+    const chunk = ranked.slice(i, i + 50)
+    const blocked = await blockedSets(env, me.did, chunk.map(c => c.did), env.HMAC_SECRET)
+    for (const c of chunk) {
+      if (pool.length >= DECK_MAX) break
+      if (matched.has(c.did) || blocked.has(c.did) || swiped.has(await hmac(env.HMAC_SECRET, 'sw', me.did, c.did))) continue
+      if (!claimed.has(c.did)) {
+        const via = second.get(c.did)!
+        if (secondN >= SECOND_POOL || (!usedVias.has(via) && usedVias.size >= SECOND_VIAS)) continue
+        usedVias.add(via); secondN++
+      }
+      pool.push(c)
+    }
+  }
+  const rest: typeof ranked = []
+  for (let i = 0; i < restCands.length; i += 50) {
+    const chunk = restCands.slice(i, i + 50)
+    const blocked = await blockedSets(env, me.did, chunk.map(c => c.did), env.HMAC_SECRET)
+    for (const c of chunk) {
+      if (matched.has(c.did) || blocked.has(c.did) || swiped.has(await hmac(env.HMAC_SECRET, 'sw', me.did, c.did))) continue
+      if (!likers.has(c.did) && rest.filter(r => !likers.has(r.did)).length >= REST_POOL) continue
+      rest.push(c)
+    }
+  }
+  if (pool.length + rest.length > DECK_MAX) pool.length = Math.max(0, DECK_MAX - rest.length)
+  let verified: Set<string>
+  if (devMode(env) || !pool.length) verified = new Set(pool.map(c => c.did))
+  else {
+    try {
+      const direct = pool.filter(c => claimed.has(c.did)).map(c => c.did)
+      const viaOf = new Map(pool.filter(c => !claimed.has(c.did)).map(c => [c.did, second.get(c.did)!] as [string, string]))
+      verified = await verifyCandidates(me.did, direct, viaOf, fetch, appview(env), mutualOnly)
+    } catch (e) { console.log('graph_failed', (e as Error).message.slice(0, 40)); return fail(502, 'graph_unavailable') }
+  }
+  const out: any[] = []
+  for (const c of rest) verified.add(c.did)
+  pool.push(...rest)
+  const vmap = await verifiedBy(env, pool.filter(c => verified.has(c.did)).map(c => c.did))
+  wait(maybeSync(env, now, wait))
+  for (const c of pool) {
+    if (!verified.has(c.did)) continue
+    out.push({ verified: vmap.get(c.did) ?? null, cid: (await hmac(env.HMAC_SECRET, 'cid', me.did, c.did)).slice(0, 24), did: c.did, presencial: c.presencial && prof!.presencial, virtual: c.virtual && prof!.virtual, hobbies: c.hobbies, common: sharedHobbies(prof!.hobbies, c.hobbies) })
+  }
+  return json({ cards: out })
+})
+const MAX_PICKS_MONTH = 300
+const cleanDids = (raw: unknown, self: string, max: number) => {
+  if (!Array.isArray(raw) || raw.length > max) fail(400, 'bad_request')
+  return [...new Set((raw as unknown[]).filter((d): d is string => typeof d === 'string' && d.length <= 80 && d.startsWith('did:') && d !== self))]
+}
+route('POST', '/api/like', async ({ env, req, me, now, wait }) => {
+  const prof = await activeProfile(env, me.did, now)
+  if (!prof || prof.suspended) fail(403, 'no_profile')
+  const dids = cleanDids((await body(req, 20_000)).dids, me.did, 100)
+  if (!dids.length) return json({ matches: [], saved: 0 })
+  const live = new Set((await all<{ did: string }>(env.DB, 'SELECT did FROM profiles WHERE suspended=0 AND valid_until>? AND did IN (SELECT value FROM json_each(?))', now, JSON.stringify(dids))).map(r => r.did))
+  const blocked = await blockedSets(env, me.did, dids, env.HMAC_SECRET)
+  const mine = new Map<string, string>()
+  const back = new Map<string, string>()
+  for (const d of dids.filter(x => live.has(x) && !blocked.has(x))) { mine.set(d, await hmac(env.HMAC_SECRET, 'sw', me.did, d)); back.set(await hmac(env.HMAC_SECRET, 'sw', d, me.did), d) }
+  const have = new Set((await all<{ huella: string }>(env.DB, 'SELECT huella FROM swipes WHERE owner_did=? AND huella IN (SELECT value FROM json_each(?))', me.did, JSON.stringify([...mine.values()]))).map(r => r.huella))
+  const fresh = [...mine.entries()].filter(([, h]) => !have.has(h))
+  const key = `pk:${me.did}:${ymKey(madridParts(now))}`
+  const used = await first<{ count: number }>(env.DB, 'SELECT count FROM rate_limits WHERE key=?', key)
+  if ((used?.count ?? 0) + fresh.length > MAX_PICKS_MONTH) fail(429, 'pick_limit')
+  if (fresh.length) {
+    await env.DB.batch([...fresh.map(([, h]) => stmt(env.DB, 'INSERT OR IGNORE INTO swipes VALUES(?,?)', me.did, h)), stmt(env.DB, 'INSERT INTO rate_limits(key,count,expires_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET count=count+excluded.count', key, fresh.length, now + 40 * DAY)])
+  }
+  const found = await all<{ huella: string }>(env.DB, 'SELECT huella FROM swipes WHERE huella IN (SELECT value FROM json_each(?))', JSON.stringify([...back.keys()]))
+  const matches: string[] = []
+  for (const f of found) {
+    const target = back.get(f.huella)
+    if (!target) continue
+    const t = await activeProfile(env, target, now)
+    if (!t || t.suspended || !compatible(prof!, t)) continue
+    const [a, c] = pair(me.did, target)
+    const r = await run(env.DB, 'INSERT OR IGNORE INTO matches VALUES(?,?,?)', a, c, now)
+    if ((r as any)?.meta?.changes === 0) continue
+    matches.push(target)
+    wait(notifyMatch(env, target, now))
+  }
+  return json({ matches, saved: fresh.length })
+})
+route('DELETE', '/api/like', async ({ env, req, me }) => {
+  const did = cleanDids([(await body(req)).did], me.did, 1)[0]
+  if (!did) fail(400, 'bad_request')
+  await run(env.DB, 'DELETE FROM swipes WHERE owner_did=? AND huella=?', me.did, await hmac(env.HMAC_SECRET, 'sw', me.did, did!))
+  return ok()
+})
+
+route('POST', '/api/swipe', async ({ env, req, me, now, wait }) => {
+  const b = await body(req)
+  const cid = String(b.cid ?? '')
+  if (!/^[\w-]{24}$/.test(cid)) fail(400, 'bad_request')
+  const prof = await activeProfile(env, me.did, now)
+  if (!prof || prof.suspended) fail(403, 'no_profile')
+  let target: string | null = null
+  for (const c of await eligible(env, prof!, me.did, now)) if ((await hmac(env.HMAC_SECRET, 'cid', me.did, c.did)).slice(0, 24) === cid) { target = c.did; break }
+  if (!target) fail(404, 'not_found')
+  if ((await blockedSets(env, me.did, [target!], env.HMAC_SECRET)).size) fail(404, 'not_found')
+  const mine = await hmac(env.HMAC_SECRET, 'sw', me.did, target!)
+  if (await first(env.DB, 'SELECT 1 x FROM swipes WHERE owner_did=? AND huella=?', me.did, mine)) return json({ match: false })
+  const [a, c] = pair(me.did, target!)
+  if (await first(env.DB, 'SELECT 1 x FROM matches WHERE did_a=? AND did_b=?', a, c)) return json({ match: false })
+  const day = madridParts(now)
+  const used = await first<{ count: number }>(env.DB, 'SELECT count FROM rate_limits WHERE key=?', `sw:${me.did}:${ymKey(day)}-${day.d}`)
+  const cap = num(env.MAX_SWIPES_PER_DAY, 50)
+  if ((used?.count ?? 0) >= cap) fail(429, 'daily_limit')
+  await count(env, `sw:${me.did}:${ymKey(day)}-${day.d}`, now + 2 * DAY)
+  await run(env.DB, 'INSERT OR IGNORE INTO swipes VALUES(?,?)', me.did, mine)
+  const back = await first(env.DB, 'SELECT 1 x FROM swipes WHERE owner_did=? AND huella=?', target, await hmac(env.HMAC_SECRET, 'sw', target!, me.did))
+  if (!back) return json({ match: false })
+  await run(env.DB, 'INSERT OR IGNORE INTO matches VALUES(?,?,?)', a, c, now)
+  wait(notifyMatch(env, target!, now))
+  return json({ match: true, did: target })
+})
+
+route('GET', '/api/matches', async ({ env, me, now, wait }) => {
+  const rows = await all<{ o: string; created_at: number }>(env.DB, 'SELECT CASE WHEN did_a=?1 THEN did_b ELSE did_a END o, created_at FROM matches WHERE did_a=?1 OR did_b=?1 ORDER BY created_at DESC', me.did)
+  const vmap = await verifiedBy(env, rows.map(r => r.o))
+  wait(maybeSync(env, now, wait))
+  const mine = await first<{ presencial: number; virtual: number; hobbies: string }>(env.DB, 'SELECT presencial,virtual,hobbies FROM profiles WHERE did=?', me.did)
+  const modes = new Map<string, { presencial: number; virtual: number; hobbies: string }>()
+  if (rows.length) for (const r of await all<{ did: string; presencial: number; virtual: number; hobbies: string }>(env.DB, 'SELECT did,presencial,virtual,hobbies FROM profiles WHERE did IN (SELECT value FROM json_each(?))', JSON.stringify(rows.map(r => r.o)))) modes.set(r.did, r)
+  const myH: string[] = mine ? JSON.parse(mine.hobbies) : []
+  return json(rows.map(r => { const o = modes.get(r.o); const oh: string[] = o ? JSON.parse(o.hobbies) : []; return { hobbies: oh, common: sharedHobbies(myH, oh), did: r.o, at: r.created_at, verified: vmap.get(r.o) ?? null, presencial: !!(o?.presencial && mine?.presencial), virtual: !!(o?.virtual && mine?.virtual) } }))
+})
+
+async function requireMatch(env: Env, me: string, other: unknown) {
+  if (typeof other !== 'string') fail(400, 'bad_request')
+  const [a, c] = pair(me, other as string)
+  if (!(await first(env.DB, 'SELECT 1 x FROM matches WHERE did_a=? AND did_b=?', a, c))) fail(404, 'not_found')
+  return other as string
+}
+
+route('DELETE', '/api/match', async ({ env, req, me }) => {
+  const other = await requireMatch(env, me.did, (await body(req)).did)
+  const [a, c] = pair(me.did, other)
+  await run(env.DB, 'DELETE FROM matches WHERE did_a=? AND did_b=?', a, c)
+  return ok()
+})
+
+route('POST', '/api/block', async ({ env, req, me }) => {
+  const other = await requireMatch(env, me.did, (await body(req)).did)
+  const [a, c] = pair(me.did, other)
+  await env.DB.batch([
+    stmt(env.DB, 'INSERT OR IGNORE INTO blocks VALUES(?,?)', me.did, await hmac(env.HMAC_SECRET, 'blk', me.did, other)),
+    stmt(env.DB, 'DELETE FROM matches WHERE did_a=? AND did_b=?', a, c),
+    stmt(env.DB, 'DELETE FROM swipes WHERE (owner_did=? AND huella=?) OR (owner_did=? AND huella=?)', me.did, await hmac(env.HMAC_SECRET, 'sw', me.did, other), other, await hmac(env.HMAC_SECRET, 'sw', other, me.did))
+  ])
+  return ok()
+})
+
+route('POST', '/api/report', async ({ env, req, me, now }) => {
+  const b = await body(req)
+  const other = await requireMatch(env, me.did, b.did)
+  if (!REASONS.includes(b.reason)) fail(400, 'bad_request')
+  await limit(env, 'report:' + me.did, 20, DAY)
+  await run(env.DB, 'INSERT INTO reports(id,reported_did,reason,created_at) VALUES(?,?,?,?)', randomId(8), other, b.reason, now)
+  return ok()
+})
+
+route('PUT', '/api/push', async ({ env, req, me, now }) => {
+  if (!pushReady(env)) fail(409, 'push_unavailable')
+  const endpoint = (await body(req)).endpoint
+  if (!validEndpoint(endpoint)) fail(400, 'bad_request')
+  if (!(await activeProfile(env, me.did, now))) fail(404, 'not_found')
+  await run(env.DB, "UPDATE profiles SET push_endpoint=?,push_estado='on' WHERE did=?", endpoint, me.did)
+  return ok()
+})
+route('POST', '/api/push/test', async ({ env, me, now }) => {
+  if (!pushReady(env)) fail(409, 'push_unavailable')
+  await limit(env, 'pt:' + me.did, 5, DAY)
+  const p = await first<{ push_endpoint: string | null; push_estado: string }>(env.DB, 'SELECT push_endpoint,push_estado FROM profiles WHERE did=? AND valid_until>?', me.did, now)
+  const endpoint = p?.push_estado === 'on' ? p.push_endpoint : null
+  if (!endpoint) return fail(404, 'not_found')
+  const r = await sendPushDetailed(env, endpoint, 'high')
+  if (r.result === 'gone') await run(env.DB, "UPDATE profiles SET push_endpoint=NULL,push_estado='off' WHERE did=?", me.did)
+  return json({ result: r.result, status: r.status, service: r.service })
+})
+route('DELETE', '/api/push', async ({ env, me }) => {
+  await run(env.DB, "UPDATE profiles SET push_endpoint=NULL,push_estado='off' WHERE did=?", me.did)
+  return ok()
+}, 'user')
+
+route('GET', '/api/export', async ({ env, me, now }) => {
+  const p = await first<any>(env.DB, 'SELECT presencial,virtual,hobbies,consent_at,consent_version,adult_at,valid_until,push_estado,created_at FROM profiles WHERE did=?', me.did)
+  const m = await all(env.DB, 'SELECT CASE WHEN did_a=?1 THEN did_b ELSE did_a END did, created_at FROM matches WHERE did_a=?1 OR did_b=?1', me.did)
+  const [s, bl] = [await first<any>(env.DB, 'SELECT COUNT(*) n FROM swipes WHERE owner_did=?', me.did), await first<any>(env.DB, 'SELECT COUNT(*) n FROM blocks WHERE owner_did=?', me.did)]
+  return json({ exportedAt: now, did: me.did, profile: p && { ...p, hobbies: JSON.parse(p.hobbies) }, matches: m, rightSwipes: s.n, blocks: bl.n, note: 'Swipes y bloqueos se guardan como huellas HMAC y no se pueden listar en claro.' })
+}, 'user')
+
+async function erase(env: Env, did: string) {
+  await env.DB.batch([
+    stmt(env.DB, 'DELETE FROM profiles WHERE did=?', did), stmt(env.DB, 'DELETE FROM swipes WHERE owner_did=?', did),
+    stmt(env.DB, 'DELETE FROM blocks WHERE owner_did=?', did), stmt(env.DB, 'DELETE FROM matches WHERE did_a=?1 OR did_b=?1', did),
+    stmt(env.DB, 'DELETE FROM sessions WHERE did=?', did)
+  ])
+}
+route('DELETE', '/api/profile', async ({ env, me }) => {
+  await erase(env, me.did)
+  return json({ ok: true }, 200, { 'set-cookie': 'mutual_session=; Path=/; Max-Age=0' })
+}, 'user')
+
+const admin = (h: Handler): Handler => async c => (c.me.admin ? h(c) : fail(404, 'not_found'))
+route('GET', '/api/admin/reports', admin(async ({ env }) => json(await all(env.DB, "SELECT id,reported_did did,reason,created_at at FROM reports WHERE status='open' ORDER BY created_at LIMIT 100"))), 'user')
+route('POST', '/api/admin/reports/:id', admin(async ({ env, req, p }) => {
+  const action = (await body(req)).action
+  const r = await first<{ reported_did: string }>(env.DB, "SELECT reported_did FROM reports WHERE id=? AND status='open'", p[0])
+  if (!r || !['dismiss', 'suspend'].includes(action)) fail(404, 'not_found')
+  const ops = [stmt(env.DB, "UPDATE reports SET status='closed' WHERE id=?", p[0])]
+  if (action === 'suspend') ops.push(stmt(env.DB, 'UPDATE profiles SET suspended=1 WHERE did=?', r!.reported_did))
+  await env.DB.batch(ops)
+  return ok()
+}), 'user')
+
+route('GET', '/api/admin/verifiers', admin(async ({ env }) => json(await listVerifiers(env))), 'user')
+route('POST', '/api/admin/verifiers', admin(async ({ env, req, now, wait }) => {
+  const h = await addVerifier(env, (await body(req)).handle)
+  if (!h) fail(400, 'bad_request')
+  await maybeSync(env, now, wait)
+  return ok()
+}), 'user')
+route('DELETE', '/api/admin/verifiers', admin(async ({ env, req }) => {
+  if (!(await removeVerifier(env, (await body(req)).handle))) fail(400, 'bad_request')
+  return ok()
+}), 'user')
+route('POST', '/api/dev/verification', async ({ env, req }) => {
+  if (!devMode(env)) fail(404, 'not_found')
+  const b = await body(req)
+  await run(env.DB, 'INSERT OR REPLACE INTO verifiers(handle,did,label,pds,complete,synced_at) VALUES(?,?,?,?,1,?)', 'dev.verifier.test', 'did:dev:verifier', 'Verificador de prueba', 'https://dev.invalid', Date.now())
+  await run(env.DB, 'INSERT OR REPLACE INTO verifications(uri,issuer,subject,gen) VALUES(?,?,?,1)', 'at://did:dev:verifier/app.bsky.graph.verification/' + String(b.subject).slice(-12), 'did:dev:verifier', String(b.subject))
+  return ok()
+}, 'public')
+
+export async function purgePass(env: Env, now: number) {
+  await env.DB.batch([
+    stmt(env.DB, 'DELETE FROM sessions WHERE expires_at<?', now), stmt(env.DB, 'DELETE FROM oauth_states WHERE expires_at<?', now),
+    stmt(env.DB, 'DELETE FROM rate_limits WHERE expires_at<?', now), stmt(env.DB, 'DELETE FROM reports WHERE created_at<?', now - 90 * DAY)
+  ])
+  const { reset, ym } = monthlyDecision(now, (await first<{ value: string }>(env.DB, "SELECT value FROM meta WHERE key='last_reset'"))?.value ?? null)
+  await env.DB.batch([
+    stmt(env.DB, 'DELETE FROM profiles WHERE valid_until<=?', now),
+    stmt(env.DB, 'DELETE FROM blocks WHERE owner_did NOT IN (SELECT did FROM profiles)'),
+    stmt(env.DB, 'DELETE FROM matches WHERE did_a NOT IN (SELECT did FROM profiles) OR did_b NOT IN (SELECT did FROM profiles)'),
+    stmt(env.DB, 'DELETE FROM swipes WHERE owner_did NOT IN (SELECT did FROM profiles)')
+  ])
+  if (reset) {
+    await env.DB.batch([stmt(env.DB, 'DELETE FROM swipes'), stmt(env.DB, 'DELETE FROM matches'), stmt(env.DB, "INSERT OR REPLACE INTO meta VALUES('last_reset',?)", ym)])
+    return { reset: true }
+  }
+  return { reset: false }
+}
+
+export async function pushPass(env: Env, now: number) {
+  if (!pushReady(env)) return 0
+  const ym = ymKey(madridParts(now))
+  let sent = 0
+  for (const r of await all<Row & { push_open_ym: string | null; push_last_ym: string | null }>(env.DB, "SELECT * FROM profiles WHERE push_estado='on' AND push_endpoint IS NOT NULL AND valid_until>?", now)) {
+    const due = pushDue(now, r.valid_until, r.push_open_ym, r.push_last_ym)
+    if (!due) continue
+    const res = await sendPush(env, r.push_endpoint!)
+    if (res === 'gone') await run(env.DB, "UPDATE profiles SET push_endpoint=NULL,push_estado='off' WHERE did=?", r.did)
+    else if (res === 'ok') { sent++; await run(env.DB, `UPDATE profiles SET ${due === 'open' ? 'push_open_ym' : 'push_last_ym'}=? WHERE did=?`, ym, r.did) }
+  }
+  return sent
+}
+
+const HEADERS = (env: Env): Record<string, string> => ({
+  'content-security-policy': `default-src 'self'; img-src 'self' data: https:; connect-src 'self' ${appview(env)}; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`,
+  'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'permissions-policy': 'geolocation=(), camera=(), microphone=()',
+  ...(isLocal(env) ? {} : { 'strict-transport-security': 'max-age=31536000' })
+})
+
+async function handle(req: Request, env: Env, wait: (p: Promise<unknown>) => void): Promise<Response> {
+  const url = new URL(req.url)
+  if (url.pathname === '/client-metadata.json') return new Response(JSON.stringify(oauthClient(env).metadata), { headers: { 'content-type': 'application/json', 'cache-control': 'no-cache' } })
+  if (url.pathname === '/jwks.json') return json(oauthClient(env).jwks ?? { keys: [] })
+  if (!url.pathname.startsWith('/api/')) {
+    const res = await env.ASSETS.fetch(req)
+    if (['/sw.js', '/manifest.webmanifest'].includes(url.pathname)) { const r = new Response(res.body, res); r.headers.set('cache-control', 'no-cache'); return r }
+    return res
+  }
+  if (req.method !== 'GET') {
+    const origin = req.headers.get('origin')
+    if (req.headers.get('x-mutual') !== '1' || (origin && origin !== url.origin)) fail(403, 'forbidden')
+  }
+  const now = clock(env)
+  for (const [method, re, h, who] of routes) {
+    const m = method === req.method && re.exec(url.pathname)
+    if (!m) continue
+    const me = who === 'public' ? null : await currentUser(env, req)
+    if (who !== 'public') {
+      if (!me) fail(401, 'unauthorized')
+      await limit(env, 'api:' + me!.did, 180, 60_000)
+    }
+    return h({ env, req, url, me: me!, p: m.slice(1).map(decodeURIComponent), now, wait })
+  }
+  return fail(404, 'not_found')
+}
+
+export default {
+  async fetch(req: Request, env: Env, ec: ExecutionContext): Promise<Response> {
+    const u = new URL(req.url)
+    if (u.protocol === 'http:' && !isLocal(env)) { u.protocol = 'https:'; return new Response(null, { status: 301, headers: { location: u.toString() } }) }
+    let res: Response
+    try { res = await handle(req, env, p => ec.waitUntil(p)) } catch (e) {
+      if (e instanceof HttpError) res = json({ error: e.code }, e.status)
+      else { console.log('unhandled', (e as Error).name, isLocal(env) ? (e as Error).message : ''); res = json({ error: 'server' }, 500) }
+    }
+    const out = new Response(res.body, res)
+    for (const [k, v] of Object.entries(HEADERS(env))) out.headers.set(k, v)
+    return out
+  },
+  async scheduled(ev: ScheduledController, env: Env) {
+    const now = clock(env)
+    if (ev.cron.startsWith('30 22')) await purgePass(env, now)
+    else if (ev.cron.startsWith('0 8')) { await pushPass(env, now); await syncVerifiers(env, now).catch(() => {}) }
+  }
+}

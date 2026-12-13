@@ -1,0 +1,770 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { api, ApiError, fetchPosts, type PostsResult, enablePush, feedbackHref, testPush, fmtDate, followsPage, searchPeople, pickedKey, type Person, Icon, loadGraph, Logo, madridYm, profilesFor, publicProfile, reducedMotion, storage, useAction, useApp } from './app.tsx'
+import { HOBBIES } from '../../../packages/core/hobbies.ts'
+import { hobbyName, type Key, type Locale } from '../../../packages/i18n/index.ts'
+import { legal, type Page } from '../../../packages/i18n/legal.ts'
+
+export const Pill = ({ on, children, onClick, label }: { on: boolean; children: ReactNode; onClick: () => void; label?: string }) =>
+  <button type="button" role="checkbox" aria-checked={on} aria-label={label} className={on ? 'chip on' : 'chip'} onClick={onClick}>{on && <Icon name="check" />}{children}</button>
+
+export function Landing() {
+  const { t, config, reload } = useApp()
+  const [handle, setHandle] = useState('')
+  const [dev, setDev] = useState('tester')
+  const [busy, act] = useAction()
+  const [lerr, setLerr] = useState('')
+  const lref = useRef<HTMLParagraphElement>(null)
+  useEffect(() => { if (lerr) lref.current?.scrollIntoView({ block: 'center', behavior: 'auto' }) }, [lerr])
+  return (
+    <main className="landing">
+      <div className="orbs" aria-hidden="true"><i className="o1" /><i className="o2" /><i className="o3" /></div>
+      <h1>{t('tagline')}</h1>
+      <ol className="steps">{(['how1', 'how2', 'how3', 'how4'] as Key[]).map((k, i) => <li key={k}><b>{i + 1}</b><span>{t(k)}</span></li>)}</ol>
+      <form className="panel" onSubmit={e => { e.preventDefault(); setLerr(''); act(async () => { try { location.href = (await api('auth/start', 'POST', { handle })).url } catch (x) { setLerr(x instanceof ApiError ? (x.code === 'offline' ? 'server' : x.code) : 'server') } }) }}>
+        <label>{t('handle')}<input autoCapitalize="none" autoCorrect="off" autoComplete="username" spellCheck={false} required placeholder="nombre.bsky.social" value={handle} onChange={e => setHandle(e.target.value)} /></label>
+        <p className="muted small">{t('handleHint')}</p>
+        <button className="primary big" disabled={busy}>{t('login')}</button>
+        {lerr && <p className="error" role="alert" ref={lref}>{t(('err_' + lerr) as Key)}</p>}
+      </form>
+      <Install />
+      {config.dev && <form className="panel" onSubmit={e => { e.preventDefault(); act(async () => { await api('dev/login', 'POST', { did: 'did:dev:' + dev }); await reload() }) }}>
+        <label>DID de desarrollo<input value={dev} onChange={e => setDev(e.target.value.replace(/[^a-z0-9-]/g, ''))} /></label>
+        <button className="ghost" disabled={busy}>{t('devLogin')}</button>
+      </form>}
+      <h2>{t('before')}</h2>
+      <ul className="facts">{(['reads', 'writes', 'server', 'graphInfo', 'revealInfo', 'outside', 'adults'] as Key[]).map(k => <li key={k}>{t(k)}</li>)}</ul>
+      <p className="muted small">{t('independent')}</p>
+      <LegalLinks />
+    </main>
+  )
+}
+
+export const LegalLinks = () => {
+  const { t, locale, config } = useApp()
+  return <footer>{!!config.contact && <a className="fbk" href={feedbackHref(config.contact, t, locale, config.consentVersion)}>{t('feedbackShort')}</a>}{(['how', 'privacy', 'conditions'] as Page[]).map(p => <a key={p} href={`#/legal/${p}`}>{t(p)}</a>)}<a href="https://github.com/juanst6n/mutual" target="_blank" rel="noopener noreferrer">{t('sourceCode')}</a></footer>
+}
+
+export const MutualToggle = ({ on, disabled, onChange }: { on: boolean; disabled?: boolean; onChange: (v: boolean) => void }) => {
+  const { t } = useApp()
+  return <label className="mutualtoggle"><input type="checkbox" role="switch" checked={on} disabled={disabled} onChange={e => onChange(e.target.checked)} /><span>{t('mutualOnly')} <small>{t('mutualOnlyHint')}</small></span></label>
+}
+
+export function LegalPage({ page }: { page: Page }) {
+  const { t, locale, config } = useApp()
+  return <main><p><a className="btn ghost" href="#/">{t('back')}</a></p><h1>{t(page)}</h1>{legal(locale, page, config.contact).map(([h, b]) => <section key={h}><h2>{h}</h2><p>{b}</p></section>)}<LegalLinks /></main>
+}
+
+export function HobbyPicker({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+  const { t, locale } = useApp()
+  return (
+    <fieldset>
+      <legend>{t('hobbiesTitle')}</legend>
+      <p className="muted" aria-live="polite">{t('hobbiesHint')} {value.length} {t('selected')}.</p>
+      <div className="chips">{HOBBIES.map(h => {
+        const on = value.includes(h[0])
+        return <Pill key={h[0]} on={on} onClick={() => onChange(on ? value.filter(x => x !== h[0]) : [...value, h[0]])}>{hobbyName(h[0], locale)}</Pill>
+      })}</div>
+    </fieldset>
+  )
+}
+
+export function ModePicker({ presencial, virtual, onChange, hideTitle }: { presencial: boolean; virtual: boolean; onChange: (p: boolean, v: boolean) => void; hideTitle?: boolean }) {
+  const { t } = useApp()
+  return (
+    <fieldset>
+      <legend className={hideTitle ? 'sr' : ''}>{t('modeTitle')}</legend>
+      {hideTitle && <p className="lede">{t('joinHint')}</p>}
+      <div className="modes">
+        <button type="button" role="checkbox" aria-checked={presencial} className={presencial ? 'mode on' : 'mode'} onClick={() => onChange(!presencial, virtual)}><Icon name="person" />{t('presencial')}</button>
+        <button type="button" role="checkbox" aria-checked={virtual} className={virtual ? 'mode on' : 'mode'} onClick={() => onChange(presencial, !virtual)}><Icon name="globe" />{t('virtual')}</button>
+      </div>
+      {!hideTitle && <p className="muted small">{t('modeHint')}</p>}
+    </fieldset>
+  )
+}
+
+export function Signup() {
+  const { t, reload } = useApp()
+  const [p, setP] = useState(false)
+  const [v, setV] = useState(false)
+  const [c, setC] = useState({ adult: false, consent: false, monthly: false })
+  const [busy, act] = useAction()
+  const ready = (p || v) && c.adult && c.consent && c.monthly
+  return (
+    <main>
+      <h1>{t('joinTitle')}</h1>
+      <ModePicker presencial={p} virtual={v} onChange={(a, b) => { setP(a); setV(b) }} hideTitle />
+      <div className="checks">
+        {([['adult', 'adult'], ['consent', 'terms'], ['monthly', 'monthly']] as const).map(([k, key]) =>
+          <label className="check" key={k}><input type="checkbox" checked={c[k]} onChange={e => setC({ ...c, [k]: e.target.checked })} /><span>{t(key)}{k === 'consent' && <> <a href="#/legal/conditions">{t('conditions')}</a>, <a href="#/legal/privacy">{t('privacy')}</a></>}</span></label>)}
+      </div>
+      <p className="muted small">{t('revealInfo')}</p>
+      <p className="muted small">{t('ageNote')} {t('hobbiesLater')}</p>
+      <button className="primary big sticky" disabled={busy || !ready} onClick={() => act(async () => { await api('profile', 'PUT', { presencial: p, virtual: v, hobbies: [], adult: c.adult, consent: c.consent, monthly: c.monthly }); await reload(); location.hash = '#/people' })}>{t('joinGo')}</button>
+      <LegalLinks />
+    </main>
+  )
+}
+
+export function WideAsk({ onDone }: { onDone: (on: boolean) => void }) {
+  const { t, say, reload } = useApp()
+  const [busy, act] = useAction()
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => { ref.current?.querySelector<HTMLElement>('button.primary')?.focus() }, [])
+  const choose = (on: boolean) => act(async () => { try { await api('wide', 'PUT', { on }); await reload(); onDone(on) } catch (e) { say(e) } })
+  return (
+    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="wide-title" aria-describedby="wide-text" ref={ref}>
+      <div className="sheet">
+        <div className="sheet-body">
+          <div className="orbs small" aria-hidden="true"><i className="o1" /><i className="o2" /></div>
+          <h2 id="wide-title">{t('wideTitle')}</h2>
+          <p id="wide-text">{t('wideText')}</p>
+          <p className="muted small">{t('wideNote')}</p>
+          <button className="primary big" disabled={busy} onClick={() => choose(true)}>{t('wideYes')}</button>
+          <button className="ghost" disabled={busy} onClick={() => choose(false)}>{t('wideNo')}</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export function VBadge({ v }: { v?: { label: string; handle: string } | null }) {
+  const { t } = useApp()
+  if (!v) return null
+  return (
+    <span className="vbadge" role="img" title={`${t('verifiedBy')} ${v.label}`} aria-label={`${t('verifiedBy')} ${v.label} ${t('verifiedOnMu')}`}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#d6246f" d="M12 1.8l2.5 1.9 3.1-.3 1.1 2.9 2.7 1.7-.9 3 .9 3-2.7 1.7-1.1 2.9-3.1-.3L12 21.2l-2.5-1.9-3.1.3-1.1-2.9-2.7-1.7.9-3-.9-3 2.7-1.7 1.1-2.9 3.1.3z" /><path fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" d="M8 11.8l2.9 2.9 5.2-5.4" /></svg>
+      <span>{t('verifiedOnMu')}</span>
+    </span>
+  )
+}
+
+export function Reveal({ did, compact, verified, hobbies, common }: { did: string; compact?: boolean; verified?: { label: string; handle: string } | null; hobbies?: string[]; common?: string[] }) {
+  const { t } = useApp()
+  const [p, setP] = useState<any>(undefined)
+  const [open, setOpen] = useState(false)
+  const [hob, setHob] = useState(false)
+  useEffect(() => { publicProfile(did).then(setP) }, [did])
+  return (
+    <div className={compact ? 'reveal compact' : 'reveal'}>
+      <button type="button" className="picbtn" disabled={p === undefined} aria-label={`${t('seeProfile')} ${p?.name || ''}`.trim()} onClick={() => setOpen(true)}>
+        {p?.avatar ? <img className="avatar" src={p.avatar} alt="" /> : <span className="avatar" aria-hidden="true">{(p?.name || '?')[0]?.toUpperCase()}</span>}
+      </button>
+      <div className="who">
+        <h3>{p === undefined ? t('loading') : p?.name || did}</h3>
+        {p === null ? <p className="muted small">{t('unresolved')}</p> : p && <p className="muted">@{p.handle}</p>}
+        <VBadge v={verified} />
+        {!compact && !!p && <p className="muted small">{t('seeProfileHint')}</p>}
+      </div>
+      {open && <ProfileSheet card={{ did, profile: p || undefined, verified }} onClose={() => setOpen(false)} />}
+      {hob && !!hobbies && <HobbySheet card={{ did, profile: p || undefined, hobbies, common: common ?? [] }} onClose={() => setHob(false)} />}
+      <div className="openrow"><a className="btn mubtn" aria-label={t('openMuLabel')} href={`https://mu.social/profile/${p?.handle || did}`} target="_blank" rel="noopener noreferrer"><Icon name="external" />{t('openMu')}</a><a className="btn bskybtn" aria-label={t('openBlueskyLabel')} href={`https://bsky.app/profile/${did}`} target="_blank" rel="noopener noreferrer"><Icon name="external" />{t('openBluesky')}</a></div>
+      {!!hobbies && !compact && <button type="button" className="hobbtn light" aria-haspopup="dialog" aria-label={`${hobbySummary({ hobbies, common: common ?? [] }, t)}. ${t('seeHobbies')}`} onClick={() => setHob(true)}><span>{hobbies.length ? hobbySummary({ hobbies, common: common ?? [] }, t) : t('noHobbies')}</span><Icon name="chevron" /></button>}
+    </div>
+  )
+}
+
+function Safety({ onDone }: { onDone: () => void }) {
+  const { t } = useApp()
+  return (
+    <div className="sheet-body">
+      <h2 id="sheet-title">{t('safetyTitle')}</h2>
+      <ul className="facts">{(['safety1', 'safety2', 'safety3'] as Key[]).map(k => <li key={k}>{t(k)}</li>)}</ul>
+      <button className="primary big" onClick={() => { storage.set('safetyAck', '1'); onDone() }}>{t('understood')}</button>
+    </div>
+  )
+}
+
+export function MatchOverlay({ did, onClose }: { did: string; onClose: () => void }) {
+  const { t } = useApp()
+  const [step, setStep] = useState<'cele' | 'safety' | 'reveal'>('cele')
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => { ref.current?.querySelector<HTMLElement>('button,a')?.focus(); const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); addEventListener('keydown', k); return () => removeEventListener('keydown', k) }, [step])
+  return (
+    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="sheet-title" ref={ref}>
+      <div className="sheet">
+        {step === 'cele' && <div className="sheet-body celebrate">
+          <div className="merge" aria-hidden="true"><i /><i /></div>
+          <div className="confetti" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <b key={i} style={{ ['--i' as any]: i }} />)}</div>
+          <h2 id="sheet-title">{t('matchTitle')}</h2>
+          <p>{t('matchText')}</p>
+          <button className="primary big" onClick={() => setStep(storage.get('safetyAck') ? 'reveal' : 'safety')}>{t('seeWho')}</button>
+          <button className="ghost" onClick={onClose}>{t('later')}</button>
+        </div>}
+        {step === 'safety' && <Safety onDone={() => setStep('reveal')} />}
+        {step === 'reveal' && <div className="sheet-body"><h2 id="sheet-title">{t('matchTitle')}</h2><Reveal did={did} /><p className="muted small">{t('dmNote')}</p><button className="ghost" onClick={onClose}>{t('close')}</button></div>}
+      </div>
+    </div>
+  )
+}
+
+const postDate = (iso: string, locale: Locale) => { const ms = Date.parse(iso); return Number.isFinite(ms) ? new Intl.DateTimeFormat(locale, { timeZone: 'Europe/Madrid', day: 'numeric', month: 'short', year: 'numeric' }).format(ms) : '' }
+
+export function ProfileSheet({ card, onClose }: { card: any; onClose: () => void }) {
+  const { t, locale } = useApp()
+  const [res, setRes] = useState<PostsResult | null>(null)
+  const [tries, setTries] = useState(0)
+  const ref = useRef<HTMLDivElement>(null)
+  const did = String(card.did)
+  useEffect(() => {
+    const ac = new AbortController()
+    setRes(null)
+    fetchPosts(did, ac.signal).then(r => { if (!ac.signal.aborted) setRes(r) })
+    return () => ac.abort()
+  }, [did, tries])
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null
+    ref.current?.querySelector<HTMLElement>('button')?.focus()
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }
+    addEventListener('keydown', k, true)
+    return () => { removeEventListener('keydown', k, true); prev?.focus?.() }
+  }, [])
+  const name = card.profile?.name || t('someone')
+  return (
+    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="psheet-title" ref={ref} onClick={e => { if (e.target === e.currentTarget) onClose() }}>
+      <div className="sheet psheet">
+        <div className="sheet-body">
+          <div className="phead">
+            {card.profile?.avatar ? <img className="avatar" src={card.profile.avatar} alt="" /> : <span className="avatar" aria-hidden="true">{String(name)[0]?.toUpperCase()}</span>}
+            <div className="who">
+              <h2 id="psheet-title">{name}</h2>
+              {!!card.profile?.handle && <p className="muted">@{card.profile.handle}</p>}
+              <VBadge v={card.verified} />
+            </div>
+            <button className="ghost" onClick={onClose}>{t('close')}</button>
+          </div>
+          <p className="muted small">{t('profilePublic')}</p>
+          <div className="openrow">
+            <a className="btn mubtn" aria-label={t('openMuLabel')} href={`https://mu.social/profile/${card.profile?.handle || did}`} target="_blank" rel="noopener noreferrer"><Icon name="external" />{t('openMu')}</a>
+            <a className="btn bskybtn" aria-label={t('openBlueskyLabel')} href={`https://bsky.app/profile/${did}`} target="_blank" rel="noopener noreferrer"><Icon name="external" />{t('openBluesky')}</a>
+          </div>
+          <h3 className="ptitle">{t('profilePosts')}</h3>
+          {res === null && <p className="muted" role="status">{t('loading')}…</p>}
+          {res?.status === 'closed' && <p role="status">{t('profileClosed')}</p>}
+          {res?.status === 'error' && <div role="status"><p>{t('profileError')}</p><button className="ghost" onClick={() => setTries(n => n + 1)}>{t('profileRetry')}</button></div>}
+          {res?.status === 'ok' && (res.posts.length === 0 ? <p className="muted" role="status">{t('profileEmpty')}</p> : (
+            <ol className="posts">{res.posts.map(p => (
+              <li key={p.rkey} className="post">
+                <time className="muted small" dateTime={p.at}>{postDate(p.at, locale)}</time>
+                {p.sensitive ? <p className="muted">{t('postSensitive')}</p> : <>
+                  {!!p.text && <p className="ptext">{p.text}</p>}
+                  {!!p.images.length && <div className="pimgs">{p.images.map((i, k) => <img key={k} src={i.thumb} alt={i.alt} loading="lazy" referrerPolicy="no-referrer" />)}</div>}
+                  {!p.images.length && p.imageCount > 0 && <p className="muted small">{t('postImages')}</p>}
+                  {p.extra === 'video' && <p className="muted small">{t('postVideo')}</p>}
+                  {p.extra === 'link' && <p className="muted small">{t('postLink')}{p.linkTitle ? `: ${p.linkTitle}` : ''}</p>}
+                  {p.extra === 'quote' && <p className="muted small">{t('postQuote')}</p>}
+                </>}
+                <a className="small" href={`https://mu.social/profile/${card.profile?.handle || did}/post/${p.rkey}`} target="_blank" rel="noopener noreferrer">{t('viewPost')}</a>
+              </li>
+            ))}</ol>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+const hobbySummary = (card: any, t: (k: any) => string) =>
+  `${card.hobbies.length} ${t(card.hobbies.length === 1 ? 'hobbyOne' : 'hobbyMany')} · ${card.common.length ? `${card.common.length} ${t('inCommon')}` : t('noneShared')}`
+
+export function HobbySheet({ card, onClose }: { card: any; onClose: () => void }) {
+  const { t, locale } = useApp()
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const prev = document.activeElement as HTMLElement | null
+    ref.current?.querySelector<HTMLElement>('button')?.focus()
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }
+    addEventListener('keydown', k, true)
+    return () => { removeEventListener('keydown', k, true); prev?.focus?.() }
+  }, [])
+  const name = card.profile?.name || t('someone')
+  const list = [...card.hobbies as string[]].sort((a, b) => +card.common.includes(b) - +card.common.includes(a) || hobbyName(a, locale).localeCompare(hobbyName(b, locale), locale))
+  return (
+    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="hsheet-title" ref={ref} onClick={e => { if (e.target === e.currentTarget) onClose() }}>
+      <div className="sheet psheet">
+        <div className="sheet-body">
+          <div className="phead">
+            {card.profile?.avatar ? <img className="avatar" src={card.profile.avatar} alt="" /> : <span className="avatar" aria-hidden="true">{String(name)[0]?.toUpperCase()}</span>}
+            <div className="who">
+              <h2 id="hsheet-title">{t('hobbiesCardTitle')}</h2>
+              <p className="muted">{name}</p>
+            </div>
+            <button className="ghost" onClick={onClose}>{t('close')}</button>
+          </div>
+          <p className="muted small">{hobbySummary(card, t)}</p>
+          <ul className="hobchips">{list.map(h => { const sh = card.common.includes(h); return <li key={h} className={sh ? 'shared' : ''}>{sh && <Icon name="check" />}{hobbyName(h, locale)}{sh && <span className="sr"> ({t('inCommon')})</span>}</li> })}</ul>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+const GRADS = 6
+const hashIdx = (s: string) => [...s].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % GRADS
+
+type Fling = { current: ((d: 'left' | 'right') => void) | null }
+
+function Card({ card, top, onDecide, fling, onProfile, onHobbies }: { card: any; top: boolean; onDecide: (d: 'left' | 'right') => void; fling: Fling; onProfile: (c: any) => void; onHobbies: (c: any) => void }) {
+  const { t, locale } = useApp()
+  const ref = useRef<HTMLElement>(null)
+  const st = useRef({ id: -1, x0: 0, y0: 0, done: false, pic: false, hob: false, mv: false })
+  const g = hashIdx(card.cid)
+  const set = (dx: number, dy: number, anim: boolean) => {
+    const el = ref.current!
+    el.style.transition = anim ? 'transform .25s ease-out' : 'none'
+    el.style.transform = `translate3d(${dx}px,${dy}px,0) rotate(${dx / 18}deg)`
+    el.style.setProperty('--r', String(Math.max(0, Math.min(1, dx / 110))))
+    el.style.setProperty('--l', String(Math.max(0, Math.min(1, -dx / 110))))
+  }
+  const decide = (d: 'left' | 'right') => {
+    if (st.current.done) return
+    st.current.done = true
+    const el = ref.current!
+    if (reducedMotion()) return onDecide(d)
+    const dx = (d === 'right' ? 1 : -1) * (innerWidth + 200)
+    el.style.transition = 'transform .28s ease-in, opacity .28s'
+    el.style.transform = `translate3d(${dx}px,-30px,0) rotate(${dx / 18}deg)`
+    el.style.opacity = '0'
+    setTimeout(() => onDecide(d), 240)
+  }
+  useEffect(() => { if (top) fling.current = decide; return () => { if (fling.current === decide) fling.current = null } })
+  const reset = () => { st.current.id = -1; set(0, 0, !reducedMotion()) }
+  return (
+    <article
+      ref={ref} className={`card g${g}${top ? ' top' : ''}`} aria-hidden={!top}
+      onPointerDown={e => { if (!top || st.current.id !== -1 || st.current.done || (e.pointerType === 'mouse' && e.button !== 0)) return; st.current.id = e.pointerId; st.current.x0 = e.clientX; st.current.y0 = e.clientY; st.current.pic = !!(e.target as HTMLElement).closest('.picbtn'); st.current.hob = !!(e.target as HTMLElement).closest('.hobbtn'); st.current.mv = false; e.currentTarget.setPointerCapture(e.pointerId) }}
+      onPointerMove={e => { if (e.pointerId !== st.current.id) return; if (Math.hypot(e.clientX - st.current.x0, e.clientY - st.current.y0) >= 10) st.current.mv = true; set(e.clientX - st.current.x0, (e.clientY - st.current.y0) / 6, false) }}
+      onPointerUp={e => { if (e.pointerId !== st.current.id) return; const dx = e.clientX - st.current.x0; const dy = e.clientY - st.current.y0; st.current.id = -1; if (st.current.pic && !st.current.mv) { st.current.pic = false; st.current.hob = false; set(0, 0, false); onProfile(card); return } if (st.current.hob && !st.current.mv) { st.current.pic = false; st.current.hob = false; set(0, 0, false); onHobbies(card); return } st.current.pic = false; st.current.hob = false; if (Math.abs(dx) > 90) decide(dx > 0 ? 'right' : 'left'); else set(0, 0, !reducedMotion()) }}
+      onPointerCancel={e => { if (e.pointerId === st.current.id) reset() }}
+      onLostPointerCapture={e => { if (e.pointerId === st.current.id) reset() }}
+    >
+      <div className="art" aria-hidden="true"><i className="s1" /><i className="s2" /><i className="s3" /></div>
+      <div className="modebar">
+        {card.presencial && <span className="mchip"><Icon name="person" />{t('presencial')}</span>}
+        {card.virtual && <span className="mchip"><Icon name="globe" />{t('virtual')}</span>}
+      </div>
+      <div className="stamp like" aria-hidden="true">{t('like')}</div>
+      <div className="stamp pass" aria-hidden="true">{t('pass')}</div>
+      <div className="body">
+        <div className="cwho">
+          <button type="button" className="picbtn" tabIndex={top ? 0 : -1} aria-label={`${t('seeProfile')} ${card.profile?.name || ''}`.trim()} onClick={e => { if (e.detail === 0) onProfile(card) }}>{card.profile?.avatar ? <img className="pic" src={card.profile.avatar} alt="" draggable={false} /> : <span className="pic ph" aria-hidden="true">{(card.profile?.name || '?')[0]?.toUpperCase()}</span>}</button>
+          <div className="wtxt">
+            <h2 className="wname">{card.profile?.name || t('someone')}</h2>
+            {!!card.profile?.handle && <p className="whandle">@{card.profile.handle}</p>}
+            <VBadge v={card.verified} />
+            <p className="pichint" aria-hidden="true">{t('seeProfileHint')}</p>
+          </div>
+        </div>
+        {!!card.profile?.bio && <p className="wbio">{card.profile.bio}</p>}
+        {card.hobbies.length
+          ? <button type="button" className="hobbtn" tabIndex={top ? 0 : -1} aria-haspopup="dialog" aria-label={`${hobbySummary(card, t)}. ${t('seeHobbies')}`} onClick={e => { if (e.detail === 0) onHobbies(card) }}><span>{hobbySummary(card, t)}</span><Icon name="chevron" /></button>
+          : <p className="muted common">{t('noHobbies')}</p>}
+      </div>
+    </article>
+  )
+}
+
+export function Deck({ onMatch }: { onMatch: (did: string) => void }) {
+  const { t, say, me, reload, config } = useApp()
+  const [cards, setCards] = useState<any[]>([])
+  const [state, setState] = useState<'loading' | 'ready' | 'empty' | 'limit' | 'offline' | 'failed'>('loading')
+  const busyRef = useRef(false)
+  const fling = useRef<Fling['current']>(null) as Fling
+  const ym = madridYm()
+  const discards = useRef<Set<string>>(new Set())
+  const [pushAsk, setPushAsk] = useState(() => !storage.get('pushAsked'))
+  const [mutualOnly, setMutualOnly] = useState(() => storage.get('mutualOnly') === '1')
+  const [prof, setProf] = useState<any>(null)
+  const [hob, setHob] = useState<any>(null)
+  useEffect(() => {
+    try { const d = JSON.parse(storage.get('discards') ?? 'null'); if (d?.ym === ym && Array.isArray(d.ids)) discards.current = new Set(d.ids) } catch {}
+  }, [])
+  const saveDiscards = () => storage.set('discards', JSON.stringify({ ym, ids: [...discards.current] }))
+
+  const load = async (mutual = mutualOnly) => {
+    if (busyRef.current) return
+    busyRef.current = true
+    setCards([]); setState('loading')
+    try {
+      const graph = await loadGraph(me.did)
+      const r = await api<any>('deck', 'POST', mutual ? { dids: graph.mutualCands, mutual: true } : { dids: graph.dids, nf: graph.nf, second: graph.second })
+      const got = r.cards.filter((c: any) => !discards.current.has(c.cid))
+      const first = await profilesFor(got.slice(0, 25).map((c: any) => c.did))
+      setCards(got.map((c: any) => ({ ...c, profile: first.get(c.did) }))); setState(got.length ? 'ready' : 'empty')
+      if (got.length > 25) profilesFor(got.slice(25).map((c: any) => c.did)).then(rest => setCards(cur => cur.map(c => c.profile || !rest.has(c.did) ? c : { ...c, profile: rest.get(c.did) })))
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'offline') setState('offline')
+      else if (e instanceof ApiError && e.code === 'graph_unavailable') setState('failed')
+      else { say(e); setState('empty') }
+    } finally { busyRef.current = false }
+  }
+  useEffect(() => { load() }, [])
+
+  const decide = async (d: 'left' | 'right') => {
+    const c = cards[0]
+    if (!c) return
+    setCards(cur => cur.slice(1))
+    if (cards.length <= 1) setState('empty')
+    if (d === 'left') { discards.current.add(c.cid); saveDiscards(); return }
+    try {
+      const r = await api<any>('swipe', 'POST', { cid: c.cid })
+      if (r.match) onMatch(r.did)
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'daily_limit') { setCards([]); setState('limit') } else say(e)
+    }
+  }
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if ((e.target as HTMLElement).closest('input,textarea,select,[role=dialog]')) return; if (e.key === 'ArrowRight') fling.current?.('right'); if (e.key === 'ArrowLeft') fling.current?.('left') }
+    addEventListener('keydown', k); return () => removeEventListener('keydown', k)
+  }, [])
+  const view = useMemo(() => cards.slice(0, 2), [cards])
+  const deckRef = useRef<HTMLElement>(null)
+  useLayoutEffect(() => {
+    const deck = deckRef.current
+    if (!deck) return
+    let raf = 0
+    const fit = () => {
+      raf = 0
+      const stack = deck.querySelector<HTMLElement>('.stack')
+      const tabs = document.querySelector<HTMLElement>('.tabs')
+      if (!stack) return
+      const vv = window.visualViewport
+      const vh = vv ? vv.height : window.innerHeight
+      const floor = tabs ? tabs.getBoundingClientRect().top : vh
+      const bottom = Math.min(floor, vh)
+      const top = stack.getBoundingClientRect().top + window.scrollY
+      const row = getComputedStyle(deck).flexDirection === 'row'
+      const bar = deck.querySelector<HTMLElement>('.actions-bar')
+      const help = deck.querySelector<HTMLElement>('.help')
+      const gap = row ? 0 : 14
+      const compute = () => bottom - top - 10 - (row || !bar ? 0 : bar.offsetHeight + gap) - (!row && help && help.offsetParent ? help.offsetHeight + gap : 0)
+      deck.removeAttribute('data-tight')
+      let h = compute()
+      if (h < 400 && help) { deck.setAttribute('data-tight', ''); h = compute() }
+      if (h < 220) deck.setAttribute('data-over', ''); else deck.removeAttribute('data-over')
+      h = Math.round(Math.max(260, Math.min(640, h)))
+      if (deck.style.getPropertyValue('--stackH') !== h + 'px') deck.style.setProperty('--stackH', h + 'px')
+    }
+    const queue = () => { if (!raf) raf = requestAnimationFrame(fit) }
+    fit()
+    const ro = new ResizeObserver(queue)
+    ro.observe(document.body)
+    ro.observe(deck)
+    addEventListener('resize', queue)
+    addEventListener('orientationchange', queue)
+    window.visualViewport?.addEventListener('resize', queue)
+    document.fonts?.ready.then(queue).catch(() => {})
+    return () => { if (raf) cancelAnimationFrame(raf); ro.disconnect(); removeEventListener('resize', queue); removeEventListener('orientationchange', queue); window.visualViewport?.removeEventListener('resize', queue) }
+  }, [cards.length, state, pushAsk, !!prof, !!hob])
+  return (
+    <section className="deck" ref={deckRef} aria-label={t('tabDeck')}>
+      {prof && <ProfileSheet card={prof} onClose={() => setProf(null)} />}
+      {hob && <HobbySheet card={hob} onClose={() => setHob(null)} />}
+      {pushAsk && !me.profile.push && !!config.vapid && 'PushManager' in window && <div className="pushask"><span>{t('pushAsk')}</span><button className="primary" onClick={async () => { storage.set('pushAsked', '1'); setPushAsk(false); try { await enablePush(config.vapid); await reload() } catch (e) { say(e) } }}>{t('pushOn')}</button><button className="ghost" onClick={() => { storage.set('pushAsked', '1'); setPushAsk(false) }}>{t('later')}</button></div>}
+      {!storage.get('peopleSeen') && <a className="btn ghost addhob" href="#/people">{t('peopleCta')}</a>}
+      {!me.profile.hobbies.length && <a className="btn ghost addhob" href="#/settings">{t('addHobbies')}</a>}
+      <div className="deckbar">
+        <MutualToggle on={mutualOnly} disabled={state === 'loading'} onChange={v => { setMutualOnly(v); storage.set('mutualOnly', v ? '1' : '0'); load(v) }} />
+        <button type="button" className="restorebtn" disabled={state === 'loading'} onClick={() => { discards.current = new Set(); saveDiscards(); load() }}>{t('restoreCards')}</button>
+      </div>
+      <div className="stack">
+        {view.slice().reverse().map(c => <Card key={c.cid} card={c} top={c === view[0]} onDecide={decide} fling={fling} onProfile={setProf} onHobbies={setHob} />)}
+        {state === 'loading' && !cards.length && <div className="empty"><div className="spinner" aria-hidden="true" /><p>{t('loading')}</p></div>}
+        {state === 'empty' && <div className="empty"><div className="orbs small" aria-hidden="true"><i className="o1" /><i className="o2" /></div><h2>{t('deckEmpty')}</h2><p className="muted">{t(mutualOnly ? 'deckEmptyMutual' : 'deckEmptyText')}</p><p className="muted small"><strong>{t('fewProfiles')}.</strong> {t('fewProfilesText')}</p><button onClick={() => load()}>{t('deckRefresh')}</button></div>}
+        {state === 'limit' && <div className="empty"><h2>{t('dailyLimit')}</h2></div>}
+        {state === 'offline' && <div className="empty"><h2>{t('offline')}</h2><button onClick={() => load()}>{t('deckRefresh')}</button></div>}
+        {state === 'failed' && <div className="empty"><h2>{t('err_graph_unavailable')}</h2><button onClick={() => load()}>{t('deckRefresh')}</button></div>}
+      </div>
+      {!!cards.length && <div className="actions-bar">
+        <button className="act pass" disabled={!cards.length} onClick={() => fling.current?.('left')}><span className="round"><Icon name="x" /></span>{t('pass')}</button>
+        <button className="act like" disabled={!cards.length} onClick={() => fling.current?.('right')}><span className="round big"><Icon name="heart" filled /></span>{t('like')}</button>
+      </div>}
+      {!!cards.length && <p className="muted small help">{t('swipeHelp')}</p>}
+    </section>
+  )
+}
+
+export function Matches({ reloadKey }: { reloadKey: number }) {
+  const { t, locale, say } = useApp()
+  const [list, setList] = useState<any[] | null>(null)
+  const [busy, act] = useAction()
+  const [rep, setRep] = useState<{ did: string; reason: string } | null>(null)
+  const [done, setDone] = useState('')
+  const load = () => api<any[]>('matches').then(l => { setList(l); storage.set('matchesSeen', String(Date.now())) }).catch(say)
+  useEffect(() => { load() }, [reloadKey])
+  return (
+    <main>
+      <h1>{t('matches')}</h1>
+      {done && <p role="status" className="notice">{done}</p>}
+      {list && !list.length && <div className="empty inline"><div className="orbs small" aria-hidden="true"><i className="o1" /><i className="o2" /></div><h2>{t('noMatches')}</h2><p className="muted">{t('noMatchesText')}</p></div>}
+      {list?.map(m => (
+        <article className="match" key={m.did}>
+          <Reveal did={m.did} verified={m.verified} hobbies={m.hobbies} common={m.common} />
+          {(m.presencial || m.virtual) && <p className="mtags">{m.presencial && <span><Icon name="person" />{t('presencial')}</span>}{m.virtual && <span><Icon name="globe" />{t('virtual')}</span>}</p>}
+          <p className="muted small">{t('dmNote')} {fmtDate(m.at, locale)}</p>
+          <div className="row">
+            <button className="ghost" disabled={busy} onClick={() => confirm(t('unmatchConfirm')) && act(async () => { await api('match', 'DELETE', { did: m.did }); setDone(t('unmatched')); load() })}>{t('unmatch')}</button>
+            <button disabled={busy} onClick={() => confirm(t('blockConfirm')) && act(async () => { await api('block', 'POST', { did: m.did }); load() })}>{t('block')}</button>
+            <button className="ghost" onClick={() => setRep({ did: m.did, reason: 'acoso' })}>{t('report')}</button>
+          </div>
+          {rep && rep.did === m.did && <div className="panel inner">
+            <label>{t('reason')}<select value={rep.reason} onChange={e => setRep({ did: m.did, reason: e.target.value })}>{['acoso', 'amenazas', 'sexual', 'suplantacion', 'spam', 'menor', 'datos_personales', 'discriminacion', 'fraude', 'otro'].map(r => <option key={r} value={r}>{t(r as Key)}</option>)}</select></label>
+            <div className="row"><button className="primary" disabled={busy} onClick={() => act(async () => { await api('report', 'POST', { did: m.did, reason: rep.reason }); setRep(null); setDone(t('reported')) })}>{t('send')}</button><button className="ghost" onClick={() => setRep(null)}>{t('cancel')}</button></div>
+          </div>}
+        </article>
+      ))}
+    </main>
+  )
+}
+
+export function Settings() {
+  const { t, locale, setLocale, me, reload, config } = useApp()
+  const p = me.profile
+  const [pr, setPr] = useState(p.presencial)
+  const [vi, setVi] = useState(p.virtual)
+  const [h, setH] = useState<string[]>(p.hobbies)
+  const [msg, setMsg] = useState('')
+  const [busy, act] = useAction()
+  const days = me.window.daysLeft
+  const showRenew = me.window.open && !me.window.renewed
+  const togglePush = (on: boolean) => act(async () => {
+    if (!on) { await api('push', 'DELETE'); try { (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.unsubscribe() } catch {} await reload(); return }
+    const r = await enablePush(config.vapid)
+    if (r === 'denied') setMsg(t('pushDenied')); else if (r === 'unavailable') setMsg(t('pushUnavailable'))
+    await reload()
+  })
+  return (
+    <main>
+      <h1>{t('settings')}</h1>
+      {msg && <p className="notice" role="status">{msg}</p>}
+      <section className="panel">
+        <h2>{t('status')}</h2>
+        <p>{p.suspended ? t('suspended') : t('active')}. {t('validUntil')} {fmtDate(p.validUntil, locale)}.</p>
+        {showRenew && <><p className="muted">{t(days === 1 ? 'windowDay' : 'windowDays', { n: days })} {t('windowText')}</p><button className="primary" disabled={busy} onClick={() => act(async () => { await api('renew', 'POST'); await reload(); setMsg(t('renewed')) })}>{t('renew')}</button></>}
+        {me.window.renewed && me.window.open && <p className="muted">{t('renewed')}</p>}
+      </section>
+      <section className="panel"><Install /></section>
+      <section className="panel">
+        <h2>{t('editProfile')}</h2>
+        <ModePicker presencial={pr} virtual={vi} onChange={(a, b) => { setPr(a); setVi(b) }} />
+        <HobbyPicker value={h} onChange={setH} />
+        <button className="primary" disabled={busy || (!pr && !vi)} onClick={() => act(async () => { await api('profile', 'PUT', { presencial: pr, virtual: vi, hobbies: h }); await reload(); setMsg(t('saved')) })}>{t('save')}</button>
+      </section>
+      <section className="panel">
+        <h2>{t('wideSetting')}</h2>
+        <p className="muted">{t(p.wide ? 'wideOnText' : 'wideOffText')}</p>
+        <label className="mutualtoggle"><input type="checkbox" checked={!!p.wide} disabled={busy} onChange={e => { const on = e.target.checked; act(async () => { await api('wide', 'PUT', { on }); await reload(); setMsg(t('saved')) }) }} /><span>{t('wideLabel')}</span></label>
+      </section>
+      <section className="panel">
+        <h2>{t('push')}</h2>
+        <p className="muted">{t('pushText')}</p>
+        <div className="row">
+          <button disabled={busy || (!p.push && !config.vapid)} onClick={() => togglePush(!p.push)}>{p.push ? t('pushOff') : t('pushOn')}</button>
+          {p.push && <button className="ghost" disabled={busy} onClick={() => act(async () => {
+            setMsg(t('pushTesting'))
+            try { const r = await testPush(); setMsg(r.result === 'ok' ? t('pushTestOk') : r.result === 'gone' ? t('pushTestGone') : t('pushTestFail', { status: r.status || '-', service: r.service })); if (r.result === 'gone') await reload() } catch (e) { setMsg(''); throw e }
+          })}>{t('pushTest')}</button>}
+        </div>
+      </section>
+      {!!config.contact && <section className="panel">
+        <h2>{t('feedbackTitle')}</h2>
+        <p className="muted">{t('feedbackText')}</p>
+        <div className="row">
+          <a className="btn primary" href={feedbackHref(config.contact, t, locale, config.consentVersion)}>{t('feedbackSend')}</a>
+          <button className="ghost" onClick={async () => { try { await navigator.clipboard.writeText(config.contact); setMsg(t('feedbackCopied')) } catch { setMsg(config.contact) } }}>{t('feedbackCopy')}</button>
+        </div>
+      </section>}
+      <section className="panel">
+        <h2>{t('language')}</h2>
+        <div className="row">{(['es', 'en'] as const).map(l => <button key={l} aria-pressed={l === locale} className={l === locale ? 'primary' : ''} onClick={() => setLocale(l)}>{l === 'es' ? 'Español' : 'English'}</button>)}</div>
+      </section>
+      <section className="panel">
+        <div className="row">
+          <button disabled={busy} onClick={() => act(async () => { const d = await api('export'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' })); a.download = 'mutual-datos.json'; a.click() })}>{t('export')}</button>
+          <button onClick={() => act(async () => { await api('auth/logout', 'POST'); location.hash = ''; await reload() })}>{t('logout')}</button>
+          <a className="btn" href="#/people">{t('peopleCta')}</a>
+          {me.admin && <a className="btn" href="#/admin">{t('admin')}</a>}
+        </div>
+        <p className="muted small">{t('deleteWarn')}</p>
+        <button className="danger" disabled={busy} onClick={() => confirm(t('deleteWarn')) && act(async () => { await api('profile', 'DELETE'); location.hash = ''; await reload() })}>{t('deleteProfile')}</button>
+      </section>
+      <LegalLinks />
+    </main>
+  )
+}
+
+export function Admin() {
+  const { t, locale, say } = useApp()
+  const [list, setList] = useState<any[] | null>(null)
+  const [busy, act] = useAction()
+  const [vs, setVs] = useState<any[] | null>(null)
+  const [vh, setVh] = useState('')
+  const loadV = () => api<any[]>('admin/verifiers').then(setVs).catch(say)
+  const load = () => api<any[]>('admin/reports').then(setList).catch(say)
+  useEffect(() => { load(); loadV() }, [])
+  return (
+    <main>
+      <p><a className="btn ghost" href="#/settings">{t('back')}</a></p>
+      <h1>{t('admin')}</h1>
+      <section className="panel">
+        <h2 className="small">{t('adminVerifiers')}</h2>
+        <p className="muted small">{t('verifiersHelp')}</p>
+        <form className="vadmin" onSubmit={e => { e.preventDefault(); if (vh.trim()) act(async () => { await api('admin/verifiers', 'POST', { handle: vh }); setVh(''); loadV() }) }}>
+          <input value={vh} onChange={e => setVh(e.target.value)} placeholder={t('verifierHandle')} aria-label={t('verifierHandle')} autoCapitalize="none" autoCorrect="off" spellCheck={false} />
+          <button type="submit" disabled={busy || !vh.trim()}>{t('verifierAdd')}</button>
+        </form>
+        {vs?.map(v => <div className="vrow" key={v.handle}>
+          <span><strong>{v.handle}</strong> <span className="muted small">{v.disabled ? '' : v.error ? `${t('verifierError')}: ${v.error}` : v.complete ? `${v.n} ${t('verifierN')}` : t('verifierPending')}</span></span>
+          <button className="ghost" disabled={busy} onClick={() => act(async () => { v.disabled ? await api('admin/verifiers', 'POST', { handle: v.handle }) : await api('admin/verifiers', 'DELETE', { handle: v.handle }); loadV() })}>{v.disabled ? t('verifierOn') : t('verifierOff')}</button>
+        </div>)}
+      </section>
+      {list && !list.length && <p>{t('noReports')}</p>}
+      {list?.map(r => <article className="panel" key={r.id}>
+        <Reveal did={r.did} compact />
+        <p>{t(r.reason as Key)}. <span className="muted">{fmtDate(r.at, locale)}</span></p>
+        <div className="row"><button disabled={busy} onClick={() => act(async () => { await api(`admin/reports/${r.id}`, 'POST', { action: 'dismiss' }); load() })}>{t('dismiss')}</button><button className="danger" disabled={busy} onClick={() => act(async () => { await api(`admin/reports/${r.id}`, 'POST', { action: 'suspend' }); load() })}>{t('suspend')}</button></div>
+      </article>)}
+    </main>
+  )
+}
+
+export { Logo }
+
+
+export function People({ onMatch }: { onMatch: (did: string) => void }) {
+  const { t, me, say } = useApp()
+  const ym = madridYm()
+  const [list, setList] = useState<Person[]>([])
+  const [cursor, setCursor] = useState<string | undefined>(undefined)
+  const [done, setDone] = useState(false)
+  const [saved, setSaved] = useState<Set<string>>(() => { try { return new Set(JSON.parse(storage.get(pickedKey(ym)) ?? '[]')) } catch { return new Set() } })
+  const [sel, setSel] = useState<Set<string>>(saved)
+  const [loading, setLoading] = useState(true)
+  const [failed, setFailed] = useState(false)
+  const infoKey = 'pickedInfo-' + ym
+  const [extras, setExtras] = useState<Record<string, Person>>(() => { try { return JSON.parse(storage.get(infoKey) ?? '{}') } catch { return {} } })
+  const [q, setQ] = useState('')
+  const [found, setFound] = useState<Person[] | null>(null)
+  const [searching, setSearching] = useState(false)
+  const [mutualOnly, setMutualOnly] = useState(() => storage.get('mutualOnly') === '1')
+  const [mut, setMut] = useState<{ ids: string[]; next: number; shown: Person[] } | null>(null)
+  const moreMutual = async (cur: typeof mut) => {
+    setLoading(true); setFailed(false)
+    try {
+      const ids = cur?.ids ?? (await loadGraph(me.did)).mutuals
+      const start = cur?.next ?? 0
+      const page = ids.slice(start, start + 50)
+      const prof = await profilesFor(page)
+      const add: Person[] = []
+      for (const d of page) { const p = prof.get(d); if (p) add.push({ did: d, handle: p.handle, name: p.name, avatar: p.avatar }) }
+      setMut({ ids, next: start + page.length, shown: [...(cur?.shown ?? []), ...add] })
+    } catch { setFailed(true) } finally { setLoading(false) }
+  }
+  useEffect(() => { if (mutualOnly && !mut) moreMutual(null) }, [mutualOnly])
+  useEffect(() => {
+    if (q.trim().replace(/^@/, '').length < 2) { setFound(null); setSearching(false); return }
+    setSearching(true)
+    const ctl = new AbortController()
+    const id = setTimeout(async () => {
+      try { setFound((await searchPeople(q, ctl.signal)).filter(p => p.did !== me.did)) } catch { if (!ctl.signal.aborted) setFound([]) } finally { if (!ctl.signal.aborted) setSearching(false) }
+    }, 350)
+    return () => { clearTimeout(id); ctl.abort() }
+  }, [q])
+  const [busy, act] = useAction()
+  const more = async (c?: string) => {
+    setLoading(true); setFailed(false)
+    try {
+      const r = await followsPage(me.did, c)
+      setList(cur => { const have = new Set(cur.map(p => p.did)); return [...cur, ...r.items.filter(p => !have.has(p.did))] })
+      setCursor(r.cursor); if (!r.cursor) setDone(true)
+    } catch { setFailed(true) } finally { setLoading(false) }
+  }
+  useEffect(() => { more() }, [])
+  const toggle = (d: string, p?: Person) => {
+    if (p && !sel.has(d)) setExtras(cur => ({ ...cur, [d]: p }))
+    setSel(cur => { const n = new Set(cur); n.has(d) ? n.delete(d) : n.add(d); return n })
+  }
+  const save = () => act(async () => {
+    const add = [...sel].filter(d => !saved.has(d))
+    const del = [...saved].filter(d => !sel.has(d))
+    let first: string | null = null
+    for (let i = 0; i < add.length; i += 100) {
+      const r = await api<any>('like', 'POST', { dids: add.slice(i, i + 100) })
+      if (!first && r.matches?.length) first = r.matches[0]
+    }
+    for (const d of del) await api('like', 'DELETE', { did: d })
+    storage.set(pickedKey(ym), JSON.stringify([...sel])); storage.set(infoKey, JSON.stringify(Object.fromEntries([...sel].filter(d => extras[d]).map(d => [d, extras[d]])))); storage.set('peopleSeen', '1')
+    setSaved(new Set(sel))
+    location.hash = '#/'
+    if (first) onMatch(first)
+  }).catch(say)
+  const row = (p: Person, extra: boolean) => {
+    const on = sel.has(p.did)
+    return (
+      <li key={(extra ? 'x' : 'f') + p.did} className={on ? 'prow on' : 'prow'}>
+        {p.avatar ? <img className="avatar sm" src={p.avatar} alt="" loading="lazy" /> : <span className="avatar sm" aria-hidden="true">{(p.name || '?')[0]?.toUpperCase()}</span>}
+        <span className="who"><strong>{p.name}</strong><span className="muted small">@{p.handle}</span></span>
+        <button type="button" role="checkbox" aria-checked={on} aria-label={`${t('wantMeet')}: ${p.name}`} className={on ? 'pick on' : 'pick'} onClick={() => toggle(p.did, extra ? p : undefined)}><Icon name={on ? 'check' : 'heart'} /></button>
+      </li>
+    )
+  }
+  const dirty = sel.size !== saved.size || [...sel].some(d => !saved.has(d))
+  return (
+    <main className="people">
+      <h1>{t('peopleTitle')}</h1>
+      <p className="lede">{t('peopleText')}</p>
+      <p className="muted small">{t('peoplePrivate')}</p>
+      <label className="search"><span className="sr">{t('peopleSearch')}</span>
+        <input type="search" inputMode="search" autoCapitalize="none" autoCorrect="off" spellCheck={false} placeholder={t('peopleSearchPh')} value={q} onChange={e => setQ(e.target.value)} />
+      </label>
+      {q.trim().length >= 2 && <section aria-live="polite">
+        {searching && <p className="muted small">{t('loading')}</p>}
+        {!searching && found && !found.length && <p className="muted small">{t('peopleNoResults')}</p>}
+        {found && found.length > 0 && <ul className="plist">{found.map(p => row(p, true))}</ul>}
+      </section>}
+      {Object.keys(extras).filter(d => sel.has(d) && !list.some(p => p.did === d)).length > 0 && <>
+        <h2 className="small">{t('peopleAdded')}</h2>
+        <ul className="plist">{Object.keys(extras).filter(d => sel.has(d) && !list.some(p => p.did === d)).map(d => row(extras[d]!, true))}</ul>
+      </>}
+      <MutualToggle on={mutualOnly} onChange={v => { setMutualOnly(v); storage.set('mutualOnly', v ? '1' : '0') }} />
+      <h2 className="small">{t(mutualOnly ? 'peopleMutuals' : 'peopleFollowing')}</h2>
+      <ul className="plist">
+        {(mutualOnly ? mut?.shown ?? [] : list).map(p => row(p, false))}
+      </ul>
+      {failed && <div className="empty inline"><h2>{t('err_graph_unavailable')}</h2><button onClick={() => mutualOnly ? moreMutual(mut) : more(cursor)}>{t('deckRefresh')}</button></div>}
+      {mutualOnly && !failed && (!mut || mut.next < mut.ids.length) && <button className="ghost big" disabled={loading} onClick={() => moreMutual(mut)}>{loading ? t('loading') : t('seeMore')}</button>}
+      {mutualOnly && mut && !mut.ids.length && <p className="muted">{t('peopleNoMutuals')}</p>}
+      {!mutualOnly && !done && !failed && <button className="ghost big" disabled={loading} onClick={() => more(cursor)}>{loading ? t('loading') : t('seeMore')}</button>}
+      {!mutualOnly && done && !list.length && <p className="muted">{t('peopleNone')}</p>}
+      <div className="stickybar">
+        <button className="primary big" disabled={busy || !dirty} onClick={save}>{t('peopleSave')} ({sel.size})</button>
+        <a className="btn ghost" href="#/">{t('peopleLater')}</a>
+      </div>
+    </main>
+  )
+}
+
+
+let installEvent: any = null
+if (typeof window !== 'undefined') window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e })
+
+export function Install() {
+  const { t } = useApp()
+  const [can, setCan] = useState(!!installEvent)
+  useEffect(() => { const f = () => setCan(true); window.addEventListener('beforeinstallprompt', f); return () => window.removeEventListener('beforeinstallprompt', f) }, [])
+  const standalone = typeof window !== 'undefined' && (window.matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true)
+  if (standalone) return null
+  return (
+    <details className="install">
+      <summary>{t('installTitle')}</summary>
+      <div className="installbody">
+        {can && <button className="primary" onClick={async () => { const e = installEvent; if (!e) return; installEvent = null; setCan(false); try { await e.prompt() } catch { /* sin efecto */ } }}>{t('installNow')}</button>}
+        <h3>iPhone</h3>
+        <ol><li>{t('installIos1')}</li><li>{t('installIos2')}</li><li>{t('installIos3')}</li></ol>
+        <h3>Android</h3>
+        <ol><li>{t('installAnd1')}</li><li>{t('installAnd2')}</li></ol>
+        <p className="muted small">{t('installNote')}</p>
+      </div>
+    </details>
+  )
+}

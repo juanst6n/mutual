@@ -1,0 +1,1 @@
+{ "compilerOptions": { "target": "es2023", "module": "esnext", "moduleResolution": "bundler", "strict": true, "noEmit": true, "jsx": "react-jsx", "allowImportingTsExtensions": true, "skipLibCheck": true, "lib": ["es2023", "dom", "dom.iterable"], "types": ["@cloudflare/workers-types"] }, "include": ["apps", "packages"] }

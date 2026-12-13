@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.wrangler/
+.dev.vars
+.env*
+.vapid*
+wrangler.jsonc
+*.zip
+*.log
+.DS_Store
