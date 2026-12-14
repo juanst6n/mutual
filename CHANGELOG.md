@@ -4,7 +4,7 @@ Mutual uses a simple `0.N` version number that increases with each deployment. T
 
 ## 0.41 (2026-12-14)
 
-- Settings: the "Spaces for groups (coming soon)" placeholder becomes "Communities": a button to the Mutual book club, hosted in Colibri (an external, open AT Protocol app), with a short notice before leaving Mutual.
+- Settings: the "Spaces for groups (coming soon)" placeholder becomes "Communities": a button to the Mutual book club and music club, hosted in Colibri (an external, open AT Protocol app), with a short notice before leaving Mutual.
 - Privacy policy: new "Communities (optional)" section stating that Mutual sends no data to Colibri and does not know who joins.
 - No data is stored by Mutual for this. No migrations.
 
