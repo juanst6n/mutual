@@ -645,8 +645,6 @@ const COLIBRI_INVITE = 'https://colibri.social/app/invite/did%3Aplc%3Aebrhc5rjmq
 function CommunitiesPanel() {
   const { t } = useApp()
   const [ask, setAsk] = useState(false)
-  const [copied, setCopied] = useState(false)
-  const copy = async () => { try { await navigator.clipboard.writeText(COLIBRI_INVITE); setCopied(true); setTimeout(() => setCopied(false), 2500) } catch { window.prompt(t('groupsCopy'), COLIBRI_INVITE) } }
   return (
     <section className="panel">
       <h2>{t('groupsTitle')}</h2>
@@ -657,10 +655,8 @@ function CommunitiesPanel() {
         <p className="small">{t('groupsNotice')}</p>
         <div className="row">
           <a className="btn primary" href={COLIBRI_INVITE} target="_blank" rel="noopener noreferrer" onClick={() => setAsk(false)}>{t('groupsOpen')}</a>
-          <button className="ghost" onClick={copy}>{copied ? t('groupsCopied') : t('groupsCopy')}</button>
           <button className="ghost" onClick={() => setAsk(false)}>{t('groupsBack')}</button>
         </div>
-        <p className="muted small">{t('groupsHint')}</p>
       </div>}
     </section>
   )
