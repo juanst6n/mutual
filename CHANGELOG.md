@@ -2,6 +2,12 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.39 (2026-12-14)
+
+- The "Coincidencias" / "Connections" tab is now called "Mutuals" in both languages.
+- Privacy policy states that the administrator's profile stays valid automatically while it exists.
+- No migrations.
+
 ## 0.38 (2026-12-14)
 
 - Privacy policy updated (draft, pending legal review): ATlas city, free text in reports, result alerts, ordering of the deck, retention. New consent text: sign-up accepts only the terms, and the privacy policy is shown as information.
