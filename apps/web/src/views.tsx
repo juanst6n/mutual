@@ -83,7 +83,7 @@ export function HobbyPicker({ value, onChange }: { value: string[]; onChange: (v
       <p className="muted" aria-live="polite">{t('hobbiesHint')} {value.length} {t('selected')}.</p>
       <div className="chips">{HOBBIES.map(h => {
         const on = value.includes(h[0])
-        return <Pill key={h[0]} on={on} onClick={() => onChange(on ? value.filter(x => x !== h[0]) : [...value, h[0]])}>{hobbyName(h[0], locale)}</Pill>
+        return <Pill key={h[0]} on={on} onClick={() => { if (!on && h[0] === 'naturismo' && !confirm(t('sensitiveHobby'))) return; onChange(on ? value.filter(x => x !== h[0]) : [...value, h[0]]) }}>{hobbyName(h[0], locale)}</Pill>
       })}</div>
     </fieldset>
   )
@@ -117,8 +117,9 @@ export function Signup() {
       <ModePicker presencial={p} virtual={v} onChange={(a, b) => { setP(a); setV(b) }} hideTitle />
       <div className="checks">
         {([['adult', 'adult'], ['consent', 'terms'], ['monthly', 'monthly']] as const).map(([k, key]) =>
-          <label className="check" key={k}><input type="checkbox" checked={c[k]} onChange={e => setC({ ...c, [k]: e.target.checked })} /><span>{t(key)}{k === 'consent' && <> <a href="#/legal/conditions">{t('conditions')}</a>, <a href="#/legal/privacy">{t('privacy')}</a></>}</span></label>)}
+          <label className="check" key={k}><input type="checkbox" checked={c[k]} onChange={e => setC({ ...c, [k]: e.target.checked })} /><span>{t(key)}{k === 'consent' && <> <a href="#/legal/conditions">{t('conditions')}</a></>}</span></label>)}
       </div>
+      <p className="muted small">{t('privacyInfo')} <a href="#/legal/privacy">{t('privacy')}</a>.</p>
       <p className="muted small">{t('revealInfo')}</p>
       <p className="muted small">{t('ageNote')} {t('hobbiesLater')}</p>
       <button className="primary big sticky" disabled={busy || !ready} onClick={() => act(async () => { await api('profile', 'PUT', { presencial: p, virtual: v, hobbies: [], adult: c.adult, consent: c.consent, monthly: c.monthly }); await reload(); location.hash = '#/people' })}>{t('joinGo')}</button>

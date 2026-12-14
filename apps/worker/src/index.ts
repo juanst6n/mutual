@@ -9,7 +9,7 @@ import { readCodes, sharedLangs } from '../../../packages/core/geo.ts'
 import { compatible, profileError, rank, sharedHobbies } from '../../../packages/core/deck.ts'
 import { daysLeft, firstOfMonth, inRenewalWindow, madridParts, monthlyDecision, pushDue, renewValidUntil, signupValidUntil, ymKey } from '../../../packages/core/time.ts'
 
-const CONSENT_VERSION = '2026-12-borrador-5'
+const CONSENT_VERSION = '2026-12-borrador-6'
 const REASONS = ['acoso', 'amenazas', 'sexual', 'suplantacion', 'spam', 'menor', 'datos_personales', 'discriminacion', 'fraude', 'otro']
 const DECK_PAGE = 100
 const SCAN_LIMIT = 1500
@@ -539,7 +539,7 @@ async function erase(env: Env, did: string) {
     stmt(env.DB, 'DELETE FROM alerts WHERE did=?', did), stmt(env.DB, 'DELETE FROM match_acts WHERE did=?1 OR other=?1', did), stmt(env.DB, 'DELETE FROM crush WHERE did=?1 OR other=?1', did),
     stmt(env.DB, 'DELETE FROM profiles WHERE did=?', did), stmt(env.DB, 'DELETE FROM swipes WHERE owner_did=?', did),
     stmt(env.DB, 'DELETE FROM blocks WHERE owner_did=?', did), stmt(env.DB, 'DELETE FROM matches WHERE did_a=?1 OR did_b=?1', did),
-    stmt(env.DB, 'DELETE FROM sessions WHERE did=?', did)
+    stmt(env.DB, 'DELETE FROM sessions WHERE did=?', did), stmt(env.DB, 'UPDATE reports SET reporter_did=NULL WHERE reporter_did=?', did)
   ])
 }
 route('DELETE', '/api/profile', async ({ env, me }) => {

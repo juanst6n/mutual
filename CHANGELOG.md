@@ -2,6 +2,15 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.38 (2026-12-14)
+
+- Privacy policy updated (draft, pending legal review): ATlas city, free text in reports, result alerts, ordering of the deck, retention. New consent text: sign-up accepts only the terms, and the privacy policy is shown as information.
+- Deleting a profile now also unlinks the reporter identifier from reports the person made.
+- Adding the "Naturismo" hobby asks for confirmation, because it is shown on the card and can reveal intimate aspects.
+- Report form warns not to include health or intimate information.
+- New drafts in docs/: data protection impact assessment and record of processing activities. They are working documents, not legal advice.
+- Consent version 2026-12-borrador-6. No migrations.
+
 ## 0.37 (2026-12-14)
 
 - Reports: the "Other" reason now takes a short free text (3 to 500 characters). The reporter gets an alert with the result (accepted or rejected) when an admin resolves it, as long as the report is closed in the same month. Admins can accept without suspending.
