@@ -2,6 +2,10 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.42 (2026-12-14)
+
+- Communities: the button now opens Colibri's web invite page directly in the browser, skipping the intermediate page that tried to open the native app and failed for some people, and a "Copy link" button is added as a fallback. No migrations.
+
 ## 0.41 (2026-12-14)
 
 - Settings: the "Spaces for groups (coming soon)" placeholder becomes "Communities": a button to the Mutual book club and music club, hosted in Colibri (an external, open AT Protocol app), with a short notice before leaving Mutual.
