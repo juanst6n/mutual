@@ -13,6 +13,7 @@ const CONSENT_VERSION = '2026-12-borrador-6'
 const REASONS = ['acoso', 'amenazas', 'sexual', 'suplantacion', 'spam', 'menor', 'datos_personales', 'discriminacion', 'fraude', 'otro']
 const DECK_PAGE = 100
 const SCAN_LIMIT = 1500
+const SWIPES_BY_PAIR = "SELECT s.huella FROM json_each(?) j JOIN swipes s ON s.owner_did=json_extract(j.value,'$[0]') AND s.huella=json_extract(j.value,'$[1]')"
 
 interface Ctx { env: Env; req: Request; url: URL; me: Me; p: string[]; now: number; wait: (p: Promise<unknown>) => void }
 type Handler = (c: Ctx) => Promise<Response>
@@ -246,7 +247,7 @@ route('POST', '/api/deck', async ({ env, req, me, now, wait }) => {
     const back = new Map<string, string>()
     for (const c of outside) back.set(await hmac(env.HMAC_SECRET, 'sw', c.did, me.did), c.did)
     const keys = [...back.keys()]
-    for (let i = 0; i < keys.length; i += 400) for (const f of await all<{ huella: string }>(env.DB, 'SELECT huella FROM swipes WHERE huella IN (SELECT value FROM json_each(?))', JSON.stringify(keys.slice(i, i + 400)))) { const d = back.get(f.huella); if (d) likers.add(d) }
+    for (let i = 0; i < keys.length; i += 400) for (const f of await all<{ huella: string }>(env.DB, SWIPES_BY_PAIR, JSON.stringify(keys.slice(i, i + 400).map(k => [back.get(k), k])))) { const d = back.get(f.huella); if (d) likers.add(d) }
   }
   const restCands = outside.filter(c => likers.has(c.did) || (prof!.wide && c.wide))
   const swiped = new Set((await all<{ huella: string }>(env.DB, 'SELECT huella FROM swipes WHERE owner_did=?', me.did)).map(r => r.huella))
@@ -326,7 +327,7 @@ route('POST', '/api/like', async ({ env, req, me, now, wait }) => {
   if (fresh.length) {
     await env.DB.batch([...fresh.map(([, h]) => stmt(env.DB, 'INSERT OR IGNORE INTO swipes VALUES(?,?)', me.did, h)), stmt(env.DB, 'INSERT INTO rate_limits(key,count,expires_at) VALUES(?,?,?) ON CONFLICT(key) DO UPDATE SET count=count+excluded.count', key, fresh.length, now + 40 * DAY)])
   }
-  const found = await all<{ huella: string }>(env.DB, 'SELECT huella FROM swipes WHERE huella IN (SELECT value FROM json_each(?))', JSON.stringify([...back.keys()]))
+  const found = await all<{ huella: string }>(env.DB, SWIPES_BY_PAIR, JSON.stringify([...back.entries()].map(([k, d]) => [d, k])))
   const matches: string[] = []
   for (const f of found) {
     const target = back.get(f.huella)

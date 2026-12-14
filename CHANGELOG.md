@@ -2,6 +2,10 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.40 (2026-12-14)
+
+- Performance: the reciprocal-pick lookups in the deck and in picks used a full scan of the swipes table; they now use the primary key. Same results, far fewer D1 rows read. No migrations.
+
 ## 0.39 (2026-12-14)
 
 - The "Coincidencias" / "Connections" tab is now called "Mutuals" in both languages.
