@@ -4,6 +4,7 @@ Mutual uses a simple `0.N` version number that increases with each deployment. T
 
 ## 0.40 (2026-12-14)
 
+- Performance: the admin verifiers list counts records with a single grouped query instead of one scan per verifier, and the verification sync check reads the verifiers table once instead of twice.
 - Performance: the reciprocal-pick lookups in the deck and in picks used a full scan of the swipes table; they now use the primary key. Same results, far fewer D1 rows read. No migrations.
 
 ## 0.39 (2026-12-14)

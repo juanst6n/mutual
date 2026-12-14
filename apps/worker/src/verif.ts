@@ -86,9 +86,8 @@ export async function maybeSync(env: Env, now: number, wait: (p: Promise<unknown
   if (devMode(env)) return
   const last = Number((await first<{ value: string }>(env.DB, "SELECT value FROM meta WHERE key='verif_run'"))?.value ?? 0)
   if (now - last < RUN_GAP) return
-  const pending = await first<{ n: number }>(env.DB, 'SELECT COUNT(*) n FROM verifiers WHERE disabled=0 AND complete=0')
-  const total = await first<{ n: number }>(env.DB, 'SELECT COUNT(*) n FROM verifiers')
-  if (total!.n > 0 && !pending!.n && now - last < FULL_GAP) return
+  const st = await first<{ total: number; pending: number | null }>(env.DB, 'SELECT COUNT(*) total, SUM(disabled=0 AND complete=0) pending FROM verifiers')
+  if (st!.total > 0 && !st!.pending && now - last < FULL_GAP) return
   await run(env.DB, "INSERT OR REPLACE INTO meta VALUES('verif_run',?)", String(now))
   wait(syncVerifiers(env, now).catch(e => console.log('verif_failed', String((e as Error).message).slice(0, 40))))
 }
@@ -121,5 +120,7 @@ export async function removeVerifier(env: Env, raw: unknown) {
 }
 export const listVerifiers = async (env: Env) => {
   await seedVerifiers(env)
-  return all(env.DB, 'SELECT v.handle,v.label,v.disabled,v.complete,v.synced_at,v.error,(SELECT COUNT(*) FROM verifications x WHERE x.issuer=v.did) n FROM verifiers v ORDER BY v.handle')
+  const counts = new Map((await all<{ issuer: string; n: number }>(env.DB, 'SELECT issuer, COUNT(*) n FROM verifications GROUP BY issuer')).map(r => [r.issuer, r.n]))
+  const rows = await all<{ handle: string; did: string | null; label: string; disabled: number; complete: number; synced_at: number | null; error: string | null }>(env.DB, 'SELECT handle,did,label,disabled,complete,synced_at,error FROM verifiers ORDER BY handle')
+  return rows.map(({ did, ...r }) => ({ ...r, n: (did && counts.get(did)) || 0 }))
 }
