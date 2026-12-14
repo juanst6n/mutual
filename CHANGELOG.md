@@ -2,6 +2,12 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.41 (2026-12-14)
+
+- Settings: the "Spaces for groups (coming soon)" placeholder becomes "Communities": a button to the Mutual book club, hosted in Colibri (an external, open AT Protocol app), with a short notice before leaving Mutual.
+- Privacy policy: new "Communities (optional)" section stating that Mutual sends no data to Colibri and does not know who joins.
+- No data is stored by Mutual for this. No migrations.
+
 ## 0.40 (2026-12-14)
 
 - Performance: the admin verifiers list counts records with a single grouped query instead of one scan per verifier, and the verification sync check reads the verifiers table once instead of twice.

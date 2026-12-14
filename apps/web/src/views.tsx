@@ -640,6 +640,28 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
   )
 }
 
+const COLIBRI_INVITE = 'https://colibri.social/invite/did:plc:ebrhc5rjmqvy42z4fipdz7ar/4zQp7uBALq'
+
+function CommunitiesPanel() {
+  const { t } = useApp()
+  const [ask, setAsk] = useState(false)
+  return (
+    <section className="panel">
+      <h2>{t('groupsTitle')}</h2>
+      <p className="muted">{t('groupsText')}</p>
+      {!ask && <div className="row"><button onClick={() => setAsk(true)}>{t('groupsGo')}</button></div>}
+      <p className="muted small">{t('groupsHost')}</p>
+      {ask && <div className="panel inner" role="group" aria-label={t('groupsTitle')}>
+        <p className="small">{t('groupsNotice')}</p>
+        <div className="row">
+          <a className="btn primary" href={COLIBRI_INVITE} target="_blank" rel="noopener noreferrer" onClick={() => setAsk(false)}>{t('groupsOpen')}</a>
+          <button className="ghost" onClick={() => setAsk(false)}>{t('groupsBack')}</button>
+        </div>
+      </div>}
+    </section>
+  )
+}
+
 function AtlasPanel() {
   const { t, me, reload } = useApp()
   const p = me.profile
@@ -751,10 +773,7 @@ export function Settings() {
           <button className="ghost" onClick={async () => { try { await navigator.clipboard.writeText(config.contact); setMsg(t('feedbackCopied')) } catch { setMsg(config.contact) } }}>{t('feedbackCopy')}</button>
         </div>
       </section>}
-      <section className="panel">
-        <h2>{t('groupsTitle')}</h2>
-        <p className="muted">{t('groupsText')}</p>
-      </section>
+      <CommunitiesPanel />
       <section className="panel">
         <div className="row">
           <button disabled={busy} onClick={() => act(async () => { const d = await api('export'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' })); a.download = 'mutual-datos.json'; a.click() })}>{t('export')}</button>
