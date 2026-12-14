@@ -2,6 +2,14 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.37 (2026-12-14)
+
+- Reports: the "Other" reason now takes a short free text (3 to 500 characters). The reporter gets an alert with the result (accepted or rejected) when an admin resolves it, as long as the report is closed in the same month. Admins can accept without suspending.
+- Closeness by city (opt-in): in Settings, a person can use the city they declared on ATlas (atls.city). Only the voluntary placement is read, once, when activating and again when renewing. A same-city or same-region bonus applies only between people who turned it on. It never filters anyone out and the city is shown to nobody.
+- Deck filter renamed "Solo mi entorno" / "My circle only". English tab "Matches" is now "Connections".
+- Migration 0011 (reports detail and outcome; city, city name and region on profiles).
+- The update script no longer reports a failure when the final health check cannot verify the certificate from the local machine.
+
 ## 0.36 (2026-12-13)
 
 - Matches: you can sort the list. Tap "Sort" and drag the handle of each row, or use the arrows. The order is stored only on your device.

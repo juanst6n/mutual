@@ -1,5 +1,5 @@
 import { HOBBY_IDS } from './hobbies.ts'
-import { COUNTRY_BONUS, LANG_BONUS, geoError, sharedLangs } from './geo.ts'
+import { CITY_BONUS, COUNTRY_BONUS, LANG_BONUS, REGION_BONUS, geoError, sharedLangs } from './geo.ts'
 
 export interface Profile { presencial: boolean; virtual: boolean; hobbies: string[] }
 
@@ -18,14 +18,15 @@ export function pickVias(follows: string[], me: string, ym: string, n: number): 
   return follows.slice().sort((a, b) => fnv(`${ym}|${me}|${a}`) - fnv(`${ym}|${me}|${b}`) || (a < b ? -1 : 1)).slice(0, n)
 }
 
-export interface RankMe { did: string; hobbies: string[]; langs?: string[]; prefCountries?: string[] }
-export interface RankCand { did: string; hobbies: string[]; langs?: string[]; country?: string | null }
+export interface RankMe { did: string; hobbies: string[]; langs?: string[]; prefCountries?: string[]; city?: string | null; region?: string | null }
+export interface RankCand { did: string; hobbies: string[]; langs?: string[]; country?: string | null; city?: string | null; region?: string | null }
 
 export function rank<T extends RankCand>(me: RankMe, cands: T[], salt: string): T[] {
   const pref = new Set(me.prefCountries ?? [])
   const score = (c: T) => sharedHobbies(me.hobbies, c.hobbies).length
     + (c.country && pref.has(c.country) ? COUNTRY_BONUS : 0)
     + (sharedLangs(me.langs ?? [], c.langs ?? []).length ? LANG_BONUS : 0)
+    + (me.city && c.city && me.city === c.city ? CITY_BONUS : me.region && c.region && me.region === c.region ? REGION_BONUS : 0)
   return cands
     .map(c => ({ c, n: score(c), t: fnv(`${salt}|${me.did}|${c.did}`) }))
     .sort((a, b) => b.n - a.n || a.t - b.t || (a.c.did < b.c.did ? -1 : 1))

@@ -2,6 +2,7 @@ import { DAY, HttpError, appview, all, baseUrl, body, clock, count, devMode, fai
 import { createSession, currentUser, oauthClient, type Me } from './auth.ts'
 import { pushReady, sendPush, sendPushDetailed, validEndpoint } from './push.ts'
 import { relatedDids, verifyCandidates } from './graph.ts'
+import { atlasCity } from './atlas.ts'
 import { addVerifier, listVerifiers, maybeSync, removeVerifier, syncVerifiers, verifiedBy } from './verif.ts'
 import { HOBBY_IDS } from '../../../packages/core/hobbies.ts'
 import { readCodes, sharedLangs } from '../../../packages/core/geo.ts'
@@ -20,7 +21,7 @@ const route = (method: string, path: string, h: Handler, who: 'public' | 'user' 
   routes.push([method, new RegExp('^' + path.replace(/:\w+/g, '([^/]+)') + '$'), h, who])
 const ok = () => json({ ok: true })
 
-interface Row { did: string; presencial: number; virtual: number; hobbies: string; valid_until: number; suspended: number; wide: number; wide_asked: number; country: string | null; pref_countries: string; langs: string; push_endpoint: string | null; push_estado: string; push_modo: string }
+interface Row { did: string; presencial: number; virtual: number; hobbies: string; valid_until: number; suspended: number; wide: number; wide_asked: number; country: string | null; pref_countries: string; langs: string; push_endpoint: string | null; push_estado: string; push_modo: string; city: string | null; city_name: string | null; region: string | null }
 const parse = (r: Row) => ({ ...r, presencial: !!r.presencial, virtual: !!r.virtual, hobbies: JSON.parse(r.hobbies) as string[], langs: readCodes(r.langs, 'lang'), prefCountries: readCodes(r.pref_countries, 'country') })
 
 async function activeProfile(env: Env, did: string, now: number) {
@@ -108,7 +109,7 @@ route('GET', '/api/me', async ({ env, req, now }) => {
   return json({
     did: me.did, admin: me.admin, now,
     window: { open: inRenewalWindow(now), daysLeft: daysLeft(now), renewed: !!p && p.valid_until > firstOfMonth(madridParts(now).y, madridParts(now).m, 1) },
-    profile: p && { presencial: p.presencial, virtual: p.virtual, hobbies: p.hobbies, country: p.country, prefCountries: p.prefCountries, langs: p.langs, validUntil: p.valid_until, push: p.push_estado === 'on', pushMode: p.push_modo === 'grouped' ? 'grouped' : 'instant', suspended: !!p.suspended, wide: !!p.wide, wideAsked: !!p.wide_asked }
+    profile: p && { presencial: p.presencial, virtual: p.virtual, hobbies: p.hobbies, country: p.country, prefCountries: p.prefCountries, langs: p.langs, validUntil: p.valid_until, push: p.push_estado === 'on', pushMode: p.push_modo === 'grouped' ? 'grouped' : 'instant', suspended: !!p.suspended, wide: !!p.wide, wideAsked: !!p.wide_asked, city: p.city_name, cityOn: !!p.city }
   })
 }, 'public')
 
@@ -134,7 +135,7 @@ route('PUT', '/api/profile', async ({ env, req, me, now }) => {
   if (b.adult !== true) fail(400, 'adult_required')
   if (b.consent !== true || b.monthly !== true) fail(400, 'consent_required')
   await run(env.DB, `INSERT INTO profiles(did,presencial,virtual,hobbies,consent_at,consent_version,adult_at,valid_until,created_at) VALUES(?,?,?,?,?,?,?,?,?)
-    ON CONFLICT(did) DO UPDATE SET presencial=excluded.presencial,virtual=excluded.virtual,hobbies=excluded.hobbies,consent_at=excluded.consent_at,consent_version=excluded.consent_version,adult_at=excluded.adult_at,valid_until=excluded.valid_until,created_at=excluded.created_at,country=NULL,pref_countries='[]',langs='[]',push_endpoint=NULL,push_estado='off',push_pend=0,push_open_ym=NULL,push_last_ym=NULL`,
+    ON CONFLICT(did) DO UPDATE SET presencial=excluded.presencial,virtual=excluded.virtual,hobbies=excluded.hobbies,consent_at=excluded.consent_at,consent_version=excluded.consent_version,adult_at=excluded.adult_at,valid_until=excluded.valid_until,created_at=excluded.created_at,country=NULL,pref_countries='[]',langs='[]',city=NULL,city_name=NULL,region=NULL,push_endpoint=NULL,push_estado='off',push_pend=0,push_open_ym=NULL,push_last_ym=NULL`,
     me.did, +!!b.presencial, +!!b.virtual, hobbies, now, CONSENT_VERSION, now, signupValidUntil(now), now)
   await geo()
   return ok()
@@ -148,9 +149,39 @@ route('PUT', '/api/wide', async ({ env, req, me, now }) => {
   return ok()
 }, 'user')
 
+route('POST', '/api/atlas/lookup', async ({ env, me, now }) => {
+  const prof = await activeProfile(env, me.did, now)
+  if (!prof || prof.suspended) fail(403, 'no_profile')
+  await limit(env, 'atlasl:' + me.did, 12, DAY)
+  let c
+  try { c = await atlasCity(me.did) } catch { return fail(502, 'atlas_unavailable') }
+  return json(c ? { found: true, key: c.key, name: c.name } : { found: false })
+}, 'user')
+
+route('PUT', '/api/atlas', async ({ env, req, me, now }) => {
+  const prof = await activeProfile(env, me.did, now)
+  if (!prof || prof.suspended) fail(403, 'no_profile')
+  const b = await body(req)
+  if (b.on === false) { await run(env.DB, 'UPDATE profiles SET city=NULL,city_name=NULL,region=NULL WHERE did=?', me.did); return ok() }
+  if (b.on !== true || typeof b.key !== 'string') fail(400, 'bad_request')
+  await limit(env, 'atlasp:' + me.did, 12, DAY)
+  let c
+  try { c = await atlasCity(me.did) } catch { return fail(502, 'atlas_unavailable') }
+  if (!c || c.key !== b.key) fail(409, 'atlas_changed')
+  await run(env.DB, 'UPDATE profiles SET city=?,city_name=?,region=? WHERE did=?', c!.key, c!.name, c!.region, me.did)
+  return ok()
+}, 'user')
+
 route('POST', '/api/renew', async ({ env, me, now }) => {
   const p = await activeProfile(env, me.did, now)
   if (!p) fail(404, 'not_found')
+  if (p!.city) {
+    try {
+      const c = await atlasCity(me.did)
+      if (!c) await run(env.DB, 'UPDATE profiles SET city=NULL,city_name=NULL,region=NULL WHERE did=?', me.did)
+      else if (c.key !== p!.city) await run(env.DB, 'UPDATE profiles SET city=?,city_name=?,region=? WHERE did=?', c.key, c.name, c.region, me.did)
+    } catch { console.log('atlas_recheck_failed') }
+  }
   const next = renewValidUntil(now, p!.valid_until)
   if (next !== p!.valid_until) await run(env.DB, 'UPDATE profiles SET valid_until=? WHERE did=?', next, me.did)
   return json({ validUntil: next })
@@ -160,7 +191,7 @@ async function eligible(env: Env, me: Awaited<ReturnType<typeof activeProfile>> 
   const rows = await all<Row>(env.DB,
     `SELECT * FROM profiles WHERE did<>?1 AND suspended=0 AND valid_until>?2 AND ((?3=1 AND presencial=1) OR (?4=1 AND virtual=1)) LIMIT ${SCAN_LIMIT}`,
     did, now, +me.presencial, +me.virtual)
-  return rank({ did, hobbies: me.hobbies, langs: me.langs, prefCountries: me.prefCountries }, rows.map(parse), ymKey(madridParts(now)))
+  return rank({ did, hobbies: me.hobbies, langs: me.langs, prefCountries: me.prefCountries, city: me.city, region: me.region }, rows.map(parse), ymKey(madridParts(now)))
 }
 
 async function cidTarget(env: Env, prof: NonNullable<Awaited<ReturnType<typeof activeProfile>>>, did: string, now: number, cid: string) {
@@ -434,8 +465,13 @@ route('POST', '/api/report', async ({ env, req, me, now }) => {
   const b = await body(req)
   const other = await requireMatch(env, me.did, b.did)
   if (!REASONS.includes(b.reason)) fail(400, 'bad_request')
+  let detail: string | null = null
+  if (b.reason === 'otro') {
+    detail = typeof b.detail === 'string' ? b.detail.replace(/\s+/g, ' ').trim() : ''
+    if (detail.length < 3 || detail.length > 500) fail(400, 'bad_detail')
+  }
   await limit(env, 'report:' + me.did, 20, DAY)
-  await run(env.DB, 'INSERT INTO reports(id,reported_did,reason,created_at,reporter_did) VALUES(?,?,?,?,?)', randomId(8), other, b.reason, now, me.did)
+  await run(env.DB, 'INSERT INTO reports(id,reported_did,reason,detail,created_at,reporter_did) VALUES(?,?,?,?,?,?)', randomId(8), other, b.reason, detail, now, me.did)
   await notifyAdmins(env, now)
   return ok()
 })
@@ -489,7 +525,7 @@ route('DELETE', '/api/push', async ({ env, me }) => {
 }, 'user')
 
 route('GET', '/api/export', async ({ env, me, now }) => {
-  const p = await first<any>(env.DB, 'SELECT presencial,virtual,hobbies,country,pref_countries,langs,consent_at,consent_version,adult_at,valid_until,push_estado,push_modo,created_at FROM profiles WHERE did=?', me.did)
+  const p = await first<any>(env.DB, 'SELECT presencial,virtual,hobbies,country,pref_countries,langs,city_name,consent_at,consent_version,adult_at,valid_until,push_estado,push_modo,created_at FROM profiles WHERE did=?', me.did)
   const m = await all(env.DB, 'SELECT CASE WHEN did_a=?1 THEN did_b ELSE did_a END did, created_at FROM matches WHERE did_a=?1 OR did_b=?1', me.did)
   const [s, bl] = [await first<any>(env.DB, 'SELECT COUNT(*) n FROM swipes WHERE owner_did=?', me.did), await first<any>(env.DB, 'SELECT COUNT(*) n FROM blocks WHERE owner_did=?', me.did)]
   return json({ exportedAt: now, did: me.did, profile: p && { ...p, hobbies: JSON.parse(p.hobbies), pref_countries: readCodes(p.pref_countries, 'country'), langs: readCodes(p.langs, 'lang') }, matches: m, rightSwipes: s.n, blocks: bl.n, note: 'Swipes y bloqueos se guardan como huellas HMAC y no se pueden listar en claro.' })
@@ -512,14 +548,16 @@ route('DELETE', '/api/profile', async ({ env, me }) => {
 }, 'user')
 
 const admin = (h: Handler): Handler => async c => (c.me.admin ? h(c) : fail(404, 'not_found'))
-route('GET', '/api/admin/reports', admin(async ({ env }) => json(await all(env.DB, "SELECT id,reported_did did,reporter_did rep,reason,created_at at FROM reports WHERE status='open' ORDER BY created_at DESC LIMIT 100"))), 'user')
-route('POST', '/api/admin/reports/:id', admin(async ({ env, req, p }) => {
+route('GET', '/api/admin/reports', admin(async ({ env }) => json(await all(env.DB, "SELECT id,reported_did did,reporter_did rep,reason,detail,created_at at FROM reports WHERE status='open' ORDER BY created_at DESC LIMIT 100"))), 'user')
+route('POST', '/api/admin/reports/:id', admin(async ({ env, req, p, now }) => {
   const action = (await body(req)).action
-  const r = await first<{ reported_did: string }>(env.DB, "SELECT reported_did FROM reports WHERE id=? AND status='open'", p[0])
-  if (!r || !['dismiss', 'suspend'].includes(action)) fail(404, 'not_found')
-  const ops = [stmt(env.DB, "UPDATE reports SET status='closed' WHERE id=?", p[0])]
+  const r = await first<{ reported_did: string; reporter_did: string | null }>(env.DB, "SELECT reported_did,reporter_did FROM reports WHERE id=? AND status='open'", p[0])
+  if (!r || !['dismiss', 'accept', 'suspend'].includes(action)) fail(404, 'not_found')
+  const outcome = action === 'dismiss' ? 'rejected' : 'accepted'
+  const ops = [stmt(env.DB, "UPDATE reports SET status='closed',outcome=? WHERE id=?", outcome, p[0])]
   if (action === 'suspend') ops.push(stmt(env.DB, 'UPDATE profiles SET suspended=1 WHERE did=?', r!.reported_did))
   await env.DB.batch(ops)
+  if (r!.reporter_did) await addAlert(env, r!.reporter_did, 'reportres', now, outcome)
   return ok()
 }), 'user')
 

@@ -6,6 +6,8 @@ export const MAX_PREF_COUNTRIES = 5
 export const MAX_LANGS = 6
 export const COUNTRY_BONUS = 2
 export const LANG_BONUS = 1
+export const CITY_BONUS = 4
+export const REGION_BONUS = 2
 
 const countrySet = new Set(COUNTRIES)
 const langSet = new Set(LANGS)

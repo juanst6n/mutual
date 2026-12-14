@@ -380,3 +380,7 @@ footer .fbk{flex-basis:100%;font-weight:700}
 .ohandle{width:44px;min-width:44px}
 .oarrows{flex-direction:column;gap:2px}
 .oarrows button{height:44px}
+
+.reportdetail{width:100%;min-height:96px;resize:vertical;font:inherit;padding:10px;border-radius:14px;border:1px solid var(--line,rgba(0,0,0,.15));box-sizing:border-box}
+.reportbox{overflow-wrap:anywhere;margin:6px 0}
+.panel.inner label .muted{display:block;font-weight:400;margin-top:4px}

@@ -1,0 +1,5 @@
+ALTER TABLE reports ADD COLUMN detail TEXT;
+ALTER TABLE reports ADD COLUMN outcome TEXT;
+ALTER TABLE profiles ADD COLUMN city TEXT;
+ALTER TABLE profiles ADD COLUMN city_name TEXT;
+ALTER TABLE profiles ADD COLUMN region TEXT;

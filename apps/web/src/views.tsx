@@ -529,7 +529,7 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
   const rel = useRel()
   const [list, setList] = useState<any[] | null>(null)
   const [busy, act] = useAction()
-  const [rep, setRep] = useState<{ did: string; reason: string } | null>(null)
+  const [rep, setRep] = useState<{ did: string; reason: string; detail: string } | null>(null)
   const [ed, setEd] = useState<{ did: string; sel: string[] } | null>(null)
   const { locale: lc } = useApp()
   const [done, setDone] = useState('')
@@ -625,15 +625,48 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
           <div className="row">
             <button className="ghost" disabled={busy} onClick={() => confirm(t('unmatchConfirm')) && act(async () => { await api('match', 'DELETE', { did: m.did }); setDone(t('unmatched')); load() })}>{t('unmatch')}</button>
             <button disabled={busy} onClick={() => confirm(t('blockConfirm')) && act(async () => { await api('block', 'POST', { did: m.did }); load() })}>{t('block')}</button>
-            <button className="ghost" onClick={() => setRep({ did: m.did, reason: 'acoso' })}>{t('report')}</button>
+            <button className="ghost" onClick={() => setRep({ did: m.did, reason: 'acoso', detail: '' })}>{t('report')}</button>
           </div>
           {rep && rep.did === m.did && <div className="panel inner">
-            <label>{t('reason')}<select value={rep.reason} onChange={e => setRep({ did: m.did, reason: e.target.value })}>{['acoso', 'amenazas', 'sexual', 'suplantacion', 'spam', 'menor', 'datos_personales', 'discriminacion', 'fraude', 'otro'].map(r => <option key={r} value={r}>{t(r as Key)}</option>)}</select></label>
-            <div className="row"><button className="primary" disabled={busy} onClick={() => act(async () => { await api('report', 'POST', { did: m.did, reason: rep.reason }); setRep(null); setDone(t('reported')) })}>{t('send')}</button><button className="ghost" onClick={() => setRep(null)}>{t('cancel')}</button></div>
+            <label>{t('reason')}<select value={rep.reason} onChange={e => setRep({ did: m.did, reason: e.target.value, detail: rep.detail })}>{['acoso', 'amenazas', 'sexual', 'suplantacion', 'spam', 'menor', 'datos_personales', 'discriminacion', 'fraude', 'otro'].map(r => <option key={r} value={r}>{t(r as Key)}</option>)}</select></label>
+            {rep.reason === 'otro' && <label>{t('reportDetail')}<textarea className="reportdetail" rows={4} maxLength={500} value={rep.detail} onChange={e => setRep({ did: m.did, reason: rep.reason, detail: e.target.value })} aria-describedby="rdh" /><span id="rdh" className="muted small">{t('reportDetailHint')} {rep.detail.length}/500</span></label>}
+            <p className="muted small">{t('reportNotice')}</p>
+            <div className="row"><button className="primary" disabled={busy || (rep.reason === 'otro' && rep.detail.trim().length < 3)} onClick={() => act(async () => { await api('report', 'POST', rep.reason === 'otro' ? { did: m.did, reason: rep.reason, detail: rep.detail } : { did: m.did, reason: rep.reason }); setRep(null); setDone(t('reported')) })}>{t('send')}</button><button className="ghost" onClick={() => setRep(null)}>{t('cancel')}</button></div>
           </div>}
         </article>
       ))}
     </main>
+  )
+}
+
+function AtlasPanel() {
+  const { t, me, reload } = useApp()
+  const p = me.profile
+  const [found, setFound] = useState<{ key: string; name: string } | null>(null)
+  const [none, setNone] = useState(false)
+  const [busy, act] = useAction()
+  const check = () => act(async () => {
+    setNone(false); setFound(null)
+    const r: any = await api('atlas/lookup', 'POST')
+    if (r?.found) setFound({ key: r.key, name: r.name }); else setNone(true)
+  })
+  return (
+    <section className="panel">
+      <h2>{t('atlasTitle')}</h2>
+      <p className="muted">{t('atlasText')}</p>
+      {p.cityOn ? <>
+        <p>{t('atlasOn', { name: p.city || '' })}</p>
+        <button disabled={busy} onClick={() => act(async () => { await api('atlas', 'PUT', { on: false }); setFound(null); await reload() })}>{t('atlasOff')}</button>
+      </> : <>
+        {!found && <button disabled={busy} onClick={check}>{t('atlasCheck')}</button>}
+        {none && <p className="muted" role="status">{t('atlasNone')}</p>}
+        {found && <>
+          <p role="status">{t('atlasFound', { name: found.name })}</p>
+          <div className="row"><button className="primary" disabled={busy} onClick={() => act(async () => { await api('atlas', 'PUT', { on: true, key: found.key }); setFound(null); await reload() })}>{t('atlasUse')}</button><button className="ghost" disabled={busy} onClick={() => setFound(null)}>{t('cancel')}</button></div>
+        </>}
+      </>}
+      <p className="muted small">{t('atlasCredit')}</p>
+    </section>
   )
 }
 
@@ -688,6 +721,7 @@ export function Settings() {
         <CodePicker title={t('prefCountriesTitle')} hint={t('prefCountriesHint', { n: MAX_PREF_COUNTRIES })} options={COUNTRIES} value={prefC} max={MAX_PREF_COUNTRIES} kind="region" onChange={setPrefC} />
         <button className="primary" disabled={busy} onClick={() => act(async () => { await api('profile', 'PUT', { presencial: p.presencial, virtual: p.virtual, hobbies: p.hobbies, country: country || null, prefCountries: prefC, langs }); await reload(); setMsg(t('saved')) })}>{t('save')}</button>
       </section>
+      <AtlasPanel />
       <section className="panel">
         <h2>{t('wideSetting')}</h2>
         <p className="muted">{t(p.wide ? 'wideOnText' : 'wideOffText')}</p>
@@ -757,7 +791,8 @@ export function Admin() {
         <p className="muted small repby">{t('reportBy')}</p>
         {r.rep ? <Reveal did={r.rep} compact /> : <p className="muted small">{t('reportByNone')}</p>}
         <p>{t(r.reason as Key)}. <span className="muted">{fmtDate(r.at, locale)}</span> <a className="small" href={`https://mu.social/profile/${r.did}`} target="_blank" rel="noopener noreferrer">{t('openMu')}</a></p>
-        <div className="row"><button disabled={busy} onClick={() => act(async () => { await api(`admin/reports/${r.id}`, 'POST', { action: 'dismiss' }); load() })}>{t('dismiss')}</button><button className="danger" disabled={busy} onClick={() => act(async () => { await api(`admin/reports/${r.id}`, 'POST', { action: 'suspend' }); load() })}>{t('suspend')}</button></div>
+        {r.detail && <p className="reportbox"><strong>{t('reportDetailLabel')}:</strong> {r.detail}</p>}
+        <div className="row"><button disabled={busy} onClick={() => act(async () => { await api(`admin/reports/${r.id}`, 'POST', { action: 'dismiss' }); load() })}>{t('dismiss')}</button><button disabled={busy} onClick={() => act(async () => { await api(`admin/reports/${r.id}`, 'POST', { action: 'accept' }); load() })}>{t('accept')}</button><button className="danger" disabled={busy} onClick={() => act(async () => { await api(`admin/reports/${r.id}`, 'POST', { action: 'suspend' }); load() })}>{t('suspend')}</button></div>
       </article>)}
       <section className="panel">
         <h2 className="small">{t('adminVerifiers')}</h2>
@@ -934,6 +969,7 @@ function AlertRow({ a }: { a: AlertItem }) {
     : a.kind === 'gone' ? ['person', t('alertGone'), '#/matches']
     : a.kind === 'expired' ? ['person', t(a.n === 1 ? 'alertExpired1' : 'alertExpiredN', { n: a.n ?? 0 }), '#/matches']
     : a.kind === 'report' ? ['bell', t('alertReport'), '#/admin']
+    : a.kind === 'reportres' ? ['check', t(a.ref === 'accepted' ? 'alertReportAccepted' : 'alertReportRejected'), '#/alerts']
     : a.kind === 'renew' ? ['check', `${t(days === 1 ? 'windowDay' : 'windowDays', { n: days })} ${t('windowText')}`, '#/settings']
     : ['heart', `${t('alertNews', { v: String(a.news?.v ?? '') })} ${locale === 'en' ? a.news?.en : a.news?.es}`, '#/']
   return (
