@@ -20,7 +20,7 @@ Live instance (beta): <https://mutual.allbut.art> · Interface and legal texts i
 - Deck of cards built from your public follows, followers and people they follow. Cards show the person's public Bluesky name, photo and bio, how they would like to meet (in person, online) and their hobbies, with the ones you share highlighted.
 - 42 hobbies from a closed list. No free text in the Mutual profile.
 - "Only mutuals" filter, search people to mark them even if they do not follow you, and an optional wider visibility setting (asked for with an explicit choice, never pre-ticked) to also meet people with no relation to you.
-- Mutual interest reveals the match. Optional push notification with no content, either instant (default) or grouped three times a day. Administrators also get a push when a report arrives.
+- Mutual interest reveals the match. Optional push notification with no content for matches (the renewal reminder from the 25th is informative), either instant (default) or grouped three times a day. Administrators also get a push when a report arrives.
 - Block, report, remove a match. Moderation panel for the administrators configured in `ADMIN_DIDS`.
 - Verification badge, read from the public `app.bsky.graph.verification` records of a list of trusted verifiers that administrators can edit.
 - Monthly renewal window with in-app reminders, JSON export of your data, and delete-everything button.

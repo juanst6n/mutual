@@ -7,7 +7,7 @@ import { addVerifier, listVerifiers, maybeSync, removeVerifier, syncVerifiers, v
 import { HOBBY_IDS } from '../../../packages/core/hobbies.ts'
 import { readCodes, sharedLangs } from '../../../packages/core/geo.ts'
 import { compatible, profileError, rank, sharedHobbies } from '../../../packages/core/deck.ts'
-import { daysLeft, firstOfMonth, inRenewalWindow, madridParts, monthlyDecision, pushDue, renewValidUntil, signupValidUntil, ymKey } from '../../../packages/core/time.ts'
+import { daysLeft, firstOfMonth, inRenewalWindow, madridParts, monthlyDecision, pushDue, renewPush, renewValidUntil, signupValidUntil, ymKey } from '../../../packages/core/time.ts'
 
 const CONSENT_VERSION = '2026-12-borrador-6'
 const REASONS = ['acoso', 'amenazas', 'sexual', 'suplantacion', 'spam', 'menor', 'datos_personales', 'discriminacion', 'fraude', 'otro']
@@ -490,6 +490,9 @@ async function notifyAdmins(env: Env, now: number) {
 }
 
 route('GET', '/api/push/peek', async ({ env, me, now }) => {
+  const rp = await first<{ push_renew_at: number | null; valid_until: number }>(env.DB, 'SELECT push_renew_at,valid_until FROM profiles WHERE did=?', me.did)
+  const rk = rp ? renewPush(now, rp.push_renew_at, rp.valid_until) : null
+  if (rk) return json({ kind: 'renew', last: rk === 'last' })
   if (!me.admin) return json({})
   const r = await first<{ n: number }>(env.DB, "SELECT COUNT(*) n FROM reports WHERE status='open' AND created_at>?", now - 30 * 60_000)
   return json((r?.n ?? 0) > 0 ? { kind: 'report' } : {})
@@ -616,7 +619,7 @@ export async function pushPass(env: Env, now: number) {
     if (!due) continue
     const res = await sendPush(env, r.push_endpoint!)
     if (res === 'gone') await run(env.DB, "UPDATE profiles SET push_endpoint=NULL,push_estado='off' WHERE did=?", r.did)
-    else if (res === 'ok') { sent++; await run(env.DB, `UPDATE profiles SET ${due === 'open' ? 'push_open_ym' : 'push_last_ym'}=? WHERE did=?`, ym, r.did) }
+    else if (res === 'ok') { sent++; await run(env.DB, `UPDATE profiles SET ${due === 'open' ? 'push_open_ym' : 'push_last_ym'}=?,push_renew_at=? WHERE did=?`, ym, now, r.did) }
   }
   return sent
 }

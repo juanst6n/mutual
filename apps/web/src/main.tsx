@@ -1,7 +1,7 @@
 import { StrictMode, useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { api, ApiError, appviewRef, C, Icon, Logo, madridYm, pickedKey, storage, translator, useApp, useLocale } from './app.tsx'
-import { WideAsk, Admin, Alerts, Shuffle, People, Deck, Landing, LegalPage, MatchOverlay, Matches, Settings, Signup } from './views.tsx'
+import { Onboarding, RenewSheet, Admin, Alerts, Shuffle, People, Deck, Landing, LegalPage, MatchOverlay, Matches, Settings, Signup } from './views.tsx'
 import { LOCALES, type Key } from '../../../packages/i18n/index.ts'
 import { newsUnread } from '../../../packages/core/news.ts'
 import type { Page } from '../../../packages/i18n/legal.ts'
@@ -31,6 +31,7 @@ function Shell() {
   const [dot, setDot] = useState(false)
   const [unread, setUnread] = useState(0)
   const [deckKey, setDeckKey] = useState(0)
+  const [renew, setRenew] = useState(false)
   const reload = async () => { setMe(await api('me').catch(() => null)) }
   const say = (e: unknown) => { const code = e instanceof ApiError ? e.code : 'server'; setError(code === 'offline' ? 'server' : code); if (code === 'unauthorized') setMe(null) }
   useEffect(() => {
@@ -63,6 +64,13 @@ function Shell() {
       }
     })()
   }, [me?.did, !!me?.profile])
+  useEffect(() => {
+    const pr = me?.profile
+    if (!pr || !pr.wideAsked || pr.suspended) return
+    const open = me.window.open && !me.window.renewed
+    if (hash === '#/renew') { history.replaceState(null, '', location.pathname + location.search + '#/'); setHash('#/'); if (open) setRenew(true); return }
+    if (open && storage.get('renewPrompt') !== madridYm()) { storage.set('renewPrompt', madridYm()); setRenew(true) }
+  }, [me?.did, !!me?.profile, !!me?.profile?.wideAsked, hash, me?.window?.open, me?.window?.renewed])
   useEffect(() => { const p = new URLSearchParams(location.search); if (p.get('error')) history.replaceState(null, '', '/' + location.hash) }, [])
   const route = hash.replace(/^#\//, '')
   const legalPage = route.startsWith('legal/') ? (route.slice(6) as Page) : null
@@ -98,7 +106,8 @@ function Shell() {
       {error && <p className="error notice" role="alert">{t(('err_' + error) as Key)}</p>}
       {content}
       {nav && <nav className="tabs" aria-label={t('brand')}>{tabs.map(([r, k, icon]) => <a key={r} href={`#/${r === 'deck' ? '' : r}`} aria-current={tab === r ? 'page' : undefined}><span className="ico"><Icon name={icon} />{r === 'matches' && dot && <i className="dot" role="img" aria-label={t('newMatch')} />}{r === 'alerts' && unread > 0 && <i className="cnt" role="img" aria-label={t('alertsUnread', { n: unread })}>{unread > 9 ? '9+' : unread}</i>}</span>{t(k)}</a>)}</nav>}
-      {nav && me.profile && !me.profile.wideAsked && !me.profile.suspended && !match && <WideAsk onDone={on => { if (on) setDeckKey(k => k + 1) }} />}
+      {nav && me.profile && !me.profile.wideAsked && !me.profile.suspended && !match && <Onboarding onDone={on => { if (on) setDeckKey(k => k + 1) }} />}
+      {renew && nav && me.profile?.wideAsked && !match && <RenewSheet onClose={() => setRenew(false)} />}
       {match && <MatchOverlay did={match} onClose={() => { setMatch(null); setBump(b => b + 1) }} />}
     </C.Provider>
   )

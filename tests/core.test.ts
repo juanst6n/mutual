@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { daysInMonth, daysLeft, firstOfMonth, inRenewalWindow, madridMidnight, madridParts, monthlyDecision, pushDue, renewValidUntil, signupValidUntil } from '../packages/core/time.ts'
+import { daysInMonth, daysLeft, firstOfMonth, inRenewalWindow, madridMidnight, madridParts, monthlyDecision, pushDue, renewPush, renewValidUntil, signupValidUntil } from '../packages/core/time.ts'
 import { HOBBIES } from '../packages/core/hobbies.ts'
 import { compatible, pickVias, profileError, rank } from '../packages/core/deck.ts'
 import { COUNTRIES, LANGS, displayName, geoError, readCodes } from '../packages/core/geo.ts'
@@ -26,15 +26,15 @@ describe('hora de Madrid', () => {
 
 describe('ventana de renovación', () => {
   const first = (y: number, m: number) => { for (let d = 1; d <= 31; d++) if (d <= daysInMonth(y, m) && inRenewalWindow(at(y, m, d))) return d; return 0 }
-  it('siete últimos días del calendario real', () => {
-    expect(first(2026, 12)).toBe(25)
-    expect(first(2027, 4)).toBe(24)
-    expect(first(2027, 2)).toBe(22)
-    expect(first(2028, 2)).toBe(23)
+  it('empieza siempre el día 25 y llega al último día del mes', () => {
+    for (const [y, m] of [[2026, 12], [2027, 4], [2027, 2], [2028, 2]] as const) expect(first(y, m)).toBe(25)
+    expect(inRenewalWindow(at(2026, 12, 24, 23))).toBe(false)
+    expect(inRenewalWindow(at(2027, 2, 28, 12))).toBe(true)
   })
   it('días que quedan', () => {
     expect(daysLeft(at(2026, 12, 25))).toBe(7)
     expect(daysLeft(at(2026, 12, 31))).toBe(1)
+    expect(daysLeft(at(2027, 2, 25))).toBe(4)
   })
   it('alta dentro de la ventana vale hasta fin del mes siguiente', () => {
     expect(signupValidUntil(at(2026, 12, 27))).toBe(madridMidnight(2027, 2, 1))
@@ -77,6 +77,13 @@ describe('avisos push', () => {
     expect(pushDue(at(2026, 12, 25, 10), vu, '2026-12', null)).toBe(null)
     expect(pushDue(at(2026, 12, 25, 10), madridMidnight(2027, 2, 1), null, null)).toBe(null)
     expect(pushDue(at(2026, 12, 28, 10), vu, null, null)).toBe(null)
+  })
+  it('el aviso de apertura es el día 25 en meses de 28, 30 y 31 días', () => {
+    expect(pushDue(at(2027, 2, 25, 10), madridMidnight(2027, 3, 1), null, null)).toBe('open')
+    expect(pushDue(at(2027, 2, 28, 10), madridMidnight(2027, 3, 1), '2027-02', null)).toBe('last')
+    expect(pushDue(at(2027, 4, 25, 10), madridMidnight(2027, 5, 1), null, null)).toBe('open')
+    expect(pushDue(at(2027, 4, 24, 10), madridMidnight(2027, 5, 1), null, null)).toBe(null)
+    expect(pushDue(at(2027, 4, 30, 10), madridMidnight(2027, 5, 1), '2027-04', null)).toBe('last')
   })
 })
 
@@ -204,5 +211,22 @@ describe('países e idiomas', () => {
     expect(solo[0]!.did).toBe('b')
     const lang = rank({ did: 'me', hobbies: [], langs: ['es'] }, [cs[3]!, cs[2]!], 's')
     expect(lang[0]!.did).toBe('c')
+  })
+})
+
+describe('texto del aviso de renovación', () => {
+  const vu = madridMidnight(2027, 1, 1)
+  const sent = at(2026, 12, 25, 10)
+  it('informativo solo justo después de enviarlo y sin renovar', () => {
+    expect(renewPush(sent + 5_000, sent, vu)).toBe('open')
+    expect(renewPush(at(2026, 12, 31, 10) + 5_000, at(2026, 12, 31, 10), vu)).toBe('last')
+    expect(renewPush(sent + 31 * 60_000, sent, vu)).toBe(null)
+    expect(renewPush(sent + 5_000, null, vu)).toBe(null)
+    expect(renewPush(sent + 5_000, sent, madridMidnight(2027, 2, 1))).toBe(null)
+    expect(renewPush(sent - 1, sent, vu)).toBe(null)
+  })
+  it('fuera de la ventana no hay aviso de renovación', () => {
+    const early = at(2026, 12, 20, 10)
+    expect(renewPush(early + 1000, early, vu)).toBe(null)
   })
 })

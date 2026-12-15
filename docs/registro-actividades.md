@@ -9,7 +9,7 @@ Documento de trabajo, no asesoramiento jurídico. Responsable: Juan A. Esteban R
 | Marcas y coincidencias | Avisar si el interés es mutuo | 6.1.a | Huellas HMAC de la pareja, coincidencias, crush, actividades | Cloudflare | Hasta el día 1 de cada mes | Seudonimización con clave secreta |
 | Bloqueos | Seguridad elegida por la persona | 6.1.f | Huellas HMAC | Cloudflare | Mientras exista el perfil | Borrado con el perfil |
 | Ciudad de ATlas (opcional) | Ordenar el mazo por cercanía | 6.1.a | Clave de ciudad, nombre, región | ATlas (lectura), Cloudflare | Con el perfil; se revalida al renovar | Activación expresa, retirada inmediata |
-| Avisos push (opcional) | Avisar sin contenido | 6.1.a | Dirección técnica de la suscripción, preferencia | Servicio push del navegador | Hasta desactivarlos o borrar el perfil | Aviso sin nombres |
+| Avisos push (opcional) | Avisar sin nombres; el recordatorio de renovación (día 25 y último día) es informativo | 6.1.a | Dirección técnica de la suscripción, preferencia, hora del último recordatorio de renovación enviado | Servicio push del navegador | Hasta desactivarlos o borrar el perfil | Aviso sin nombres de personas |
 | Denuncias | Moderación y prevención de abusos | Interés legítimo (6.1.f) | DID denunciado, motivo, texto libre (máx. 500), resultado, DID denunciante hasta el día 1 o hasta borrar el perfil | Solo quien modera | 90 días | Acceso restringido, sin revelar al denunciante |
 | Alertas | Informar dentro de la app | 6.1.b | DID, tipo, referencia | Cloudflare | 30 días | Borrado automático |
 | Límites de uso | Seguridad y cuota | 6.1.f | Clave de límite con identificador, contador | Cloudflare | Caducidad corta | Borrado automático |

@@ -18,14 +18,18 @@ self.addEventListener('push', e => {
   const es = (self.navigator.language || 'es').toLowerCase().startsWith('es')
   e.waitUntil((async () => {
     let kind = ''
+    let info = {}
     try {
       const ac = new AbortController()
       const timer = setTimeout(() => ac.abort(), 3500)
       const r = await fetch('/api/push/peek', { credentials: 'same-origin', signal: ac.signal })
       clearTimeout(timer)
-      if (r.ok) kind = String((await r.json()).kind || '')
+      if (r.ok) { info = await r.json(); kind = String(info.kind || '') }
     } catch {}
-    if (kind === 'report') await self.registration.showNotification(es ? 'Nueva denuncia' : 'New report', { tag: 'report', renotify: true, icon: '/icon-192.png', data: { url: '/#/admin' } })
+    if (kind === 'renew') {
+      const last = !!info.last
+      await self.registration.showNotification(es ? 'Confirma que sigues en Mutual' : 'Confirm you are staying on Mutual', { body: es ? (last ? 'Hoy es el último día. Si no confirmas, mañana se borra tu perfil y todo lo asociado.' : 'Si no confirmas antes de que acabe el mes, el día 1 se borra tu perfil y todo lo asociado.') : (last ? 'Today is the last day. If you do not confirm, your profile and everything linked to it is deleted tomorrow.' : 'If you do not confirm before the month ends, your profile and everything linked to it is deleted on the 1st.'), tag: 'renew', renotify: true, icon: '/icon-192.png', data: { url: '/#/renew' } })
+    } else if (kind === 'report') await self.registration.showNotification(es ? 'Nueva denuncia' : 'New report', { tag: 'report', renotify: true, icon: '/icon-192.png', data: { url: '/#/admin' } })
     else await self.registration.showNotification(es ? 'Tienes una acción pendiente' : 'You have a pending action', { tag: 'pending', renotify: true, icon: '/icon-192.png', data: { url: '/#/matches' } })
   })())
 })

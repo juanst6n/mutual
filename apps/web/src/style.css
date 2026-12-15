@@ -384,3 +384,11 @@ footer .fbk{flex-basis:100%;font-weight:700}
 .reportdetail{width:100%;min-height:96px;resize:vertical;font:inherit;padding:10px;border-radius:14px;border:1px solid var(--line,rgba(0,0,0,.15));box-sizing:border-box}
 .reportbox{overflow-wrap:anywhere;margin:6px 0}
 .panel.inner label .muted{display:block;font-weight:400;margin-top:4px}
+
+.obtop{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px}
+.obback{min-height:40px;padding:6px 14px}
+.obdots{display:flex;gap:6px}.obdots i{flex:1;height:4px;border-radius:2px;background:var(--line)}.obdots i.on{background:var(--pink)}
+.oblist{margin:0 0 4px;padding-left:1.2em;display:grid;gap:8px}
+.atlasbare{display:grid;gap:10px}
+.obactions{flex:none;padding:12px 22px 20px;display:grid;gap:10px;border-top:1px solid var(--line);background:var(--bg)}
+.sheet-body h2:focus{outline:none}

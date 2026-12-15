@@ -72,7 +72,7 @@ export function CodePicker({ title, hint, options, value, max, kind, onChange }:
 
 export function LegalPage({ page }: { page: Page }) {
   const { t, locale, config } = useApp()
-  return <main><p><a className="btn ghost" href="#/">{t('back')}</a></p><h1>{t(page)}</h1>{legal(locale, page, config.contact).map(([h, b]) => <section key={h}><h2>{h}</h2><p>{b}</p></section>)}<LegalLinks /></main>
+  return <main><p><a className="btn ghost" href="#/">{t('back')}</a></p><h1>{t(page)}</h1>{legal(locale, page, config.contact).map(([h, b]) => <section key={h}><h2>{h}</h2><p><AtlasText text={b} /></p></section>)}<LegalLinks /></main>
 }
 
 export function HobbyPicker({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
@@ -128,22 +128,119 @@ export function Signup() {
   )
 }
 
-export function WideAsk({ onDone }: { onDone: (on: boolean) => void }) {
-  const { t, say, reload } = useApp()
+const ATLAS_URL = 'https://atls.city'
+
+function AtlasText({ text }: { text: string }) {
+  const word = text.includes('atls.city') ? 'atls.city' : 'ATlas'
+  const i = text.indexOf(word)
+  if (i < 0) return <>{text}</>
+  return <>{text.slice(0, i)}<a href={ATLAS_URL} target="_blank" rel="noopener noreferrer">{word}</a>{text.slice(i + word.length)}</>
+}
+
+export function Onboarding({ onDone }: { onDone: (wide: boolean) => void }) {
+  const { t, me, say, reload, locale } = useApp()
+  const p = me.profile
+  const TOTAL = 4
+  const [step, setStep] = useState(0)
+  const [wide, setWide] = useState(false)
+  const [langs, setLangs] = useState<string[]>(p.langs ?? [])
+  const [country, setCountry] = useState<string>(p.country ?? '')
   const [busy, act] = useAction()
   const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => { ref.current?.querySelector<HTMLElement>('button.primary')?.focus() }, [])
-  const choose = (on: boolean) => act(async () => { try { await api('wide', 'PUT', { on }); await reload(); onDone(on) } catch (e) { say(e) } })
+  const countries = useMemo(() => COUNTRIES.map(c => [c, displayName(c, 'region', locale)] as const).sort((a, b) => a[1].localeCompare(b[1], locale)), [locale])
+  useEffect(() => { ref.current?.querySelector<HTMLElement>('h2')?.focus() }, [step])
+  const saveComm = () => act(async () => {
+    if (langs.length || country) { await api('profile', 'PUT', { presencial: p.presencial, virtual: p.virtual, hobbies: p.hobbies, country: country || null, prefCountries: p.prefCountries ?? [], langs }); await reload() }
+    setStep(2)
+  })
+  const finish = (toSettings: boolean) => act(async () => {
+    await api('wide', 'PUT', { on: wide })
+    await reload()
+    if (toSettings) location.hash = '#/settings'
+    onDone(wide)
+  })
   return (
-    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="wide-title" aria-describedby="wide-text" ref={ref}>
+    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="ob-title" ref={ref}>
+      <div className="sheet">
+        <div className="sheet-body">
+          <div className="obtop">
+            {step > 0 ? <button type="button" className="ghost obback" disabled={busy} onClick={() => setStep(step - 1)}>{t('back')}</button> : <span />}
+            <span className="muted small" aria-live="polite">{t('obStep', { n: step + 1, total: TOTAL })}</span>
+          </div>
+          <div className="obdots" aria-hidden="true">{Array.from({ length: TOTAL }, (_, i) => <i key={i} className={i <= step ? 'on' : ''} />)}</div>
+          {step === 0 && <>
+            <h2 id="ob-title" tabIndex={-1}>{t('wideTitle')}</h2>
+            <p>{t('wideText')}</p>
+            <p className="muted small">{t('wideNote')}</p>
+          </>}
+          {step === 1 && <>
+            <h2 id="ob-title" tabIndex={-1}>{t('obLangTitle')}</h2>
+            <p className="muted">{t('obLangText')}</p>
+            <CodePicker title={t('langsTitle')} hint={t('langsHint', { n: MAX_LANGS })} options={LANGS} value={langs} max={MAX_LANGS} kind="language" onChange={setLangs} />
+            <fieldset>
+              <legend>{t('countryTitle')}</legend>
+              <p className="muted small">{t('countryHint')}</p>
+              <select aria-label={t('countryTitle')} value={country} onChange={e => setCountry(e.target.value)}><option value="">{t('countryNone')}</option>{countries.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select>
+            </fieldset>
+          </>}
+          {step === 2 && <>
+            <h2 id="ob-title" tabIndex={-1}>{t('atlasTitle')}</h2>
+            <AtlasPanel bare />
+          </>}
+          {step === 3 && <>
+            <h2 id="ob-title" tabIndex={-1}>{t('obMoreTitle')}</h2>
+            <p>{t('obMoreText')}</p>
+            <ul className="oblist">{(['obMore1', 'obMore2', 'obMore3', 'obMore4'] as const).map(k => <li key={k}>{t(k)}</li>)}</ul>
+          </>}
+        </div>
+        {step === 0 && <div className="obactions">
+          <button className="primary big" onClick={() => { setWide(true); setStep(1) }}>{t('wideYes')}</button>
+          <button className="ghost" onClick={() => { setWide(false); setStep(1) }}>{t('wideNo')}</button>
+        </div>}
+        {step === 1 && <div className="obactions">
+          <button className="primary big" disabled={busy} onClick={saveComm}>{t('obNext')}</button>
+          <button className="ghost" disabled={busy} onClick={() => setStep(2)}>{t('obSkip')}</button>
+        </div>}
+        {step === 2 && <div className="obactions">
+          <button className={p.cityOn ? 'primary big' : 'ghost'} disabled={busy} onClick={() => setStep(3)}>{p.cityOn ? t('obNext') : t('obSkip')}</button>
+        </div>}
+        {step === 3 && <div className="obactions">
+          <button className="primary big" disabled={busy} onClick={() => finish(true)}>{t('obSettings')}</button>
+          <button className="ghost" disabled={busy} onClick={() => finish(false)}>{t('obStart')}</button>
+        </div>}
+      </div>
+    </div>
+  )
+}
+
+export function RenewSheet({ onClose }: { onClose: () => void }) {
+  const { t, me, reload } = useApp()
+  const [busy, act] = useAction()
+  const [done, setDone] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  const days = me.window.daysLeft
+  useEffect(() => { ref.current?.querySelector<HTMLElement>('button.primary')?.focus() }, [done])
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    addEventListener('keydown', k)
+    return () => removeEventListener('keydown', k)
+  }, [])
+  const renew = () => act(async () => { await api('renew', 'POST'); await reload(); setDone(true) })
+  return (
+    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="renew-title" ref={ref}>
       <div className="sheet">
         <div className="sheet-body">
           <div className="orbs small" aria-hidden="true"><i className="o1" /><i className="o2" /></div>
-          <h2 id="wide-title">{t('wideTitle')}</h2>
-          <p id="wide-text">{t('wideText')}</p>
-          <p className="muted small">{t('wideNote')}</p>
-          <button className="primary big" disabled={busy} onClick={() => choose(true)}>{t('wideYes')}</button>
-          <button className="ghost" disabled={busy} onClick={() => choose(false)}>{t('wideNo')}</button>
+          {done ? <>
+            <h2 id="renew-title">{t('renewed')}</h2>
+            <button className="primary big" onClick={onClose}>{t('close')}</button>
+          </> : <>
+            <h2 id="renew-title">{t('renewTitle')}</h2>
+            <p><strong>{t(days === 1 ? 'windowDay' : 'windowDays', { n: days })}</strong></p>
+            <p>{t('renewText')}</p>
+            <button className="primary big" disabled={busy} onClick={renew}>{t('renew')}</button>
+            <button className="ghost" disabled={busy} onClick={onClose}>{t('renewLater')}</button>
+          </>}
         </div>
       </div>
     </div>
@@ -662,7 +759,7 @@ function CommunitiesPanel() {
   )
 }
 
-function AtlasPanel() {
+function AtlasPanel({ bare }: { bare?: boolean }) {
   const { t, me, reload } = useApp()
   const p = me.profile
   const [found, setFound] = useState<{ key: string; name: string } | null>(null)
@@ -673,10 +770,11 @@ function AtlasPanel() {
     const r: any = await api('atlas/lookup', 'POST')
     if (r?.found) setFound({ key: r.key, name: r.name }); else setNone(true)
   })
+  const Wrap = bare ? 'div' : 'section'
   return (
-    <section className="panel">
-      <h2>{t('atlasTitle')}</h2>
-      <p className="muted">{t('atlasText')}</p>
+    <Wrap className={bare ? 'atlasbare' : 'panel'}>
+      {!bare && <h2>{t('atlasTitle')}</h2>}
+      <p className="muted"><AtlasText text={t('atlasText')} /></p>
       {p.cityOn ? <>
         <p>{t('atlasOn', { name: p.city || '' })}</p>
         <button disabled={busy} onClick={() => act(async () => { await api('atlas', 'PUT', { on: false }); setFound(null); await reload() })}>{t('atlasOff')}</button>
@@ -688,8 +786,8 @@ function AtlasPanel() {
           <div className="row"><button className="primary" disabled={busy} onClick={() => act(async () => { await api('atlas', 'PUT', { on: true, key: found.key }); setFound(null); await reload() })}>{t('atlasUse')}</button><button className="ghost" disabled={busy} onClick={() => setFound(null)}>{t('cancel')}</button></div>
         </>}
       </>}
-      <p className="muted small">{t('atlasCredit')}</p>
-    </section>
+      <p className="muted small"><AtlasText text={t('atlasCredit')} /></p>
+    </Wrap>
   )
 }
 
@@ -990,7 +1088,7 @@ function AlertRow({ a }: { a: AlertItem }) {
     : a.kind === 'expired' ? ['person', t(a.n === 1 ? 'alertExpired1' : 'alertExpiredN', { n: a.n ?? 0 }), '#/matches']
     : a.kind === 'report' ? ['bell', t('alertReport'), '#/admin']
     : a.kind === 'reportres' ? ['check', t(a.ref === 'accepted' ? 'alertReportAccepted' : 'alertReportRejected'), '#/alerts']
-    : a.kind === 'renew' ? ['check', `${t(days === 1 ? 'windowDay' : 'windowDays', { n: days })} ${t('windowText')}`, '#/settings']
+    : a.kind === 'renew' ? ['check', `${t(days === 1 ? 'windowDay' : 'windowDays', { n: days })} ${t('windowText')}`, '#/renew']
     : ['heart', `${t('alertNews', { v: String(a.news?.v ?? '') })} ${locale === 'en' ? a.news?.en : a.news?.es}`, '#/']
   return (
     <a className={`arow${a.unread ? ' unread' : ''}`} href={href}>

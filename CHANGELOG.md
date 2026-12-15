@@ -2,6 +2,15 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.43 (2026-12-15)
+
+- Onboarding: four steps (wider search, languages and country, ATlas city, and a reminder that more options live in Settings). It only appears to profiles that have not yet answered the wider-search question.
+- Monthly renewal: the window now opens on the 25th. A new "Are you staying on Mutual?" selector opens from the renewal push, from the Alerts entry, and automatically the first time the app is opened from the 25th onwards. The banner and the Settings button remain.
+- Push: the renewal reminders (25th and last day) are now informative and open the selector directly. Match notifications keep the discreet text.
+- ATlas is now linked to https://atls.city wherever it is mentioned, including the privacy policy.
+- Privacy policy updated (renewal window and reminder). The time of the last renewal reminder sent is stored.
+- Migration 0012: adds `push_renew_at` to `profiles`.
+
 ## 0.42 (2026-12-14)
 
 - Communities: the button now opens Colibri's web invite page directly in the browser, skipping the intermediate page that tried to open the native app and failed for some people. No migrations.
