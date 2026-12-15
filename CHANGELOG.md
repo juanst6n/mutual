@@ -9,6 +9,7 @@ Mutual uses a simple `0.N` version number that increases with each deployment. T
 - Audit of the interface strings: all 353 keys are present and complete in every language, with the same placeholders and sentence count as the Spanish source.
 - Settings has a new "See the welcome tour again" button. It replays the four onboarding steps with the current choices; nothing changes unless you change it, and you can close it at any step.
 - Catalan, Galician and Basque translations remain unreviewed by native speakers (unverified).
+
 - No migrations.
 
 ## 0.44 (2026-12-15)
