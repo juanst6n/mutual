@@ -2,7 +2,7 @@
 
 **Meet people around you on AT Protocol, by what you like doing.** Mutual is a swipe-style progressive web app for Bluesky, Eurosky and other AT Protocol accounts. You see people connected to you through the social graph, you say which ones you would like to meet (in person, online, or both), and only when the interest is mutual does anything get revealed.
 
-Live instance (beta): <https://mutual.allbut.art> · Interface and legal texts in **English and Spanish** · [Leer en español](README.es.md)
+Live instance (beta): <https://mutual.allbut.art> · Interface and legal texts in **eight languages** (German, Catalan, Spanish, Basque, French, Galician, English, Italian; legal texts other than Spanish are courtesy translations) · [Leer en español](README.es.md)
 
 > **Status: beta.** The legal texts shipped with the app are drafts pending legal review. See [docs/legal-notes.md](docs/legal-notes.md).
 
@@ -24,7 +24,7 @@ Live instance (beta): <https://mutual.allbut.art> · Interface and legal texts i
 - Block, report, remove a match. Moderation panel for the administrators configured in `ADMIN_DIDS`.
 - Verification badge, read from the public `app.bsky.graph.verification` records of a list of trusted verifiers that administrators can edit.
 - Monthly renewal window with in-app reminders, JSON export of your data, and delete-everything button.
-- Installable PWA, Spanish and English with instant switching, light and dark themes. Built with accessibility in mind, but not formally audited.
+- Installable PWA, eight languages (de, ca, es, eu, fr, gl, en, it) with instant switching, browser language by default, light and dark themes. Built with accessibility in mind, but not formally audited.
 
 ## How it works
 
@@ -33,7 +33,7 @@ Live instance (beta): <https://mutual.allbut.art> · Interface and legal texts i
 | API | `apps/worker` | Cloudflare Worker with a D1 (SQLite) database: sessions, profiles, hashed interests, matches, reports, cron jobs |
 | Client | `apps/web` | React 19 + Vite PWA with a service worker |
 | Rules | `packages/core` | Pure functions: Madrid time, hobbies, deck ranking, verifier list |
-| Texts | `packages/i18n` | Spanish and English strings and legal pages |
+| Texts | `packages/i18n` | Strings in eight languages and legal pages |
 | Schema | `migrations` | D1 migrations |
 | Tests | `tests` | Unit tests (vitest) and a smoke test against a local Worker |
 

@@ -2,7 +2,7 @@
 
 **Conoce a gente de tu entorno en AT Protocol por lo que os gusta hacer.** Mutual es una aplicación web progresiva, con gestos de deslizar, para cuentas de Bluesky, Eurosky y otras de AT Protocol. Ves a personas conectadas contigo en el grafo social, marcas a las que te gustaría conocer (en persona, en línea o de las dos formas) y solo cuando el interés es mutuo se revela algo.
 
-Instancia en funcionamiento (beta): <https://mutual.allbut.art> · Interfaz y textos legales en **español e inglés** · [Read in English](README.md)
+Instancia en funcionamiento (beta): <https://mutual.allbut.art> · Interfaz y textos legales en **ocho idiomas** (alemán, catalán, español, euskera, francés, gallego, inglés, italiano; los textos legales que no están en español son traducciones de cortesía) · [Read in English](README.md)
 
 > **Estado: beta.** Los textos legales que incluye la aplicación son borradores pendientes de revisión jurídica. Consulta [docs/legal-notes.md](docs/legal-notes.md).
 
@@ -24,7 +24,7 @@ Instancia en funcionamiento (beta): <https://mutual.allbut.art> · Interfaz y te
 - Bloquear, denunciar y eliminar una coincidencia. Panel de moderación para las personas administradoras de `ADMIN_DIDS`.
 - Insignia de verificación, leída de los registros públicos `app.bsky.graph.verification` de una lista de verificadores de confianza que la administración puede editar.
 - Ventana de renovación mensual con avisos en la app, exportación de tus datos en JSON y botón para borrarlo todo.
-- PWA instalable, español e inglés con cambio inmediato, tema claro y oscuro. Pensada con la accesibilidad en mente, pero sin auditoría formal.
+- PWA instalable, ocho idiomas (de, ca, es, eu, fr, gl, en, it) con cambio inmediato e idioma del navegador por defecto, tema claro y oscuro. Pensada con la accesibilidad en mente, pero sin auditoría formal.
 
 ## Cómo funciona
 
@@ -33,7 +33,7 @@ Instancia en funcionamiento (beta): <https://mutual.allbut.art> · Interfaz y te
 | API | `apps/worker` | Cloudflare Worker con una base D1 (SQLite): sesiones, perfiles, intereses con huella, coincidencias, denuncias y tareas programadas |
 | Cliente | `apps/web` | PWA con React 19 y Vite, con service worker |
 | Reglas | `packages/core` | Funciones puras: hora de Madrid, aficiones, orden del mazo, lista de verificadores |
-| Textos | `packages/i18n` | Cadenas en español e inglés y páginas legales |
+| Textos | `packages/i18n` | Cadenas en ocho idiomas y páginas legales |
 | Esquema | `migrations` | Migraciones de D1 |
 | Pruebas | `tests` | Pruebas unitarias (vitest) y una prueba de humo contra un Worker local |
 

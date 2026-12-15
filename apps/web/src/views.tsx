@@ -4,7 +4,7 @@ import { NEWS, NEWS_DEFAULT_SEEN, type NewsItem } from '../../../packages/core/n
 import { api, ApiError, fetchPosts, type PostsResult, enablePush, feedbackHref, testPush, fmtDate, followsPage, searchPeople, pickedKey, type Person, Icon, loadGraph, relFor, type Rel, Logo, madridYm, profilesFor, publicProfile, reducedMotion, storage, useAction, useApp } from './app.tsx'
 import { HOBBIES } from '../../../packages/core/hobbies.ts'
 import { APP_VERSION } from '../../../packages/core/version.ts'
-import { hobbyName, type Key, type Locale } from '../../../packages/i18n/index.ts'
+import { hobbyName, newsLang, type Key, type Locale } from '../../../packages/i18n/index.ts'
 import { legal, type Page } from '../../../packages/i18n/legal.ts'
 
 export const Pill = ({ on, children, onClick, label }: { on: boolean; children: ReactNode; onClick: () => void; label?: string }) =>
@@ -747,7 +747,7 @@ function CommunitiesPanel() {
       <h2>{t('groupsTitle')}</h2>
       <p className="muted">{t('groupsText')}</p>
       {!ask && <div className="row"><button onClick={() => setAsk(true)}>{t('groupsGo')}</button></div>}
-      <p className="muted small">{t('groupsHost')}</p>
+      <p className="muted small">{t('groupsHost')} {t('groupsLang')}</p>
       {ask && <div className="panel inner" role="group" aria-label={t('groupsTitle')}>
         <p className="small">{t('groupsNotice')}</p>
         <div className="row">
@@ -1089,7 +1089,7 @@ function AlertRow({ a }: { a: AlertItem }) {
     : a.kind === 'report' ? ['bell', t('alertReport'), '#/admin']
     : a.kind === 'reportres' ? ['check', t(a.ref === 'accepted' ? 'alertReportAccepted' : 'alertReportRejected'), '#/alerts']
     : a.kind === 'renew' ? ['check', `${t(days === 1 ? 'windowDay' : 'windowDays', { n: days })} ${t('windowText')}`, '#/renew']
-    : ['heart', `${t('alertNews', { v: String(a.news?.v ?? '') })} ${locale === 'en' ? a.news?.en : a.news?.es}`, '#/']
+    : ['heart', `${t('alertNews', { v: String(a.news?.v ?? '') })} ${newsLang(locale) === 'en' ? a.news?.en : a.news?.es}`, '#/']
   return (
     <a className={`arow${a.unread ? ' unread' : ''}`} href={href}>
       <span className="aico"><Icon name={icon} /></span>

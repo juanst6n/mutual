@@ -25,9 +25,11 @@ a{color:var(--pink-d)}
 .brandhandle:hover{text-decoration:underline}
 @media (max-width:359px){.brand{--bh:38px;gap:8px}.brandname{font-size:1.15rem}.brandhandle{font-size:.72rem}}
 @media (max-width:339px){.brandhandle{font-size:.66rem}}
-.langs{display:flex;gap:4px;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px}
-.langs button{min-width:48px;min-height:48px;padding:0 8px;border:0;background:none;border-radius:999px;font-weight:700;color:var(--muted)}
-.langs button.on{background:var(--pink);color:#fff}
+.langmenu{position:relative;flex:none}
+.langbtn{display:flex;align-items:center;gap:6px;min-width:48px;min-height:48px;padding:0 14px;background:var(--panel);border:1px solid var(--line);border-radius:999px;font-weight:700;color:var(--ink)}
+.langlist{position:absolute;right:0;top:calc(100% + 6px);z-index:30;list-style:none;margin:0;padding:6px;min-width:180px;background:var(--bg);border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 32px rgba(0,0,0,.22)}
+.langlist button{display:flex;justify-content:space-between;align-items:center;width:100%;min-height:48px;padding:0 14px;border:0;background:none;border-radius:12px;font-weight:600;color:var(--ink);text-align:left}
+.langlist button.on{background:var(--pink);color:#fff}
 main{width:100%;max-width:640px;margin:0 auto;padding:8px max(16px,env(safe-area-inset-right)) calc(var(--nav) + 28px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 button,.btn,select,input:not([type=checkbox]){font:inherit;color:inherit}
 button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;border-radius:999px;border:1.5px solid var(--line);background:var(--panel);font-weight:700;cursor:pointer;text-decoration:none;transition:transform .15s,background .15s,box-shadow .15s;-webkit-tap-highlight-color:transparent}
@@ -202,7 +204,9 @@ footer a{min-height:44px;display:inline-flex;align-items:center}
 .deckbar .mutualtoggle span{min-width:0}
 .mutualtoggle small{font-size:1em;font-weight:400}
 @media (max-width:379px){.deckbar{gap:6px}.deckbar .mutualtoggle{gap:6px;padding:6px;font-size:.8rem}.deckbar .mutualtoggle input{width:40px}.restorebtn{padding:6px;font-size:.8rem}}
-@media (max-width:339px){.deckbar .mutualtoggle{font-size:.75rem;gap:6px;padding:6px 6px}.restorebtn{font-size:.75rem}}
+@media (max-width:339px){.deckbar .mutualtoggle{font-size:.75rem;gap:6px;padding:6px 6px;flex:1.5 1 0}.restorebtn{font-size:.75rem;flex:1 1 0;min-width:0}}
+.deckbar .mutualtoggle span{overflow-wrap:anywhere;hyphens:auto}
+button,.btn,h1,h2,h3,p,li,label{overflow-wrap:break-word;hyphens:auto}
 .restorebtn{flex:0 0 auto;width:auto;white-space:nowrap;min-width:48px;min-height:48px;padding:6px 12px;border-radius:18px;font-size:.875rem;line-height:1.15;text-align:center}
 .restorebtn:disabled{opacity:.6;cursor:default}
 .mutualtoggle{display:flex;align-items:center;gap:12px;min-height:48px;margin:6px 0;padding:6px 14px;background:var(--panel);border:1px solid var(--line);border-radius:18px;font-weight:600;font-size:.95rem;cursor:pointer}

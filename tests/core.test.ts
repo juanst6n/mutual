@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { daysInMonth, daysLeft, firstOfMonth, inRenewalWindow, madridMidnight, madridParts, monthlyDecision, pushDue, renewPush, renewValidUntil, signupValidUntil } from '../packages/core/time.ts'
 import { HOBBIES } from '../packages/core/hobbies.ts'
+import { I18N, LOCALES, hobbyName, newsLang, pickLocale } from '../packages/i18n/index.ts'
+import { HOBBY_IDS_ORDER, HOBBY_NAMES, OTHER_HOBBY } from '../packages/i18n/lang/hobbies.ts'
+import { legal } from '../packages/i18n/legal.ts'
 import { compatible, pickVias, profileError, rank } from '../packages/core/deck.ts'
 import { COUNTRIES, LANGS, displayName, geoError, readCodes } from '../packages/core/geo.ts'
 
@@ -228,5 +231,43 @@ describe('texto del aviso de renovación', () => {
   it('fuera de la ventana no hay aviso de renovación', () => {
     const early = at(2026, 12, 20, 10)
     expect(renewPush(early + 1000, early, vu)).toBe(null)
+  })
+})
+
+describe('idiomas', () => {
+  const ph = (x: string) => (x.match(/\{[a-zA-Z]+\}/g) ?? []).sort().join(',')
+  it('ocho idiomas ordenados alfabéticamente por su nombre en español', () => {
+    expect([...LOCALES]).toEqual(['de', 'ca', 'es', 'eu', 'fr', 'gl', 'en', 'it'])
+  })
+  it('todas las claves existen, no están vacías y conservan los marcadores', () => {
+    for (const l of LOCALES) for (const k of Object.keys(I18N.es)) {
+      const v = (I18N[l] as Record<string, string>)[k]
+      expect(typeof v, `${l}.${k}`).toBe('string')
+      expect(v.length, `${l}.${k}`).toBeGreaterThan(0)
+      expect(ph(v), `${l}.${k}`).toBe(ph((I18N.es as Record<string, string>)[k]))
+    }
+  })
+  it('las aficiones están completas y en el mismo orden', () => {
+    expect([...HOBBY_IDS_ORDER]).toEqual(HOBBIES.map(h => h[0]))
+    for (const l of ['ca', 'gl', 'eu', 'de', 'fr', 'it'] as const) {
+      expect(HOBBY_NAMES[l].length).toBe(HOBBIES.length)
+      expect(HOBBY_NAMES[l].every(x => x.trim().length > 0)).toBe(true)
+    }
+    for (const l of LOCALES) { expect(hobbyName('cine', l).length).toBeGreaterThan(0); expect(hobbyName('inventada_xyz', l)).toBe(l === 'es' ? 'Otra afición' : l === 'en' ? 'Other hobby' : OTHER_HOBBY[l]) }
+  })
+  it('los textos legales tienen las mismas secciones que el español', () => {
+    for (const p of ['how', 'privacy', 'conditions'] as const) for (const l of LOCALES) {
+      const a = legal('es', p, 'a@b.c'), b = legal(l, p, 'a@b.c')
+      expect(b.length, `${l}.${p}`).toBe(a.length)
+      expect(b.every(([h, t]) => h.length > 0 && t.length > 0)).toBe(true)
+    }
+  })
+  it('detecta el idioma del navegador', () => {
+    expect(pickLocale(['gl-ES', 'es'])).toBe('gl')
+    expect(pickLocale(['pt-BR', 'fr-CA'])).toBe('fr')
+    expect(pickLocale(['ja'])).toBe('es')
+    expect(pickLocale(undefined)).toBe('es')
+    expect(newsLang('eu')).toBe('es')
+    expect(newsLang('de')).toBe('en')
   })
 })

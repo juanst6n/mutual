@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { I18N, LOCALES, type Key, type Locale } from '../../../packages/i18n/index.ts'
+import { I18N, LOCALES, pickLocale, type Key, type Locale } from '../../../packages/i18n/index.ts'
 import { pickVias } from '../../../packages/core/deck.ts'
 
 export class ApiError extends Error { constructor(public code: string) { super(code) } }
@@ -27,7 +27,7 @@ const mem = new Map<string, string>()
 export const storage = store
 
 export function useLocale(): [Locale, (l: Locale) => void] {
-  const [l, set] = useState<Locale>(() => { const v = store.get('lang'); return LOCALES.includes(v as Locale) ? (v as Locale) : (navigator.language || 'es').toLowerCase().startsWith('es') ? 'es' : 'en' })
+  const [l, set] = useState<Locale>(() => { const v = store.get('lang'); return LOCALES.includes(v as Locale) ? (v as Locale) : pickLocale(navigator.languages?.length ? navigator.languages : [navigator.language]) })
   useEffect(() => { document.documentElement.lang = l }, [l])
   return [l, v => { set(v); store.set('lang', v) }]
 }

@@ -14,8 +14,19 @@ self.addEventListener('fetch', e => {
   }
   e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request).then(r => { if (r.ok && u.pathname.startsWith('/assets/')) { const c = r.clone(); caches.open(SHELL).then(x => x.put(e.request, c)) } return r })))
 })
+const TXT = {
+  es: { rt: 'Confirma que sigues en Mutual', rb: 'Si no confirmas antes de que acabe el mes, el día 1 se borra tu perfil y todo lo asociado.', rl: 'Hoy es el último día. Si no confirmas, mañana se borra tu perfil y todo lo asociado.', rp: 'Nueva denuncia', pe: 'Tienes una acción pendiente' },
+  en: { rt: 'Confirm you are staying on Mutual', rb: 'If you do not confirm before the month ends, your profile and everything linked to it is deleted on the 1st.', rl: 'Today is the last day. If you do not confirm, your profile and everything linked to it is deleted tomorrow.', rp: 'New report', pe: 'You have a pending action' },
+  ca: { rt: 'Confirma que continues a Mutual', rb: "Si no confirmes abans que acabi el mes, l'1 s'esborra el teu perfil i tot el que hi està associat.", rl: "Avui és l'últim dia. Si no confirmes, demà s'esborra el teu perfil i tot el que hi està associat.", rp: 'Nova denúncia', pe: 'Tens una acció pendent' },
+  gl: { rt: 'Confirma que segues en Mutual', rb: 'Se non confirmas antes de que remate o mes, o día 1 bórrase o teu perfil e todo o asociado.', rl: 'Hoxe é o último día. Se non confirmas, mañá bórrase o teu perfil e todo o asociado.', rp: 'Nova denuncia', pe: 'Tes unha acción pendente' },
+  eu: { rt: 'Berretsi Mutualen jarraitzen duzula', rb: 'Hilabetea amaitu aurretik berresten ez baduzu, hilaren 1ean zure profila eta berarekin lotutako guztia ezabatuko dira.', rl: 'Gaur da azken eguna. Berresten ez baduzu, bihar zure profila eta berarekin lotutako guztia ezabatuko dira.', rp: 'Salaketa berria', pe: 'Egiteko bat duzu zain' },
+  de: { rt: 'Bestätige, dass du bei Mutual bleibst', rb: 'Wenn du nicht vor Monatsende bestätigst, werden dein Profil und alles Zugehörige am 1. gelöscht.', rl: 'Heute ist der letzte Tag. Wenn du nicht bestätigst, werden dein Profil und alles Zugehörige morgen gelöscht.', rp: 'Neue Meldung', pe: 'Du hast eine offene Aktion' },
+  fr: { rt: 'Confirmez que vous restez sur Mutual', rb: "Si vous ne confirmez pas avant la fin du mois, votre profil et tout ce qui y est associé seront effacés le 1er.", rl: "Aujourd'hui est le dernier jour. Si vous ne confirmez pas, votre profil et tout ce qui y est associé seront effacés demain.", rp: 'Nouveau signalement', pe: 'Vous avez une action en attente' },
+  it: { rt: 'Conferma che resti su Mutual', rb: 'Se non confermi prima della fine del mese, il giorno 1 verranno cancellati il tuo profilo e tutto ciò che è collegato.', rl: 'Oggi è l\'ultimo giorno. Se non confermi, domani verranno cancellati il tuo profilo e tutto ciò che è collegato.', rp: 'Nuova segnalazione', pe: 'Hai un\'azione in sospeso' }
+}
 self.addEventListener('push', e => {
-  const es = (self.navigator.language || 'es').toLowerCase().startsWith('es')
+  const code = String((self.navigator.language || 'es')).toLowerCase().split('-')[0]
+  const x = TXT[code] || TXT.es
   e.waitUntil((async () => {
     let kind = ''
     let info = {}
@@ -27,10 +38,9 @@ self.addEventListener('push', e => {
       if (r.ok) { info = await r.json(); kind = String(info.kind || '') }
     } catch {}
     if (kind === 'renew') {
-      const last = !!info.last
-      await self.registration.showNotification(es ? 'Confirma que sigues en Mutual' : 'Confirm you are staying on Mutual', { body: es ? (last ? 'Hoy es el último día. Si no confirmas, mañana se borra tu perfil y todo lo asociado.' : 'Si no confirmas antes de que acabe el mes, el día 1 se borra tu perfil y todo lo asociado.') : (last ? 'Today is the last day. If you do not confirm, your profile and everything linked to it is deleted tomorrow.' : 'If you do not confirm before the month ends, your profile and everything linked to it is deleted on the 1st.'), tag: 'renew', renotify: true, icon: '/icon-192.png', data: { url: '/#/renew' } })
-    } else if (kind === 'report') await self.registration.showNotification(es ? 'Nueva denuncia' : 'New report', { tag: 'report', renotify: true, icon: '/icon-192.png', data: { url: '/#/admin' } })
-    else await self.registration.showNotification(es ? 'Tienes una acción pendiente' : 'You have a pending action', { tag: 'pending', renotify: true, icon: '/icon-192.png', data: { url: '/#/matches' } })
+      await self.registration.showNotification(x.rt, { body: info.last ? x.rl : x.rb, tag: 'renew', renotify: true, icon: '/icon-192.png', data: { url: '/#/renew' } })
+    } else if (kind === 'report') await self.registration.showNotification(x.rp, { tag: 'report', renotify: true, icon: '/icon-192.png', data: { url: '/#/admin' } })
+    else await self.registration.showNotification(x.pe, { tag: 'pending', renotify: true, icon: '/icon-192.png', data: { url: '/#/matches' } })
   })())
 })
 self.addEventListener('notificationclick', e => {

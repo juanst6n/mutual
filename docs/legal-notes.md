@@ -1,6 +1,6 @@
 # Legal notes / Notas jurídicas
 
-The legal texts shown in the app (`packages/i18n/legal.ts`, Spanish and English) are **drafts pending legal review**, written for the author's own instance in Spain. They are not legal advice. Anyone running an instance is responsible for adapting them to their situation.
+The legal texts shown in the app (`packages/i18n/legal.ts`, Spanish original; English and six more as courtesy translations in `packages/i18n/lang`) are **drafts pending legal review**, written for the author's own instance in Spain. They are not legal advice. Anyone running an instance is responsible for adapting them to their situation.
 
 Los textos legales de la aplicación son **borradores pendientes de revisión jurídica**, escritos para la instancia del autor en España. No son asesoramiento jurídico. Quien ejecute una instancia es responsable de adaptarlos a su caso.
 

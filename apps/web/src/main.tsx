@@ -1,8 +1,8 @@
-import { StrictMode, useEffect, useState, type ReactNode } from 'react'
+import { StrictMode, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { api, ApiError, appviewRef, C, Icon, Logo, madridYm, pickedKey, storage, translator, useApp, useLocale } from './app.tsx'
 import { Onboarding, RenewSheet, Admin, Alerts, Shuffle, People, Deck, Landing, LegalPage, MatchOverlay, Matches, Settings, Signup } from './views.tsx'
-import { LOCALES, type Key } from '../../../packages/i18n/index.ts'
+import { LOCALES, LOCALE_NAMES, type Key } from '../../../packages/i18n/index.ts'
 import { newsUnread } from '../../../packages/core/news.ts'
 import type { Page } from '../../../packages/i18n/legal.ts'
 import './style.css'
@@ -101,7 +101,7 @@ function Shell() {
             <a className="brandhandle" href="https://mu.social/profile/mutual.eurosky.social" target="_blank" rel="noopener noreferrer">@mutual.eurosky.social</a>
           </div>
         </div>
-        <div role="group" aria-label={t('language')} className="langs">{LOCALES.map(l => <button key={l} aria-pressed={l === locale} className={l === locale ? 'on' : ''} onClick={() => setLocale(l)}>{l.toUpperCase()}</button>)}</div>
+        <LangMenu />
       </header>
       {error && <p className="error notice" role="alert">{t(('err_' + error) as Key)}</p>}
       {content}
@@ -130,3 +130,25 @@ async function checkForUpdate() {
   } catch {}
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkForUpdate() })
+
+function LangMenu() {
+  const { t, locale, setLocale } = useApp()
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const down = (e: PointerEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false) }
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); box.current?.querySelector('button')?.focus() } }
+    document.addEventListener('pointerdown', down); document.addEventListener('keydown', key)
+    return () => { document.removeEventListener('pointerdown', down); document.removeEventListener('keydown', key) }
+  }, [open])
+  return (
+    <div className="langmenu" ref={box}>
+      <button type="button" className="langbtn" aria-label={`${t('language')}: ${LOCALE_NAMES[locale]}`} aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.6 2.8 3.9 5.8 3.9 9s-1.3 6.2-3.9 9c-2.6-2.8-3.9-5.8-3.9-9S9.4 5.8 12 3z" /></svg>
+        <span>{locale.toUpperCase()}</span>
+      </button>
+      {open && <ul className="langlist" aria-label={t('language')}>{LOCALES.map(l => <li key={l}><button type="button" lang={l} aria-pressed={l === locale} className={l === locale ? 'on' : ''} onClick={() => { setLocale(l); setOpen(false) }}>{LOCALE_NAMES[l]}{l === locale && <span aria-hidden="true"> ✓</span>}</button></li>)}</ul>}
+    </div>
+  )
+}

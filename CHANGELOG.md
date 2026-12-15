@@ -2,6 +2,16 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.44 (2026-12-15)
+
+- Eight interface languages: German, Catalan, Spanish, Basque, French, Galician, English and Italian (alphabetical order by their Spanish name). The initial language is the first one in the browser's language list that Mutual supports, otherwise Spanish; the stored choice always wins.
+- New language selector: a compact globe button with the language code that opens a list of language names written in each language. It replaces the ES/EN pill and frees header width on small screens.
+- Hobby names, the "How it works", privacy and terms pages, and push notification texts are translated. The legal texts in languages other than Spanish are courtesy translations: the Spanish version prevails, and the text says so.
+- The Catalan, Galician and Basque translations have not been reviewed by native speakers (unverified). Corrections are welcome as issues or pull requests.
+- News in Alerts is shown in Spanish for Spanish, Catalan, Galician and Basque, and in English for the rest.
+- Communities: the card states that the book and music clubs currently run in Spanish.
+- No migrations.
+
 ## 0.43 (2026-12-15)
 
 - Onboarding: four steps (wider search, languages and country, ATlas city, and a reminder that more options live in Settings). It only appears to profiles that have not yet answered the wider-search question.

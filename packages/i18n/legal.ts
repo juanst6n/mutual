@@ -1,13 +1,20 @@
 import type { Locale } from './index.ts'
+import { legalCa } from './lang/legal-ca.ts'
+import { legalGl } from './lang/legal-gl.ts'
+import { legalEu } from './lang/legal-eu.ts'
+import { legalDe } from './lang/legal-de.ts'
+import { legalFr } from './lang/legal-fr.ts'
+import { legalIt } from './lang/legal-it.ts'
 
 export type Page = 'how' | 'privacy' | 'conditions'
-type Section = [string, string]
+export type Section = [string, string]
+export type LegalSet = Record<Page, (c: string) => Section[]>
 
 const contactEs = (c: string) => (c ? `Puedes escribir a ${c}.` : 'El correo de contacto aún no está configurado.')
 const contactEn = (c: string) => (c ? `You can write to ${c}.` : 'The contact email has not been configured yet.')
 
 export function legal(l: Locale, page: Page, contact: string): Section[] {
-  return (l === 'es' ? ES : EN)[page](contact)
+  return SETS[l][page](contact)
 }
 
 const ES: Record<Page, (c: string) => Section[]> = {
@@ -99,3 +106,5 @@ const EN: Record<Page, (c: string) => Section[]> = {
     ['Contact', contactEn(c)]
   ]
 }
+
+const SETS: Record<Locale, LegalSet> = { es: ES, en: EN, ca: legalCa, gl: legalGl, eu: legalEu, de: legalDe, fr: legalFr, it: legalIt }
