@@ -2,6 +2,15 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.45 (2026-12-15)
+
+- The mu.social button on deck and Mutuals cards now reads "mu", so it no longer wraps onto a second line in languages with longer labels. Its accessible name still says "Open on mu.social".
+- Alerts news is now translated into all eight languages (Catalan, Galician and Basque used to show Spanish; German, French and Italian showed English). A test fails if a news item lacks a translation.
+- Audit of the interface strings: all 353 keys are present and complete in every language, with the same placeholders and sentence count as the Spanish source.
+- Settings has a new "See the welcome tour again" button. It replays the four onboarding steps with the current choices; nothing changes unless you change it, and you can close it at any step.
+- Catalan, Galician and Basque translations remain unreviewed by native speakers (unverified).
+- No migrations.
+
 ## 0.44 (2026-12-15)
 
 - Eight interface languages: German, Catalan, Spanish, Basque, French, Galician, English and Italian (alphabetical order by their Spanish name). The initial language is the first one in the browser's language list that Mutual supports, otherwise Spanish; the stored choice always wins.

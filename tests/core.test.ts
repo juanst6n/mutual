@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { daysInMonth, daysLeft, firstOfMonth, inRenewalWindow, madridMidnight, madridParts, monthlyDecision, pushDue, renewPush, renewValidUntil, signupValidUntil } from '../packages/core/time.ts'
 import { HOBBIES } from '../packages/core/hobbies.ts'
-import { I18N, LOCALES, hobbyName, newsLang, pickLocale } from '../packages/i18n/index.ts'
+import { I18N, LOCALES, hobbyName, newsLang, newsText, pickLocale } from '../packages/i18n/index.ts'
 import { HOBBY_IDS_ORDER, HOBBY_NAMES, OTHER_HOBBY } from '../packages/i18n/lang/hobbies.ts'
+import { NEWS } from '../packages/core/news.ts'
+import { NEWS_TR } from '../packages/i18n/lang/news.ts'
 import { legal } from '../packages/i18n/legal.ts'
 import { compatible, pickVias, profileError, rank } from '../packages/core/deck.ts'
 import { COUNTRIES, LANGS, displayName, geoError, readCodes } from '../packages/core/geo.ts'
@@ -269,5 +271,12 @@ describe('idiomas', () => {
     expect(pickLocale(undefined)).toBe('es')
     expect(newsLang('eu')).toBe('es')
     expect(newsLang('de')).toBe('en')
+  })
+  it('cada novedad está traducida a los ocho idiomas', () => {
+    for (const n of NEWS) for (const l of LOCALES) {
+      const x = newsText(n, l)
+      expect(x.length, `${n.v}.${l}`).toBeGreaterThan(10)
+      if (l !== 'es' && l !== 'en') { expect(NEWS_TR[n.v]?.[l], `${n.v}.${l}`).toBeTruthy(); expect(x).not.toBe(n.es); expect(x).not.toBe(n.en) }
+    }
   })
 })

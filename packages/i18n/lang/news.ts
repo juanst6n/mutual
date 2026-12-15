@@ -1,0 +1,141 @@
+export type NewsLocale = 'ca' | 'gl' | 'eu' | 'de' | 'fr' | 'it'
+export type NewsText = Record<NewsLocale, string>
+
+export const NEWS_TR: Record<number, NewsText> = {
+  45: {
+    ca: "El botó de mu.social de les fitxes ara diu només «mu». Les novetats es mostren traduïdes a tots els idiomes i als Ajustos pots tornar a veure la benvinguda.",
+    gl: "O botón de mu.social das fichas agora di só «mu». As novidades móstranse traducidas a todos os idiomas e en Axustes podes volver ver a benvida.",
+    eu: "Fitxetako mu.social botoiak orain «mu» besterik ez du jartzen. Berrikuntzak hizkuntza guztietan itzulita ageri dira eta Ezarpenetan ongietorria berriro ikus dezakezu.",
+    de: "Der mu.social-Button auf den Karten heißt jetzt nur noch «mu». Neuigkeiten werden in allen Sprachen angezeigt, und in den Einstellungen kannst du dir die Begrüßung noch einmal ansehen.",
+    fr: "Le bouton mu.social des fiches indique désormais simplement «mu». Les nouveautés sont affichées traduites dans toutes les langues et, dans Réglages, vous pouvez revoir la présentation de bienvenue.",
+    it: "Il pulsante mu.social delle schede ora dice solo «mu». Le novità vengono mostrate tradotte in tutte le lingue e in Impostazioni puoi rivedere la presentazione iniziale."
+  },
+  44: {
+    ca: "Mutual ja és disponible en alemany, català, basc, francès, gallec i italià, a més de castellà i anglès. Hi ha un selector d'idioma nou i, per defecte, fa servir el del teu navegador.",
+    gl: "Mutual xa está en alemán, catalán, éuscaro, francés, galego e italiano, ademais de castelán e inglés. Hai un selector de idioma novo e, por defecto, usa o do teu navegador.",
+    eu: "Mutual orain alemanez, katalanez, euskaraz, frantsesez, galegoz eta italieraz dago, gaztelaniaz eta ingelesez gain. Hizkuntza-hautatzaile berria dago eta, lehenespenez, zure nabigatzailearen hizkuntza erabiltzen du.",
+    de: "Mutual gibt es jetzt auch auf Deutsch, Katalanisch, Baskisch, Französisch, Galicisch und Italienisch, zusätzlich zu Spanisch und Englisch. Es gibt ein neues Sprachmenü, und standardmäßig wird die Sprache deines Browsers verwendet.",
+    fr: "Mutual est désormais disponible en allemand, catalan, basque, français, galicien et italien, en plus de l'espagnol et de l'anglais. Un nouveau sélecteur de langue est là et, par défaut, il utilise celle de votre navigateur.",
+    it: "Mutual è ora disponibile in tedesco, catalano, basco, francese, galiziano e italiano, oltre a spagnolo e inglese. C'è un nuovo selettore di lingua e, per impostazione predefinita, usa quella del tuo browser."
+  },
+  43: {
+    ca: "Nou primer pas en entrar, avís informatiu el dia 25 per confirmar que continues i enllaç a ATlas.",
+    gl: "Novo primeiro paso ao entrar, aviso informativo o día 25 para confirmar que segues e ligazón a ATlas.",
+    eu: "Sartzean lehen urrats berria, 25ean jarraitzen duzula berresteko informazio-abisua eta ATlaserako esteka.",
+    de: "Neue Einstiegsschritte beim ersten Start, ein Hinweis am 25., um zu bestätigen, dass du bleibst, und ein Link zu ATlas.",
+    fr: "Nouvelle première étape à l'arrivée, rappel informatif le 25 pour confirmer que vous restez, et lien vers ATlas.",
+    it: "Nuovo primo passo all'ingresso, promemoria informativo il 25 per confermare che resti e link ad ATlas."
+  },
+  42: {
+    ca: "El botó de Comunitats obre Colibri directament al navegador.",
+    gl: "O botón de Comunidades abre Colibri directamente no navegador.",
+    eu: "Komunitateak botoiak Colibri zuzenean nabigatzailean irekitzen du.",
+    de: "Der Community-Button öffnet Colibri jetzt direkt im Browser.",
+    fr: "Le bouton Communautés ouvre désormais Colibri directement dans le navigateur.",
+    it: "Il pulsante Community ora apre Colibri direttamente nel browser."
+  },
+  41: {
+    ca: "Nova secció «Comunitats» als Ajustos: club de lectura i club de música de Mutual. El primer llibre i el primer àlbum es trien entre totes les persones que hi participin. Els grups viuen a Colibri, una app externa i oberta d'AT Protocol. Entrada amb aprovació i només per a majors de 18 anys.",
+    gl: "Nova sección «Comunidades» en Axustes: club de lectura e club de música de Mutual. O primeiro libro e o primeiro álbum escóllense entre todas as persoas que participen. Os grupos viven en Colibri, unha app externa e aberta de AT Protocol. Entrada con aprobación e só para maiores de 18 anos.",
+    eu: "«Komunitateak» atal berria Ezarpenetan: Mutualen irakurketa-kluba eta musika-kluba. Lehen liburua eta lehen diskoa parte hartzen duten guztien artean aukeratzen dira. Taldeak Colibrin bizi dira, AT Protocoleko kanpoko aplikazio ireki batean. Sartzeko onarpena behar da eta 18 urtetik gorakoentzat soilik da.",
+    de: "Neuer Bereich «Communitys» in den Einstellungen: der Mutual-Lesekreis und der Musikclub. Das erste Buch und das erste Album wählen alle Teilnehmenden gemeinsam. Die Gruppen laufen auf Colibri, einer externen, offenen AT-Protocol-App. Der Beitritt muss genehmigt werden und ist nur für Personen ab 18 Jahren.",
+    fr: "Nouvelle section «Communautés» dans Réglages : le club de lecture et le club de musique de Mutual. Le premier livre et le premier album sont choisis par toutes les personnes qui participent. Les groupes vivent sur Colibri, une application externe et ouverte d'AT Protocol. Entrée sur approbation et réservée aux plus de 18 ans.",
+    it: "Nuova sezione «Community» in Impostazioni: il club di lettura e il club di musica di Mutual. Il primo libro e il primo album vengono scelti da tutte le persone che partecipano. I gruppi vivono su Colibri, un'app esterna e aperta di AT Protocol. Ingresso con approvazione e solo per maggiorenni."
+  },
+  39: {
+    ca: "La pestanya «Coincidències» passa a dir-se «Mutuals». La política de privacitat aclareix que el perfil de qui administra el servei es manté vigent automàticament.",
+    gl: "A pestana «Coincidencias» pasa a chamarse «Mutuals». A política de privacidade aclara que o perfil de quen administra o servizo se mantén vixente automaticamente.",
+    eu: "«Bat-etortzeak» fitxak «Mutuals» izena du orain. Pribatutasun-politikak argitzen du zerbitzua kudeatzen duenaren profilak automatikoki indarrean jarraitzen duela.",
+    de: "Der Tab heißt jetzt «Mutuals». Die Datenschutzerklärung stellt klar, dass das Profil der Person, die den Dienst betreibt, automatisch gültig bleibt.",
+    fr: "L'onglet s'appelle désormais «Mutuals». La politique de confidentialité précise que le profil de la personne qui administre le service reste automatiquement valide.",
+    it: "La scheda ora si chiama «Mutuals». L'informativa sulla privacy chiarisce che il profilo di chi amministra il servizio resta valido automaticamente."
+  },
+  38: {
+    ca: "Hem actualitzat la política de privacitat: ciutat d'ATlas, text de les denúncies i com s'ordena la baralla. En registrar-te només acceptes les condicions; la política és informativa. En esborrar el teu perfil també es desvincula el teu identificador de les teves denúncies.",
+    gl: "Actualizamos a política de privacidade: cidade de ATlas, texto das denuncias e como se ordena a baralla. Ao rexistrarte aceptas só as condicións; a política é informativa. Ao borrar o teu perfil tamén se desvincula o teu identificador das túas denuncias.",
+    eu: "Pribatutasun-politika eguneratu dugu: ATlaseko hiria, salaketen testua eta sorta nola ordenatzen den. Izena ematean baldintzak bakarrik onartzen dituzu; politika informatiboa da. Profila ezabatzean, zure identifikatzailea zure salaketetatik ere askatzen da.",
+    de: "Wir haben die Datenschutzerklärung aktualisiert: ATlas-Stadt, Text der Meldungen und wie der Stapel sortiert wird. Bei der Registrierung akzeptierst du nur die Bedingungen; die Erklärung dient der Information. Wenn du dein Profil löschst, wird deine Kennung auch von deinen Meldungen gelöst.",
+    fr: "Nous avons mis à jour la politique de confidentialité : ville d'ATlas, texte des signalements et façon dont la pioche est ordonnée. En vous inscrivant, vous acceptez seulement les conditions ; la politique est informative. En supprimant votre profil, votre identifiant est aussi dissocié de vos signalements.",
+    it: "Abbiamo aggiornato l'informativa sulla privacy: città di ATlas, testo delle segnalazioni e come viene ordinato il mazzo. Registrandoti accetti solo le condizioni; l'informativa è informativa. Eliminando il tuo profilo, il tuo identificativo viene scollegato anche dalle tue segnalazioni."
+  },
+  37: {
+    ca: "Denunciar: l'opció «Altres» admet un text i rebràs un avís quan es resolgui. Als Ajustos pots usar la teva ciutat d'ATlas per veure abans qui viu a prop. El filtre de la baralla ara és «Només el meu entorn».",
+    gl: "Denunciar: a opción «Outro» admite un texto e recibirás un aviso cando se resolva. En Axustes podes usar a túa cidade de ATlas para ver antes quen vive preto. O filtro da baralla agora é «Só o meu contorno».",
+    eu: "Salatzea: «Beste bat» aukerak testu bat onartzen du eta ebazten denean abisu bat jasoko duzu. Ezarpenetan zure ATlaseko hiria erabil dezakezu gertu bizi denari lehenago ikusteko. Sortaren iragazkia orain «Nire ingurua soilik» da.",
+    de: "Melden: Die Option «Sonstiges» nimmt einen Text an, und du erhältst einen Hinweis, sobald die Meldung bearbeitet ist. In den Einstellungen kannst du deine ATlas-Stadt nutzen, um Menschen in der Nähe zuerst zu sehen. Der Filter im Stapel heißt jetzt «Nur mein Umfeld».",
+    fr: "Signaler : l'option «Autre» accepte un texte et vous recevrez une alerte quand le signalement sera traité. Dans Réglages, vous pouvez utiliser votre ville d'ATlas pour voir d'abord les personnes proches. Le filtre de la pioche est désormais «Mon entourage seulement».",
+    it: "Segnalare: l'opzione «Altro» accetta un testo e riceverai un avviso quando verrà risolta. In Impostazioni puoi usare la tua città di ATlas per vedere prima chi vive vicino. Il filtro del mazzo ora è «Solo la mia cerchia»."
+  },
+  36: {
+    ca: "Ja pots ordenar les teves coincidències: prem «Ordena» i arrossega pel mànec o fes servir les fletxes. A la baralla, el filtre d'entorn queda més net.",
+    gl: "Xa podes ordenar as túas coincidencias: preme «Ordenar» e arrastra polo asa ou usa as frechas. Na baralla, o filtro de contorno queda máis limpo.",
+    eu: "Orain zure bat-etortzeak ordena ditzakezu: sakatu «Ordenatu» eta arrastatu heldulekutik edo erabili geziak. Sortan, ingurunearen iragazkia garbiagoa da.",
+    de: "Du kannst deine Treffer jetzt sortieren: tippe auf «Sortieren» und ziehe am Griff oder nutze die Pfeile. Im Stapel ist der Umfeld-Filter außerdem aufgeräumter.",
+    fr: "Vous pouvez désormais trier vos correspondances : touchez «Trier» et faites glisser la poignée ou utilisez les flèches. Dans la pioche, le filtre d'entourage est aussi plus net.",
+    it: "Ora puoi ordinare le tue corrispondenze: tocca «Ordina» e trascina la maniglia o usa le frecce. Nel mazzo, il filtro della cerchia è anche più pulito."
+  },
+  35: {
+    ca: "Nou botó per bloquejar una persona directament des de la seva targeta de la baralla, sense esperar a tenir coincidència. A més, millores de seguretat.",
+    gl: "Novo botón para bloquear unha persoa directamente desde a súa tarxeta da baralla, sen esperar a ter coincidencia. Ademais, melloras de seguridade.",
+    eu: "Botoi berria pertsona bat sortako txartelatik zuzenean blokeatzeko, bat-etortzea itxaron gabe. Gainera, segurtasun-hobekuntzak.",
+    de: "Neuer Button, um eine Person direkt auf ihrer Karte im Stapel zu blockieren, ohne auf einen Treffer zu warten. Dazu Verbesserungen bei der Sicherheit.",
+    fr: "Nouveau bouton pour bloquer une personne directement depuis sa carte de la pioche, sans attendre une correspondance. En plus, des améliorations de sécurité.",
+    it: "Nuovo pulsante per bloccare una persona direttamente dalla sua scheda del mazzo, senza aspettare una corrispondenza. Inoltre, miglioramenti alla sicurezza."
+  },
+  33: {
+    ca: "Nou filtre d'entorn a la baralla. Als Ajustos pots triar els idiomes en què vols comunicar-te i els països que vols veure primer.",
+    gl: "Novo filtro de contorno na baralla. En Axustes podes escoller os idiomas nos que queres comunicarte e os países que queres ver primeiro.",
+    eu: "Ingurunearen iragazki berria sortan. Ezarpenetan komunikatu nahi duzun hizkuntzak eta lehenik ikusi nahi dituzun herrialdeak aukera ditzakezu.",
+    de: "Neuer Umfeld-Filter im Stapel. In den Einstellungen kannst du die Sprachen wählen, in denen du kommunizieren möchtest, und die Länder, die du zuerst sehen möchtest.",
+    fr: "Nouveau filtre d'entourage dans la pioche. Dans Réglages, vous pouvez choisir les langues dans lesquelles vous voulez communiquer et les pays que vous voulez voir en premier.",
+    it: "Nuovo filtro della cerchia nel mazzo. In Impostazioni puoi scegliere le lingue in cui vuoi comunicare e i paesi che vuoi vedere per primi."
+  },
+  32: {
+    ca: "Les novetats d'Alertes ara surten ordenades per data, amb la més recent a dalt.",
+    gl: "As novidades de Alertas saen agora ordenadas por data, coa máis recente arriba.",
+    eu: "Abisuetako berrikuntzak orain dataren arabera ordenatuta ageri dira, berriena goian.",
+    de: "Die Neuigkeiten unter Hinweise erscheinen jetzt nach Datum sortiert, die neueste zuoberst.",
+    fr: "Les nouveautés d'Alertes s'affichent désormais triées par date, la plus récente en haut.",
+    it: "Le novità di Avvisi ora compaiono ordinate per data, con la più recente in alto."
+  },
+  31: {
+    ca: "Nou «Fes-ne el teu crush» a Mutuals: tria una persona i, si ella també et tria a tu, les vostres targetes queden fixades a dalt. Noves aficions: xerrar, pesca, naturisme, muntanya i furgoneta camper.",
+    gl: "Novo «Faino crush» en Mutuals: escolle unha persoa e, se ela tamén te escolle a ti, as vosas tarxetas quedan fixadas arriba. Novas afeccións: conversar, pesca, naturismo, montaña e furgoneta camper.",
+    eu: "«Egin crush» berria Mutualsen: aukeratu pertsona bat eta, hark zu ere aukeratzen bazaitu, zuen txartelak goian finkatuta geratzen dira. Zaletasun berriak: txateatzea, arrantza, naturismoa, mendia eta furgoneta-bizimodua.",
+    de: "Neu: «Zum Crush machen» bei Mutuals. Wähle eine Person, und wenn sie dich auch wählt, werden eure Karten oben angeheftet. Neue Hobbys: Chatten, Angeln, Freikörperkultur, Berge und Campervan-Leben.",
+    fr: "Nouveau «En faire mon crush» dans Mutuals : choisissez une personne et, si elle vous choisit aussi, vos cartes restent épinglées en haut. Nouveaux loisirs : discuter, pêche, naturisme, montagne et vie en van.",
+    it: "Nuovo «Fanne il tuo crush» in Mutuals: scegli una persona e, se anche lei sceglie te, le vostre schede restano fissate in alto. Nuovi hobby: chattare, pesca, naturismo, montagna e vita in furgone."
+  },
+  29: {
+    ca: "A Mutuals pots proposar una o dues activitats per compartir amb aquella persona, i ella veurà quines has triat.",
+    gl: "En Mutuals podes propoñer unha ou dúas actividades para compartir con esa persoa, e ela verá cales escolliches.",
+    eu: "Mutualsen pertsona horrekin partekatzeko jarduera bat edo bi proposa ditzakezu, eta hark ikusiko du zeintzuk aukeratu dituzun.",
+    de: "Bei Mutuals kannst du ein bis zwei Aktivitäten vorschlagen, die ihr gemeinsam unternehmen könntet, und die Person sieht, welche du gewählt hast.",
+    fr: "Dans Mutuals, vous pouvez proposer une ou deux activités à partager avec cette personne, et elle verra lesquelles vous avez choisies.",
+    it: "In Mutuals puoi proporre una o due attività da condividere con quella persona, e lei vedrà quali hai scelto."
+  },
+  28: {
+    ca: "Nova secció Alertes amb els teus avisos, i una animació de càrrega nova.",
+    gl: "Nova sección Alertas cos teus avisos, e unha animación de carga nova.",
+    eu: "Abisuak atal berria zure abisuekin, eta kargatze-animazio berria.",
+    de: "Neuer Bereich Hinweise mit deinen Mitteilungen und eine neue Ladeanimation.",
+    fr: "Nouvelle section Alertes avec vos avis, et une nouvelle animation de chargement.",
+    it: "Nuova sezione Avvisi con le tue notifiche e una nuova animazione di caricamento."
+  },
+  27: {
+    ca: "Les fitxes mostren si aquella persona et segueix i si us seguiu mútuament.",
+    gl: "As fichas mostran se esa persoa te segue e se vos seguides mutuamente.",
+    eu: "Fitxek erakusten dute pertsona hori zure jarraitzailea den eta elkar jarraitzen duzuen.",
+    de: "Die Karten zeigen, ob diese Person dir folgt und ob ihr euch gegenseitig folgt.",
+    fr: "Les fiches indiquent si cette personne vous suit et si vous vous suivez mutuellement.",
+    it: "Le schede mostrano se quella persona ti segue e se vi seguite a vicenda."
+  },
+  24: {
+    ca: "Ara pots triar als Ajustos entre avisos instantanis o agrupats tres vegades al dia.",
+    gl: "Agora podes escoller en Axustes entre avisos instantáneos ou agrupados tres veces ao día.",
+    eu: "Orain Ezarpenetan abisu berehalakoak edo egunean hiru aldiz multzokatutakoak aukera ditzakezu.",
+    de: "In den Einstellungen kannst du jetzt zwischen sofortigen Hinweisen und dreimal täglich gebündelten wählen.",
+    fr: "Vous pouvez désormais choisir dans Réglages entre des alertes instantanées ou groupées trois fois par jour.",
+    it: "Ora puoi scegliere in Impostazioni tra avvisi immediati o raggruppati tre volte al giorno."
+  }
+}

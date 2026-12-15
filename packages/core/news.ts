@@ -1,5 +1,6 @@
 export interface NewsItem { v: number; at: number; es: string; en: string }
 export const NEWS: NewsItem[] = [
+  { v: 45, at: Date.UTC(2026, 11, 15, 20, 0), es: 'El botón de mu.social de las fichas dice ahora solo «mu». Las novedades se muestran traducidas en todos los idiomas y en Ajustes puedes volver a ver la bienvenida.', en: 'The mu.social button on cards now just says «mu». News is now shown in every language, and in Settings you can see the welcome tour again.' },
   { v: 44, at: Date.UTC(2026, 11, 15, 19, 0), es: 'Mutual ya está en alemán, catalán, euskera, francés, gallego e italiano, además de español e inglés. Nuevo selector de idioma y, por defecto, usa el de tu navegador.', en: 'Mutual is now available in German, Catalan, Basque, French, Galician and Italian, besides Spanish and English. There is a new language menu, and it uses your browser language by default.' },
   { v: 43, at: Date.UTC(2026, 11, 15, 12, 0), es: 'Nuevo primer paso al entrar, aviso informativo el día 25 para confirmar que sigues y enlace a ATlas.', en: 'New first-run steps, an informative reminder on the 25th to confirm you are staying, and a link to ATlas.' },
   { v: 42, at: Date.UTC(2026, 11, 14, 11, 30), es: 'El botón de Comunidades abre Colibri directamente en el navegador.', en: 'The Communities button now opens Colibri directly in the browser.' },

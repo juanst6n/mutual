@@ -206,7 +206,8 @@ footer a{min-height:44px;display:inline-flex;align-items:center}
 @media (max-width:379px){.deckbar{gap:6px}.deckbar .mutualtoggle{gap:6px;padding:6px;font-size:.8rem}.deckbar .mutualtoggle input{width:40px}.restorebtn{padding:6px;font-size:.8rem}}
 @media (max-width:339px){.deckbar .mutualtoggle{font-size:.75rem;gap:6px;padding:6px 6px;flex:1.5 1 0}.restorebtn{font-size:.75rem;flex:1 1 0;min-width:0}}
 .deckbar .mutualtoggle span{overflow-wrap:anywhere;hyphens:auto}
-button,.btn,h1,h2,h3,p,li,label{overflow-wrap:break-word;hyphens:auto}
+h1,h2,h3,p,li{overflow-wrap:break-word;hyphens:auto}
+button,.btn,label{overflow-wrap:anywhere}
 .restorebtn{flex:0 0 auto;width:auto;white-space:nowrap;min-width:48px;min-height:48px;padding:6px 12px;border-radius:18px;font-size:.875rem;line-height:1.15;text-align:center}
 .restorebtn:disabled{opacity:.6;cursor:default}
 .mutualtoggle{display:flex;align-items:center;gap:12px;min-height:48px;margin:6px 0;padding:6px 14px;background:var(--panel);border:1px solid var(--line);border-radius:18px;font-weight:600;font-size:.95rem;cursor:pointer}
@@ -391,6 +392,9 @@ footer .fbk{flex-basis:100%;font-weight:700}
 
 .obtop{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:40px}
 .obback{min-height:40px;padding:6px 14px}
+.obright{display:flex;align-items:center;gap:8px}
+.replayrow{display:flex;justify-content:center;margin:18px 0 4px}
+.replayrow .ghost{min-height:48px;padding:0 18px}
 .obdots{display:flex;gap:6px}.obdots i{flex:1;height:4px;border-radius:2px;background:var(--line)}.obdots i.on{background:var(--pink)}
 .oblist{margin:0 0 4px;padding-left:1.2em;display:grid;gap:8px}
 .atlasbare{display:grid;gap:10px}

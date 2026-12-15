@@ -4,7 +4,7 @@ import { NEWS, NEWS_DEFAULT_SEEN, type NewsItem } from '../../../packages/core/n
 import { api, ApiError, fetchPosts, type PostsResult, enablePush, feedbackHref, testPush, fmtDate, followsPage, searchPeople, pickedKey, type Person, Icon, loadGraph, relFor, type Rel, Logo, madridYm, profilesFor, publicProfile, reducedMotion, storage, useAction, useApp } from './app.tsx'
 import { HOBBIES } from '../../../packages/core/hobbies.ts'
 import { APP_VERSION } from '../../../packages/core/version.ts'
-import { hobbyName, newsLang, type Key, type Locale } from '../../../packages/i18n/index.ts'
+import { hobbyName, newsText, type Key, type Locale } from '../../../packages/i18n/index.ts'
 import { legal, type Page } from '../../../packages/i18n/legal.ts'
 
 export const Pill = ({ on, children, onClick, label }: { on: boolean; children: ReactNode; onClick: () => void; label?: string }) =>
@@ -137,27 +137,34 @@ function AtlasText({ text }: { text: string }) {
   return <>{text.slice(0, i)}<a href={ATLAS_URL} target="_blank" rel="noopener noreferrer">{word}</a>{text.slice(i + word.length)}</>
 }
 
-export function Onboarding({ onDone }: { onDone: (wide: boolean) => void }) {
+export function Onboarding({ onDone, replay, onClose }: { onDone: (wide: boolean) => void; replay?: boolean; onClose?: () => void }) {
   const { t, me, say, reload, locale } = useApp()
   const p = me.profile
   const TOTAL = 4
   const [step, setStep] = useState(0)
-  const [wide, setWide] = useState(false)
+  const [wide, setWide] = useState(!!replay && !!p.wide)
   const [langs, setLangs] = useState<string[]>(p.langs ?? [])
   const [country, setCountry] = useState<string>(p.country ?? '')
   const [busy, act] = useAction()
   const ref = useRef<HTMLDivElement>(null)
   const countries = useMemo(() => COUNTRIES.map(c => [c, displayName(c, 'region', locale)] as const).sort((a, b) => a[1].localeCompare(b[1], locale)), [locale])
   useEffect(() => { ref.current?.querySelector<HTMLElement>('h2')?.focus() }, [step])
+  useEffect(() => {
+    if (!replay) return
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose?.() }
+    addEventListener('keydown', k)
+    return () => removeEventListener('keydown', k)
+  }, [replay])
   const saveComm = () => act(async () => {
     if (langs.length || country) { await api('profile', 'PUT', { presencial: p.presencial, virtual: p.virtual, hobbies: p.hobbies, country: country || null, prefCountries: p.prefCountries ?? [], langs }); await reload() }
     setStep(2)
   })
   const finish = (toSettings: boolean) => act(async () => {
-    await api('wide', 'PUT', { on: wide })
+    if (!replay || wide !== !!p.wide) await api('wide', 'PUT', { on: wide })
     await reload()
     if (toSettings) location.hash = '#/settings'
     onDone(wide)
+    onClose?.()
   })
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="ob-title" ref={ref}>
@@ -165,7 +172,7 @@ export function Onboarding({ onDone }: { onDone: (wide: boolean) => void }) {
         <div className="sheet-body">
           <div className="obtop">
             {step > 0 ? <button type="button" className="ghost obback" disabled={busy} onClick={() => setStep(step - 1)}>{t('back')}</button> : <span />}
-            <span className="muted small" aria-live="polite">{t('obStep', { n: step + 1, total: TOTAL })}</span>
+            <span className="obright"><span className="muted small" aria-live="polite">{t('obStep', { n: step + 1, total: TOTAL })}</span>{replay && <button type="button" className="ghost obback" disabled={busy} onClick={() => onClose?.()}>{t('close')}</button>}</span>
           </div>
           <div className="obdots" aria-hidden="true">{Array.from({ length: TOTAL }, (_, i) => <i key={i} className={i <= step ? 'on' : ''} />)}</div>
           {step === 0 && <>
@@ -882,6 +889,7 @@ export function Settings() {
         <p className="muted small">{t('deleteWarn')}</p>
         <button className="danger" disabled={busy} onClick={() => confirm(t('deleteWarn')) && act(async () => { await api('profile', 'DELETE'); location.hash = ''; await reload() })}>{t('deleteProfile')}</button>
       </section>
+      <p className="replayrow"><button type="button" className="ghost" onClick={() => { location.hash = '#/welcome' }}>{t('replayWelcome')}</button></p>
       <LegalLinks />
       <p className="muted small osnote">{t('openSource')} <a href="https://github.com/juanst6n/mutual/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">AGPL-3.0-or-later</a>.</p>
       <p className="appver" aria-label={`Version ${APP_VERSION}`}>v{APP_VERSION}</p>
@@ -1089,7 +1097,7 @@ function AlertRow({ a }: { a: AlertItem }) {
     : a.kind === 'report' ? ['bell', t('alertReport'), '#/admin']
     : a.kind === 'reportres' ? ['check', t(a.ref === 'accepted' ? 'alertReportAccepted' : 'alertReportRejected'), '#/alerts']
     : a.kind === 'renew' ? ['check', `${t(days === 1 ? 'windowDay' : 'windowDays', { n: days })} ${t('windowText')}`, '#/renew']
-    : ['heart', `${t('alertNews', { v: String(a.news?.v ?? '') })} ${newsLang(locale) === 'en' ? a.news?.en : a.news?.es}`, '#/']
+    : ['heart', `${t('alertNews', { v: String(a.news?.v ?? '') })} ${a.news ? newsText(a.news, locale) : ''}`, '#/']
   return (
     <a className={`arow${a.unread ? ' unread' : ''}`} href={href}>
       <span className="aico"><Icon name={icon} /></span>
