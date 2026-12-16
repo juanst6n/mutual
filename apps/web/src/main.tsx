@@ -6,6 +6,7 @@ import { LOCALES, LOCALE_NAMES, type Key } from '../../../packages/i18n/index.ts
 import { newsUnread } from '../../../packages/core/news.ts'
 import type { Page } from '../../../packages/i18n/legal.ts'
 import { initSound, playSound } from './sound.ts'
+import { lockDisable, lockEnabled, lockRelockMs, lockVerify } from './lock.ts'
 import './style.css'
 
 function Banner() {
@@ -17,6 +18,29 @@ function Banner() {
       <p><strong>{t(w.daysLeft === 1 ? 'windowDay' : 'windowDays', { n: w.daysLeft })}</strong> {t('windowText')}</p>
       <button onClick={async () => { await api('renew', 'POST'); await reload() }}>{t('renew')}</button>
     </aside>
+  )
+}
+
+function LockScreen({ onOpen }: { onOpen: () => void }) {
+  const { t, reload } = useApp()
+  const [fail, setFail] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const go = async (quiet?: boolean) => {
+    if (busy) return
+    setBusy(true); setFail(false)
+    const ok = await lockVerify()
+    setBusy(false)
+    if (ok) onOpen(); else if (!quiet) setFail(true)
+  }
+  useEffect(() => { void go(true) }, [])
+  return (
+    <main className="lockscreen">
+      <Logo size={72} />
+      <h1>{t('lockScreenTitle')}</h1>
+      <button type="button" className="primary" disabled={busy} onClick={() => go()}>{t('lockUnlock')}</button>
+      {fail && <p className="error" role="alert">{t('lockFail')}</p>}
+      <button type="button" className="ghost" onClick={async () => { lockDisable(); try { await api('auth/logout', 'POST') } catch {} location.hash = ''; onOpen(); await reload() }}>{t('lockEscape')}</button>
+    </main>
   )
 }
 
@@ -33,6 +57,17 @@ function Shell() {
   const [unread, setUnread] = useState(0)
   const prevUnread = useRef<number | null>(null)
   useEffect(() => { initSound() }, [])
+  const [locked, setLocked] = useState(lockEnabled())
+  const hiddenAt = useRef(0)
+  useEffect(() => {
+    const f = () => {
+      if (document.visibilityState === 'hidden') { hiddenAt.current = Date.now(); return }
+      if (lockEnabled() && hiddenAt.current && Date.now() - hiddenAt.current >= lockRelockMs) setLocked(true)
+      hiddenAt.current = 0
+    }
+    document.addEventListener('visibilitychange', f)
+    return () => document.removeEventListener('visibilitychange', f)
+  }, [])
   const [deckKey, setDeckKey] = useState(0)
   const [renew, setRenew] = useState(false)
   const [replay, setReplay] = useState(false)
@@ -94,6 +129,8 @@ function Shell() {
     else if (route === 'admin' && me.admin) content = <Admin />
     else content = <main className="deckpage"><Banner /><Deck key={deckKey} onMatch={setMatch} /></main>
   }
+  const showLock = locked && !!me?.profile
+  if (showLock) { content = <LockScreen onOpen={() => { hiddenAt.current = 0; setLocked(false) }} />; nav = false }
   const tab = route === 'matches' || route === 'settings' || route === 'alerts' ? route : 'deck'
   const tabs = [['deck', 'tabDeck', 'deck'], ['matches', 'tabMatches', 'matches'], ['alerts', 'tabAlerts', 'bell'], ['settings', 'tabSettings', 'settings']] as const
   return (

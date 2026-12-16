@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { COUNTRIES, LANGS, MAX_LANGS, MAX_PREF_COUNTRIES, displayName } from '../../../packages/core/geo.ts'
 import { NEWS, NEWS_DEFAULT_SEEN, type NewsItem } from '../../../packages/core/news.ts'
-import { api, ApiError, fetchPosts, type PostsResult, enablePush, feedbackLinks, FEEDBACK_HANDLE, testPush, fmtDate, followsPage, searchPeople, pickedKey, type Person, Icon, loadGraph, relFor, type Rel, Logo, madridYm, profilesFor, publicProfile, reducedMotion, storage, useAction, useApp } from './app.tsx'
+import { api, ApiError, fetchPosts, type PostsResult, enablePush, feedbackLinks, FEEDBACK_HANDLE, testPush, fmtDate, followsPage, searchPeople, pickedKey, type Person, BskyMark, Icon, loadGraph, relFor, type Rel, Logo, madridYm, profilesFor, publicProfile, reducedMotion, storage, useAction, useApp } from './app.tsx'
 import { HOBBIES } from '../../../packages/core/hobbies.ts'
 import { arrange } from '../../../packages/core/pokes.ts'
+import { lockDisable, lockEnable, lockEnabled, lockSupported, lockVerify } from './lock.ts'
 import { buzz, isUnlocked, onUnlock, playSound, setSoundEnabled, soundEnabled } from './sound.ts'
 import { APP_VERSION } from '../../../packages/core/version.ts'
 import { hobbyName, newsText, type Key, type Locale } from '../../../packages/i18n/index.ts'
@@ -299,7 +300,7 @@ export function Reveal({ did, compact, verified, hobbies, common, rel, extra }: 
       </div>
       {open && <ProfileSheet card={{ did, profile: p || undefined, verified }} onClose={() => setOpen(false)} />}
       {hob && !!hobbies && <HobbySheet card={{ did, profile: p || undefined, hobbies, common: common ?? [] }} onClose={() => setHob(false)} />}
-      <div className="openrow"><a className="btn mubtn" aria-label={t('openMuLabel')} href={`https://mu.social/profile/${p?.handle || did}`} target="_blank" rel="noopener noreferrer"><Icon name="external" />{t('openMu')}</a><a className="btn bskybtn" aria-label={t('openBlueskyLabel')} href={`https://bsky.app/profile/${did}`} target="_blank" rel="noopener noreferrer"><Icon name="external" />{t('openBluesky')}</a>{extra}</div>
+      <div className="openrow"><a className="btn mubtn" aria-label={t('openMuLabel')} href={`https://mu.social/profile/${p?.handle || did}`} target="_blank" rel="noopener noreferrer"><Icon name="external" />{t('openMu')}</a><a className="btn bskybtn" aria-label={t('openBlueskyLabel')} href={`https://bsky.app/profile/${did}`} target="_blank" rel="noopener noreferrer"><BskyMark /></a>{extra}</div>
       {!!hobbies && !compact && <button type="button" className="hobbtn light" aria-haspopup="dialog" aria-label={`${hobbySummary({ hobbies, common: common ?? [] }, t)}. ${t('seeHobbies')}`} onClick={() => setHob(true)}><span>{hobbies.length ? hobbySummary({ hobbies, common: common ?? [] }, t) : t('noHobbies')}</span><Icon name="chevron" /></button>}
     </div>
   )
@@ -377,7 +378,7 @@ export function ProfileSheet({ card, onClose }: { card: any; onClose: () => void
           <p className="muted small">{t('profilePublic')}</p>
           <div className="openrow">
             <a className="btn mubtn" aria-label={t('openMuLabel')} href={`https://mu.social/profile/${card.profile?.handle || did}`} target="_blank" rel="noopener noreferrer"><Icon name="external" />{t('openMu')}</a>
-            <a className="btn bskybtn" aria-label={t('openBlueskyLabel')} href={`https://bsky.app/profile/${did}`} target="_blank" rel="noopener noreferrer"><Icon name="external" />{t('openBluesky')}</a>
+            <a className="btn bskybtn" aria-label={t('openBlueskyLabel')} href={`https://bsky.app/profile/${did}`} target="_blank" rel="noopener noreferrer"><BskyMark /></a>
           </div>
           <h3 className="ptitle">{t('profilePosts')}</h3>
           {res === null && <p className="muted" role="status">{t('loading')}…</p>}
@@ -726,15 +727,12 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
       {!sorting && shownNow?.map(m => (
         <article className={`match${m.crushMutual ? ' crushmutual' : ''}${shake.includes(m.did) ? ' pokeshake' : ''}${m.pokeIn && Date.now() - m.pokeIn < 3 * 864e5 && m.pokeIn >= (m.pokeOut || 0) ? ' pokedin' : ''}`} key={m.did}>
           {m.crushMutual && <p className="crushtag"><Icon name="pin" /><Icon name="heart" />{t('crushMutual')}</p>}
-          <Reveal did={m.did} verified={m.verified} hobbies={m.hobbies} common={m.common} rel={rel(m.did)} extra={list?.some(x => x.crush) && !m.crush ? undefined : <button type="button" className={m.crush ? 'btn crushbtn on' : 'btn crushbtn'} aria-pressed={!!m.crush} disabled={busy} onClick={() => {
+          <Reveal did={m.did} verified={m.verified} hobbies={m.hobbies} common={m.common} rel={rel(m.did)} extra={<>{!(list?.some(x => x.crush) && !m.crush) && <button type="button" className={m.crush ? 'btn crushbtn on' : 'btn crushbtn'} aria-pressed={!!m.crush} aria-label={t(m.crush ? 'crushOn' : 'crushSet')} title={t(m.crush ? 'crushOn' : 'crushSet')} disabled={busy} onClick={() => {
             if (m.crush) { if (confirm(t('crushRemove'))) act(async () => { await api('crush', 'DELETE'); setDone(t('crushRemoved')); load() }); return }
             if (!confirm(t('crushAsk'))) return
             act(async () => { const r = await api<{ mutual: boolean }>('crush', 'PUT', { did: m.did }); setDone(t(r.mutual ? 'crushMutualNow' : 'crushSaved')); if (r.mutual) playSound('mutual'); load() })
-          }}><Icon name="heart" /><span>{t(m.crush ? 'crushOn' : 'crushSet')}</span></button>} />
-          <div className="pokerow">
-            <button type="button" className="btn pokebtn" disabled={busy || !m.pokeCan} onClick={() => poke(m.did)}><Icon name="poke" /><span>{t(!m.pokeCan ? 'pokeSent' : m.pokeIn > (m.pokeOut || 0) ? 'pokeBack' : 'pokeSend')}</span></button>
-            {m.pokeIn > 0 && m.pokeIn >= (m.pokeOut || 0) && <span className="poketag"><Icon name="poke" />{t('pokeGot')}</span>}
-          </div>
+          }}><Icon name="heart" /></button>}<button type="button" className={`btn pokebtn${m.pokeCan ? ' ready' : ''}`} aria-label={t(!m.pokeCan ? 'pokeSent' : m.pokeIn > (m.pokeOut || 0) ? 'pokeBack' : 'pokeSend')} title={t(!m.pokeCan ? 'pokeSent' : m.pokeIn > (m.pokeOut || 0) ? 'pokeBack' : 'pokeSend')} disabled={busy || !m.pokeCan} onClick={() => poke(m.did)}><Icon name="poke" /></button></>} />
+          {m.pokeIn > 0 && m.pokeIn >= (m.pokeOut || 0) && <div className="pokerow"><span className="poketag"><Icon name="poke" />{t('pokeGot')}</span></div>}
           <div className="modeact">
           {(m.presencial || m.virtual) && <p className="mtags">{m.presencial && <span><Icon name="person" />{t('presencial')}</span>}{m.virtual && <span><Icon name="globe" />{t('virtual')}</span>}</p>}
           {!(ed && ed.did === m.did) && !!m.hobbies?.length && <button type="button" className="ghost actbtn" onClick={() => setEd({ did: m.did, sel: m.myActs ?? [] })}>{t(m.myActs?.length ? 'actsChange' : 'actsPick')}</button>}
@@ -824,6 +822,10 @@ export function Settings() {
   const { t, locale, me, reload, config } = useApp()
   const p = me.profile
   const [snd, setSnd] = useState(soundEnabled())
+  const [lk, setLk] = useState(lockEnabled())
+  const [lkOk, setLkOk] = useState<boolean | null>(null)
+  const [lkMsg, setLkMsg] = useState('')
+  useEffect(() => { lockSupported().then(setLkOk) }, [])
   const [pr, setPr] = useState(p.presencial)
   const [vi, setVi] = useState(p.virtual)
   const [h, setH] = useState<string[]>(p.hobbies)
@@ -897,6 +899,19 @@ export function Settings() {
         <h2>{t('soundTitle')}</h2>
         <p className="muted">{t('soundText')}</p>
         <label className="check"><input type="checkbox" checked={snd} onChange={e => { setSoundEnabled(e.target.checked); setSnd(e.target.checked); if (e.target.checked) playSound('bell') }} /><span>{t('soundOn')}</span></label>
+      </section>
+      <section className="panel">
+        <h2>{t('lockTitle')}</h2>
+        <p className="muted">{t('lockText')}</p>
+        {lkOk === false && <p className="muted small">{t('lockNo')}</p>}
+        <label className="check"><input type="checkbox" checked={lk} disabled={lkOk !== true && !lk} onChange={async e => {
+          const on = e.target.checked
+          setLkMsg('')
+          if (on) { if (await lockEnable(p.name || 'Mutual')) setLk(true); else setLkMsg(t('lockEnableFail')) }
+          else if (await lockVerify()) { lockDisable(); setLk(false) }
+          else setLkMsg(t('lockFail'))
+        }} /><span>{t('lockOn')}</span></label>
+        {!!lkMsg && <p className="error small" role="alert">{lkMsg}</p>}
       </section>
       <section className="panel">
         <h2>{t('feedbackTitle')}</h2>

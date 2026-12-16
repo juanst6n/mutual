@@ -417,3 +417,20 @@ footer .fbk{flex-basis:100%;font-weight:700}
 @media (prefers-reduced-motion:reduce){.match.pokeshake{animation:none;outline:3px solid var(--pink)}}
 .fbrow{flex-wrap:wrap}.fbrow .btn{flex:1 1 9em;justify-content:center;min-width:0}
 @media (max-width:379px){.match .row>button{font-size:.78rem;padding-left:3px;padding-right:3px}}
+.reveal .openrow{flex-wrap:nowrap;align-items:stretch}
+.openrow .bskybtn{padding-left:12px;padding-right:12px}
+.openrow .bskybtn .icon{width:22px;height:22px;fill:currentColor;stroke:none}
+.openrow .crushbtn,.openrow .pokebtn{flex:0 0 52px;width:52px;min-width:52px;min-height:48px;padding:0;gap:0;font-size:0}
+.openrow .crushbtn .icon,.openrow .pokebtn .icon{width:22px;height:22px}
+.openrow .pokebtn{border:2px solid var(--pink);color:var(--pink);background:transparent}
+.openrow .pokebtn:disabled{opacity:.55}
+.openrow .pokebtn .icon{stroke:currentColor;fill:none}
+@media (prefers-reduced-motion:no-preference){.openrow .pokebtn.ready .icon{animation:handbuzz 4.2s ease-in-out infinite;transform-origin:50% 80%}}
+@keyframes handbuzz{0%,78%,100%{transform:translateX(0) rotate(0)}80%{transform:translateX(-2px) rotate(-8deg)}83%{transform:translateX(2px) rotate(8deg)}86%{transform:translateX(-2px) rotate(-7deg)}89%{transform:translateX(2px) rotate(7deg)}92%{transform:translateX(-1px) rotate(-4deg)}95%{transform:translateX(1px) rotate(4deg)}}
+.pokerow{margin:8px 0 0}
+@media (max-width:379px){.openrow .btn{padding-left:6px;padding-right:6px}.openrow .crushbtn,.openrow .pokebtn{flex-basis:48px;width:48px;min-width:48px}}
+.lockscreen{min-height:70dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center;padding:24px}
+.lockscreen h1{margin:0;font-size:1.4rem}
+.lockscreen .primary{min-width:min(260px,100%)}
+.reveal .openrow{width:100%;flex:1 1 100%}
+.reveal .openrow .mubtn,.reveal .openrow .bskybtn{flex:1 1 0;min-width:0}

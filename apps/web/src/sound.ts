@@ -8,23 +8,42 @@ let unlocked = false
 export const soundEnabled = () => storage.get('sound') !== '0'
 export const setSoundEnabled = (on: boolean) => storage.set('sound', on ? '1' : '0')
 
-const audio = (): AudioContext | null => {
-  if (!unlocked || !soundEnabled()) return null
+const make = (): AudioContext | null => {
   try {
     if (!ctx) { const A = window.AudioContext || (window as any).webkitAudioContext; if (!A) return null; ctx = new A() }
-    if (ctx.state === 'suspended') void ctx.resume()
     return ctx
   } catch { return null }
+}
+
+const withAudio = (f: (a: AudioContext) => void) => {
+  if (!unlocked || !soundEnabled()) return
+  const a = make()
+  if (!a) return
+  if (a.state === 'running') { f(a); return }
+  a.resume().then(() => { if (a.state === 'running') f(a) }).catch(() => {})
 }
 
 const waiting: (() => void)[] = []
 export const isUnlocked = () => unlocked
 export const onUnlock = (f: () => void) => { waiting.push(f) }
 
+const wake = () => {
+  try { const s = (navigator as any).audioSession; if (s) s.type = 'playback' } catch {}
+  const a = make()
+  if (!a) return
+  const go = () => {
+    try { const src = a.createBufferSource(); src.buffer = a.createBuffer(1, 1, 22050); src.connect(a.destination); src.start(0) } catch {}
+    if (a.state === 'running') waiting.splice(0).forEach(f => { try { f() } catch {} })
+  }
+  if (a.state === 'running') go()
+  else a.resume().then(go).catch(() => {})
+  if (!unlocked) unlocked = true
+}
+
 export function initSound() {
-  const on = () => { unlocked = true; waiting.splice(0).forEach(f => { try { f() } catch {} }); removeEventListener('pointerdown', on); removeEventListener('keydown', on) }
-  addEventListener('pointerdown', on, { passive: true })
-  addEventListener('keydown', on)
+  const on = () => wake()
+  for (const ev of ['touchend', 'pointerup', 'click', 'keydown']) addEventListener(ev, on, { passive: true, capture: true })
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ctx && ctx.state !== 'running') void ctx.resume().catch(() => {}) })
 }
 
 function tone(a: AudioContext, out: AudioNode, type: OscillatorType, f0: number, f1: number, at: number, dur: number, vol: number) {
@@ -70,27 +89,25 @@ const SCORES: Record<Exclude<Kind, 'buzz'>, (a: AudioContext, o: AudioNode, t: n
 
 export function buzz() {
   try { if (unlocked && !reducedMotion() && 'vibrate' in navigator) navigator.vibrate([70, 45, 70]) } catch {}
-  const a = audio()
-  if (!a) return
-  try {
-    const o = bus(a), t = a.currentTime
-    ;[0, 0.14].forEach(d => {
-      const osc = a.createOscillator(), g = a.createGain(), lfo = a.createOscillator(), lg = a.createGain()
-      osc.type = 'sawtooth'; osc.frequency.value = 118
-      lfo.frequency.value = 36; lg.gain.value = 0.5
-      g.gain.setValueAtTime(0.0001, t + d)
-      g.gain.exponentialRampToValueAtTime(0.5, t + d + 0.012)
-      g.gain.setValueAtTime(0.5, t + d + 0.09)
-      g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.115)
-      lfo.connect(lg); lg.connect(g.gain)
-      osc.connect(g); g.connect(o)
-      osc.start(t + d); lfo.start(t + d); osc.stop(t + d + 0.14); lfo.stop(t + d + 0.14)
-    })
-  } catch {}
+  withAudio(a => {
+    try {
+      const o = bus(a), t = a.currentTime
+      ;[0, 0.14].forEach(d => {
+        const osc = a.createOscillator(), g = a.createGain(), lfo = a.createOscillator(), lg = a.createGain()
+        osc.type = 'sawtooth'; osc.frequency.value = 118
+        lfo.frequency.value = 36; lg.gain.value = 0.5
+        g.gain.setValueAtTime(0.0001, t + d)
+        g.gain.exponentialRampToValueAtTime(0.5, t + d + 0.012)
+        g.gain.setValueAtTime(0.5, t + d + 0.09)
+        g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.115)
+        lfo.connect(lg); lg.connect(g.gain)
+        osc.connect(g); g.connect(o)
+        osc.start(t + d); lfo.start(t + d); osc.stop(t + d + 0.14); lfo.stop(t + d + 0.14)
+      })
+    } catch {}
+  })
 }
 
 export function playSound(kind: Exclude<Kind, 'buzz'>) {
-  const a = audio()
-  if (!a) return
-  try { SCORES[kind](a, bus(a), a.currentTime + 0.02) } catch {}
+  withAudio(a => { try { SCORES[kind](a, bus(a), a.currentTime + 0.02) } catch {} })
 }
