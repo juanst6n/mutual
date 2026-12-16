@@ -301,14 +301,14 @@ export function Reveal({ did, compact, verified, hobbies, common, rel, extra, mo
         {p?.avatar ? <img className="avatar" src={p.avatar} alt="" /> : <span className="avatar" aria-hidden="true">{(p?.name || '?')[0]?.toUpperCase()}</span>}
       </button>
       <div className="who">
-        <div className="nameline"><h3>{p === undefined ? t('loading') : p?.name || did}</h3><VBadge v={verified ?? p?.bsky} /></div>
-        {p === null ? <p className="muted small">{t('unresolved')}</p> : p && <div className="hline"><p className="muted">@{p.handle}</p><RelTag rel={rel ?? null} /></div>}
+        <div className="nameline"><h3>{p === undefined ? t('loading') : p?.name || did}</h3><VBadge v={verified ?? p?.bsky} /><RelTag rel={rel ?? null} /></div>
+        {p === null ? <p className="muted small">{t('unresolved')}</p> : p && <div className="hline"><p className="muted">@{p.handle}</p></div>}
         {!compact && !!p && <p className="muted small">{t('seeProfileHint')}</p>}
       </div>
       {open && <ProfileSheet card={{ did, profile: p || undefined, verified: verified ?? p?.bsky }} onClose={() => setOpen(false)} />}
       {hob && !!hobbies && <HobbySheet card={{ did, profile: p || undefined, hobbies, common: common ?? [] }} onClose={() => setHob(false)} />}
       {!compact && isMood(mood) && <p className="mood" role="status"><MoodArt id={mood} /><span>{t(`mood_${mood}` as Key)}</span></p>}
-      <div className="openrow"><a className="btn mubtn" aria-label={t('openMuLabel')} href={`https://mu.social/profile/${p?.handle || did}`} target="_blank" rel="noopener noreferrer"><Icon name="external" />{t('openMu')}</a><a className="btn bskybtn" aria-label={t('openBlueskyLabel')} href={`https://bsky.app/profile/${did}`} target="_blank" rel="noopener noreferrer"><BskyMark /></a>{envelope && <a className="btn dmbtn" data-dm aria-label={`${t('dmLabel')}: ${p.name}`} title={t('dmLabel')} href={`https://mu.social/profile/${p.handle || did}`} target="_blank" rel="noopener noreferrer"><svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" /><path d="m4.5 7.5 7.5 6 7.5-6" /></svg></a>}{extra}</div>
+      <div className="openrow"><a className="btn mubtn" aria-label={t('openMuLabel')} href={`https://mu.social/profile/${p?.handle || did}`} target="_blank" rel="noopener noreferrer">{t('openMu')}</a><a className="btn bskybtn" aria-label={t('openBlueskyLabel')} href={`https://bsky.app/profile/${did}`} target="_blank" rel="noopener noreferrer"><BskyMark /></a>{envelope && <a className="btn dmbtn" data-dm aria-label={`${t('dmLabel')}: ${p.name}`} title={t('dmLabel')} href={`https://mu.social/profile/${p.handle || did}`} target="_blank" rel="noopener noreferrer"><svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" /><path d="m4.5 7.5 7.5 6 7.5-6" /></svg></a>}{extra}</div>
       {!!hobbies && !compact && <button type="button" className="hobbtn light" aria-haspopup="dialog" aria-label={`${hobbySummary({ hobbies, common: common ?? [] }, t)}. ${t('seeHobbies')}`} onClick={() => setHob(true)}><span>{hobbies.length ? hobbySummary({ hobbies, common: common ?? [] }, t) : t('noHobbies')}</span><Icon name="chevron" /></button>}
     </div>
   )
@@ -385,7 +385,7 @@ export function ProfileSheet({ card, onClose }: { card: any; onClose: () => void
           </div>
           <p className="muted small">{t('profilePublic')}</p>
           <div className="openrow">
-            <a className="btn mubtn" aria-label={t('openMuLabel')} href={`https://mu.social/profile/${card.profile?.handle || did}`} target="_blank" rel="noopener noreferrer"><Icon name="external" />{t('openMu')}</a>
+            <a className="btn mubtn" aria-label={t('openMuLabel')} href={`https://mu.social/profile/${card.profile?.handle || did}`} target="_blank" rel="noopener noreferrer">{t('openMu')}</a>
             <a className="btn bskybtn" aria-label={t('openBlueskyLabel')} href={`https://bsky.app/profile/${did}`} target="_blank" rel="noopener noreferrer"><BskyMark /></a>
           </div>
           <h3 className="ptitle">{t('profilePosts')}</h3>
@@ -501,8 +501,8 @@ function Card({ card, top, onDecide, fling, onProfile, onHobbies, onBlock }: { c
         <div className="cwho">
           <button type="button" className="picbtn" tabIndex={top ? 0 : -1} aria-label={`${t('seeProfile')} ${card.profile?.name || ''}`.trim()} onClick={e => { if (e.detail === 0) onProfile(card) }}>{card.profile?.avatar ? <img className="pic" src={card.profile.avatar} alt="" draggable={false} /> : <span className="pic ph" aria-hidden="true">{(card.profile?.name || '?')[0]?.toUpperCase()}</span>}</button>
           <div className="wtxt">
-            <div className="nameline"><h2 className="wname">{card.profile?.name || t('someone')}</h2><VBadge v={card.verified ?? card.profile?.bsky} /></div>
-            {!!card.profile?.handle && <div className="hline"><p className="whandle">@{card.profile.handle}</p><RelTag rel={relFor(me.did, card.did)} /></div>}
+            <div className="nameline"><h2 className="wname">{card.profile?.name || t('someone')}</h2><VBadge v={card.verified ?? card.profile?.bsky} /><RelTag rel={relFor(me.did, card.did)} /></div>
+            {!!card.profile?.handle && <div className="hline"><p className="whandle">@{card.profile.handle}</p></div>}
             <p className="pichint" aria-hidden="true">{t('seeProfileHint')}</p>
           </div>
         </div>
