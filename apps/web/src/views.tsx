@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { COUNTRIES, LANGS, MAX_LANGS, MAX_PREF_COUNTRIES, displayName } from '../../../packages/core/geo.ts'
 import { NEWS, NEWS_DEFAULT_SEEN, type NewsItem } from '../../../packages/core/news.ts'
-import { api, ApiError, fetchPosts, type PostsResult, enablePush, feedbackLinks, FEEDBACK_HANDLE, testPush, fmtDate, followsPage, searchPeople, pickedKey, type Person, BskyMark, Icon, loadGraph, relFor, type Rel, Logo, madridYm, profilesFor, publicProfile, reducedMotion, storage, useAction, useApp } from './app.tsx'
+import { canMessage } from '../../../packages/core/chat.ts'
+import { api, ApiError, myChat, fetchPosts, type PostsResult, enablePush, feedbackLinks, FEEDBACK_HANDLE, testPush, fmtDate, followsPage, searchPeople, pickedKey, type Person, BskyMark, Icon, loadGraph, relFor, type Rel, Logo, madridYm, profilesFor, publicProfile, reducedMotion, storage, useAction, useApp } from './app.tsx'
 import { HOBBIES } from '../../../packages/core/hobbies.ts'
 import { isMood } from '../../../packages/core/moods.ts'
 import { MoodArt } from './moods.tsx'
@@ -284,12 +285,16 @@ export function RelTag({ rel }: { rel: Rel | null }) {
   return <span className={`relt ${rel}`} role="img" aria-label={t(`${k}Long` as Key)}>{t(k as Key)}</span>
 }
 
-export function Reveal({ did, compact, verified, hobbies, common, rel, extra, mood }: { did: string; compact?: boolean; extra?: ReactNode; rel?: Rel | null; verified?: { label: string; handle: string; src?: 'bsky' } | null; hobbies?: string[]; common?: string[]; mood?: string | null }) {
+export function Reveal({ did, compact, verified, hobbies, common, rel, extra, mood, dm }: { did: string; compact?: boolean; dm?: boolean; extra?: ReactNode; rel?: Rel | null; verified?: { label: string; handle: string; src?: 'bsky' } | null; hobbies?: string[]; common?: string[]; mood?: string | null }) {
   const { t } = useApp()
   const [p, setP] = useState<any>(undefined)
   const [open, setOpen] = useState(false)
   const [hob, setHob] = useState(false)
+  const { me } = useApp()
+  const [mine, setMine] = useState<Awaited<ReturnType<typeof myChat>>>(null)
   useEffect(() => { publicProfile(did).then(setP) }, [did])
+  useEffect(() => { if (dm) myChat(me.did).then(setMine) }, [dm, me.did])
+  const envelope = !!dm && !!p && canMessage(p.chat, mine, rel ?? null)
   return (
     <div className={compact ? 'reveal compact' : 'reveal'}>
       <button type="button" className="picbtn" disabled={p === undefined} aria-label={`${t('seeProfile')} ${p?.name || ''}`.trim()} onClick={() => setOpen(true)}>
@@ -303,7 +308,7 @@ export function Reveal({ did, compact, verified, hobbies, common, rel, extra, mo
       {open && <ProfileSheet card={{ did, profile: p || undefined, verified: verified ?? p?.bsky }} onClose={() => setOpen(false)} />}
       {hob && !!hobbies && <HobbySheet card={{ did, profile: p || undefined, hobbies, common: common ?? [] }} onClose={() => setHob(false)} />}
       {!compact && isMood(mood) && <p className="mood" role="status"><MoodArt id={mood} /><span>{t(`mood_${mood}` as Key)}</span></p>}
-      <div className="openrow"><a className="btn mubtn" aria-label={t('openMuLabel')} href={`https://mu.social/profile/${p?.handle || did}`} target="_blank" rel="noopener noreferrer"><Icon name="external" />{t('openMu')}</a><a className="btn bskybtn" aria-label={t('openBlueskyLabel')} href={`https://bsky.app/profile/${did}`} target="_blank" rel="noopener noreferrer"><BskyMark /></a>{extra}</div>
+      <div className="openrow"><a className="btn mubtn" aria-label={t('openMuLabel')} href={`https://mu.social/profile/${p?.handle || did}`} target="_blank" rel="noopener noreferrer"><Icon name="external" />{t('openMu')}</a><a className="btn bskybtn" aria-label={t('openBlueskyLabel')} href={`https://bsky.app/profile/${did}`} target="_blank" rel="noopener noreferrer"><BskyMark /></a>{envelope && <a className="btn dmbtn" data-dm aria-label={`${t('dmLabel')}: ${p.name}`} title={t('dmLabel')} href={`https://mu.social/profile/${p.handle || did}`} target="_blank" rel="noopener noreferrer"><svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" /><path d="m4.5 7.5 7.5 6 7.5-6" /></svg></a>}{extra}</div>
       {!!hobbies && !compact && <button type="button" className="hobbtn light" aria-haspopup="dialog" aria-label={`${hobbySummary({ hobbies, common: common ?? [] }, t)}. ${t('seeHobbies')}`} onClick={() => setHob(true)}><span>{hobbies.length ? hobbySummary({ hobbies, common: common ?? [] }, t) : t('noHobbies')}</span><Icon name="chevron" /></button>}
     </div>
   )
@@ -731,7 +736,7 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
       {!sorting && shownNow?.map(m => (
         <article className={`match${m.crushMutual ? ' crushmutual' : ''}${shake.includes(m.did) ? ' pokeshake' : ''}${m.pokeIn && Date.now() - m.pokeIn < 3 * 864e5 && m.pokeIn >= (m.pokeOut || 0) ? ' pokedin' : ''}`} key={m.did}>
           {m.crushMutual && <p className="crushtag"><Icon name="pin" /><Icon name="heart" />{t('crushMutual')}</p>}
-          <Reveal did={m.did} verified={m.verified} hobbies={m.hobbies} common={m.common} mood={m.mood} rel={rel(m.did)} extra={<>{!(list?.some(x => x.crush) && !m.crush) && <button type="button" className={m.crushMutual ? 'btn crushbtn on mutual' : m.crush ? 'btn crushbtn on' : 'btn crushbtn'} aria-pressed={!!m.crush} aria-label={t(m.crush ? 'crushOn' : 'crushSet')} title={t(m.crush ? 'crushOn' : 'crushSet')} disabled={busy} onClick={() => {
+          <Reveal did={m.did} dm verified={m.verified} hobbies={m.hobbies} common={m.common} mood={m.mood} rel={rel(m.did)} extra={<>{!(list?.some(x => x.crush) && !m.crush) && <button type="button" className={m.crushMutual ? 'btn crushbtn on mutual' : m.crush ? 'btn crushbtn on' : 'btn crushbtn'} aria-pressed={!!m.crush} aria-label={t(m.crush ? 'crushOn' : 'crushSet')} title={t(m.crush ? 'crushOn' : 'crushSet')} disabled={busy} onClick={() => {
             if (m.crush) { if (confirm(t('crushRemove'))) act(async () => { await api('crush', 'DELETE'); setDone(t('crushRemoved')); load() }); return }
             if (!confirm(t('crushAsk'))) return
             act(async () => { const r = await api<{ mutual: boolean }>('crush', 'PUT', { did: m.did }); setDone(t(r.mutual ? 'crushMutualNow' : 'crushSaved')); if (r.mutual) playSound('mutual'); load() })

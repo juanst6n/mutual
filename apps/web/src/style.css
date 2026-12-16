@@ -476,3 +476,6 @@ footer .fbk{flex-basis:100%;font-weight:700}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.moodlist{background:var(--bg)}}
 @media (prefers-reduced-transparency:reduce){.moodlist{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media (prefers-reduced-motion:no-preference){.moodbtn{animation:moodring 1.7s ease-out infinite}.moodbtn:not(.set) .moodart{animation:moodblink 1.7s ease-in-out infinite}.moodbtn.set{animation-duration:2.6s}@keyframes moodring{0%{box-shadow:0 0 0 0 rgba(224,54,140,.55),inset 0 1px 0 rgba(255,255,255,.9)}70%,100%{box-shadow:0 0 0 12px rgba(224,54,140,0),inset 0 1px 0 rgba(255,255,255,.9)}}@keyframes moodblink{0%,100%{transform:scale(1);opacity:1}45%{transform:scale(1.12);opacity:.55}}}
+.dmbtn{flex:0 0 auto;min-width:48px;padding-left:12px;padding-right:12px;justify-content:center;background:#fff;border-color:#c9c4d6;color:#3b2f63}
+.dmbtn:hover{background:#f3effa}
+.reveal .openrow .dmbtn,.sheet .openrow .dmbtn{flex:0 0 auto;min-width:48px}

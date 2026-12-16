@@ -2,6 +2,10 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.54 (2026-12-16)
+
+- Mutuals cards show an envelope when both people accept direct messages. It uses the public chat setting of each profile (`all`, `following` or `none`; unset counts as `following`) and the follow relations already loaded; if anything is unknown, it is hidden. The envelope opens the person's profile on mu.social, where the message button lives. Mutual does not read, send or store messages and asks for no new permission. No migration.
+
 ## 0.53 (2026-12-16)
 
 - Two new statuses: "Send me money" (a coin; in Spanish "Hazme un bizum") and "I want cuddles" (a teddy bear), for twelve in total. All status drawings are now centred on their circle. No migration.

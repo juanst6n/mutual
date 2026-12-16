@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { daysInMonth, daysLeft, firstOfMonth, inRenewalWindow, madridMidnight, madridParts, monthlyDecision, pushDue, renewPush, renewValidUntil, signupValidUntil } from '../packages/core/time.ts'
 import { HOBBIES } from '../packages/core/hobbies.ts'
+import { canMessage, chatSetting } from '../packages/core/chat.ts'
 import { MOOD_DAYS, MOOD_IDS, isMood, moodActive } from '../packages/core/moods.ts'
 import { I18N, LOCALES, hobbyName, newsLang, newsText, pickLocale } from '../packages/i18n/index.ts'
 import { HOBBY_IDS_ORDER, HOBBY_NAMES, OTHER_HOBBY } from '../packages/i18n/lang/hobbies.ts'
@@ -339,4 +340,23 @@ describe('status moods', () => {
     expect(moodActive(null, t, t)).toBe(false); expect(moodActive('sol', null, t)).toBe(false); expect(moodActive('zzz', t, t)).toBe(false)
   })
   it('has a phrase in every language', () => { for (const id of MOOD_IDS) for (const l of LOCALES) expect(I18N[l][('mood_' + id) as keyof typeof I18N.es]).toBeTruthy() })
+})
+
+describe('direct message envelope', () => {
+  it('reads the public setting, unset meaning following', () => { expect(chatSetting('all')).toBe('all'); expect(chatSetting('none')).toBe('none'); expect(chatSetting(undefined)).toBe('following'); expect(chatSetting('zzz')).toBe('following') })
+  it('needs both sides open', () => {
+    expect(canMessage('all', 'all', 'none')).toBe(true)
+    expect(canMessage('none', 'all', 'mutual')).toBe(false)
+    expect(canMessage('all', 'none', 'mutual')).toBe(false)
+  })
+  it('applies the following rule to each side', () => {
+    expect(canMessage('following', 'following', 'mutual')).toBe(true)
+    expect(canMessage('following', 'following', 'follows')).toBe(false)
+    expect(canMessage('following', 'following', 'ifollow')).toBe(false)
+    expect(canMessage('following', 'all', 'follows')).toBe(true)
+    expect(canMessage('all', 'following', 'ifollow')).toBe(true)
+    expect(canMessage('all', 'following', 'follows')).toBe(false)
+  })
+  it('hides it when anything is unknown', () => { expect(canMessage(null, 'all', 'mutual')).toBe(false); expect(canMessage('all', null, 'mutual')).toBe(false); expect(canMessage('all', 'all', null)).toBe(false) })
+  it('has the label in every language', () => { for (const l of LOCALES) expect(I18N[l].dmLabel).toBeTruthy() })
 })

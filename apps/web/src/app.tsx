@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from '
 import { I18N, LOCALES, pickLocale, type Key, type Locale } from '../../../packages/i18n/index.ts'
 import { pickVias } from '../../../packages/core/deck.ts'
 import { bskyCheck } from '../../../packages/core/verifiers.ts'
+import { chatSetting, type ChatSetting } from '../../../packages/core/chat.ts'
 
 export type Check = { label: string; handle: string; src?: 'bsky' }
 const bskyOf = (v: unknown): Check | null => { const c = bskyCheck(v); return c ? { ...c, src: 'bsky' } : null }
@@ -73,13 +74,18 @@ export const BskyMark = () => <svg className="icon bskymark" viewBox="0 0 24 24"
 
 export const Logo = ({ size = 32 }: { size?: number }) => <img src="/icon.svg" alt="" width={size} height={size} />
 
+let myChatP: { did: string; p: Promise<ChatSetting | null> } | null = null
+export function myChat(did: string): Promise<ChatSetting | null> {
+  if (!myChatP || myChatP.did !== did) myChatP = { did, p: publicProfile(did).then(r => r?.chat ?? null) }
+  return myChatP.p.then(v => { if (v === null && myChatP?.did === did) myChatP = null; return v })
+}
 export const appviewRef = { url: 'https://public.api.bsky.app' }
-export async function publicProfile(did: string): Promise<{ name: string; handle: string; avatar: string; bsky: Check | null } | null> {
+export async function publicProfile(did: string): Promise<{ name: string; handle: string; avatar: string; bsky: Check | null; chat: ChatSetting } | null> {
   try {
     const r = await fetch(`${appviewRef.url}/xrpc/app.bsky.actor.getProfile?actor=${encodeURIComponent(did)}`, { signal: AbortSignal.timeout(8000) })
     if (!r.ok) return null
     const p: any = await r.json()
-    return { name: String(p.displayName || p.handle || ''), handle: String(p.handle || ''), avatar: String(p.avatar || ''), bsky: bskyOf(p.verification) }
+    return { name: String(p.displayName || p.handle || ''), handle: String(p.handle || ''), avatar: String(p.avatar || ''), bsky: bskyOf(p.verification), chat: chatSetting(p.associated?.chat?.allowIncoming) }
   } catch { return null }
 }
 
