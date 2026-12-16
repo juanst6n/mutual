@@ -852,6 +852,24 @@ export function Settings() {
         <p>{p.suspended ? t('suspended') : t('active')}. {t('validUntil')} {fmtDate(p.validUntil, locale)}.</p>
         {showRenew && <><p className="muted">{t(days === 1 ? 'windowDay' : 'windowDays', { n: days })} {t('windowText')}</p><button className="primary" disabled={busy} onClick={() => act(async () => { await api('renew', 'POST'); await reload(); setMsg(t('renewed')) })}><Icon name="renew" />{t('renew')}</button></>}
         {me.window.renewed && me.window.open && <p className="muted">{t('renewed')}</p>}
+      <div className="substatus">
+        <h3>{t('lockTitle')}</h3>
+        <p className="muted">{t('lockText')}</p>
+        {lkOk === false && <p className="muted small">{t('lockNo')}</p>}
+        <label className="check"><input type="checkbox" checked={lk} disabled={lkOk !== true && !lk} onChange={async e => {
+          const on = e.target.checked
+          setLkMsg('')
+          if (on) { if (await lockEnable(p.name || 'Mutual')) setLk(true); else setLkMsg(t('lockEnableFail')) }
+          else if (await lockVerify()) { lockDisable(); setLk(false) }
+          else setLkMsg(t('lockFail'))
+        }} /><span>{t('lockOn')}</span></label>
+        {!!lkMsg && <p className="error small" role="alert">{lkMsg}</p>}
+      </div>
+      </section>
+      <section className="panel">
+        <h2>{t('soundTitle')}</h2>
+        <p className="muted">{t('soundText')}</p>
+        <label className="check"><input type="checkbox" checked={snd} onChange={e => { setSoundEnabled(e.target.checked); setSnd(e.target.checked); if (e.target.checked) playSound('bell') }} /><span>{t('soundOn')}</span></label>
       </section>
       <section className="panel">
         <Install />
@@ -895,34 +913,16 @@ export function Settings() {
           {p.pushMode === 'grouped' && <p className="muted small">{t('pushGroupedHint')}</p>}
         </fieldset>}
       </section>
-      <section className="panel">
-        <h2>{t('soundTitle')}</h2>
-        <p className="muted">{t('soundText')}</p>
-        <label className="check"><input type="checkbox" checked={snd} onChange={e => { setSoundEnabled(e.target.checked); setSnd(e.target.checked); if (e.target.checked) playSound('bell') }} /><span>{t('soundOn')}</span></label>
-      </section>
-      <section className="panel">
-        <h2>{t('lockTitle')}</h2>
-        <p className="muted">{t('lockText')}</p>
-        {lkOk === false && <p className="muted small">{t('lockNo')}</p>}
-        <label className="check"><input type="checkbox" checked={lk} disabled={lkOk !== true && !lk} onChange={async e => {
-          const on = e.target.checked
-          setLkMsg('')
-          if (on) { if (await lockEnable(p.name || 'Mutual')) setLk(true); else setLkMsg(t('lockEnableFail')) }
-          else if (await lockVerify()) { lockDisable(); setLk(false) }
-          else setLkMsg(t('lockFail'))
-        }} /><span>{t('lockOn')}</span></label>
-        {!!lkMsg && <p className="error small" role="alert">{lkMsg}</p>}
-      </section>
+      <CommunitiesPanel />
       <section className="panel">
         <h2>{t('feedbackTitle')}</h2>
         <p className="muted">{t('feedbackText')}</p>
         <p className="small"><b>@{FEEDBACK_HANDLE}</b></p>
         <div className="row fbrow">
-          <a className="btn primary" href={feedbackLinks.mu} target="_blank" rel="noopener noreferrer"><Icon name="external" />{t('feedbackMu')}</a>
-          <a className="btn" href={feedbackLinks.bluesky} target="_blank" rel="noopener noreferrer"><Icon name="external" />{t('feedbackBsky')}</a>
+          <a className="btn primary" aria-label={t('feedbackMu')} href={feedbackLinks.mu} target="_blank" rel="noopener noreferrer"><Icon name="external" /><span aria-hidden="true">mu</span></a>
+          <a className="btn" aria-label={t('feedbackBsky')} href={feedbackLinks.bluesky} target="_blank" rel="noopener noreferrer"><Icon name="external" /><BskyMark /></a>
         </div>
       </section>
-      <CommunitiesPanel />
       <section className="panel">
         <div className="row">
           <button disabled={busy} onClick={() => act(async () => { const d = await api('export'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' })); a.download = 'mutual-datos.json'; a.click() })}>{t('export')}</button>

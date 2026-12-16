@@ -406,7 +406,7 @@ route('GET', '/api/matches', async ({ env, me, now, wait }) => {
   }
   const acts = new Map<string, string[]>()
   for (const r of await all<{ did: string; other: string; acts: string }>(env.DB, 'SELECT did,other,acts FROM match_acts WHERE did=?1 OR other=?1', me.did)) acts.set(r.did + '>' + r.other, JSON.parse(r.acts))
-  return json(rows.map(r => { const o = modes.get(r.o); const oh: string[] = o ? JSON.parse(o.hobbies) : []; const q = pk.get(r.o); return { pokeOut: q?.out ?? 0, pokeIn: q?.in ?? 0, pokeFresh: !!q?.fresh, pokeCan: !q || q.out <= now - POKE_GAP, crush: myCrush === r.o, crushMutual: myCrush === r.o && crushedBy.has(r.o), acts: acts.get(r.o + '>' + me.did) ?? [], myActs: acts.get(me.did + '>' + r.o) ?? [], hobbies: oh, common: sharedHobbies(myH, oh), langs: readCodes(o?.langs, 'lang'), langCommon: sharedLangs(myL, readCodes(o?.langs, 'lang')), did: r.o, at: r.created_at, verified: vmap.get(r.o) ?? null, presencial: !!(o?.presencial && mine?.presencial), virtual: !!(o?.virtual && mine?.virtual) } }).sort((x, y) => +y.crushMutual - +x.crushMutual))
+  return json(rows.map(r => { const o = modes.get(r.o); const oh: string[] = o ? JSON.parse(o.hobbies) : []; const q = pk.get(r.o); return { pokeOut: q?.out ?? 0, pokeIn: q?.in ?? 0, pokeFresh: !!q?.fresh, pokeCan: !q || q.out <= now - POKE_GAP || q.in > q.out, crush: myCrush === r.o, crushMutual: myCrush === r.o && crushedBy.has(r.o), acts: acts.get(r.o + '>' + me.did) ?? [], myActs: acts.get(me.did + '>' + r.o) ?? [], hobbies: oh, common: sharedHobbies(myH, oh), langs: readCodes(o?.langs, 'lang'), langCommon: sharedLangs(myL, readCodes(o?.langs, 'lang')), did: r.o, at: r.created_at, verified: vmap.get(r.o) ?? null, presencial: !!(o?.presencial && mine?.presencial), virtual: !!(o?.virtual && mine?.virtual) } }).sort((x, y) => +y.crushMutual - +x.crushMutual))
 })
 
 async function requireMatch(env: Env, me: string, other: unknown) {
@@ -427,7 +427,8 @@ route('DELETE', '/api/match', async ({ env, req, me }) => {
 route('POST', '/api/poke', async ({ env, req, me, now, wait }) => {
   const other = await requireMatch(env, me.did, (await body(req)).did)
   const prev = await first<{ at: number }>(env.DB, 'SELECT at FROM pokes WHERE did=? AND other=?', me.did, other)
-  if (prev && prev.at > now - POKE_GAP) fail(429, 'poke_limit')
+  const back = await first<{ at: number }>(env.DB, 'SELECT at FROM pokes WHERE did=? AND other=? AND at>?', other, me.did, now - POKE_TTL)
+  if (prev && prev.at > now - POKE_GAP && !(back && back.at > prev.at)) fail(429, 'poke_limit')
   await limit(env, 'poke:' + me.did, POKES_PER_DAY, DAY)
   await run(env.DB, 'INSERT INTO pokes(did,other,at,seen_at) VALUES(?,?,?,NULL) ON CONFLICT(did,other) DO UPDATE SET at=excluded.at,seen_at=NULL', me.did, other, now)
   await addAlert(env, other, 'poke', now, me.did)

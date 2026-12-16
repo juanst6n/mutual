@@ -191,6 +191,8 @@ if (phase === 'main') {
   check('the poke can be marked as seen', (await q2.call('POST', 'poke/seen')).status === 200 && (await q2.call('GET', 'matches')).data.find(x => x.did === q1.did).pokeFresh === false)
   check('push peek is empty again once the poke is seen', JSON.stringify((await q2.call('GET', 'push/peek')).data) === '{}')
   check('the poke can be returned', (await q2.call('POST', 'poke', { did: q1.did })).status === 200)
+  check('a returned poke can be answered again the same day', (await q1.call('GET', 'matches')).data.find(x => x.did === q2.did).pokeCan === true && (await q1.call('POST', 'poke', { did: q2.did })).status === 200)
+  check('without a new incoming poke the same day limit applies again', (await q1.call('POST', 'poke', { did: q2.did })).status === 429)
   check('poke is not allowed to a stranger', (await q1.call('POST', 'poke', { did: q3.did })).status === 404)
   check('export lists pokes without content', (await q1.call('GET', 'export')).data.pokes?.length === 2)
   await q1.call('DELETE', 'match', { did: q2.did })
