@@ -526,3 +526,10 @@ footer .fbk{flex-basis:100%;font-weight:700}
 .dmname .icon{width:22px;height:22px;flex:0 0 22px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .sheet .dmhead h2.dmname{font-size:1rem;line-height:1.25;font-weight:700;margin:0}
+.iconact,.iconact.del,.iconact.warn{width:44px;height:44px;min-width:44px;max-width:44px;flex:0 0 44px;background:none;box-shadow:none;border:0;color:#fff}
+.iconact:hover,.iconact.del:hover,.iconact.warn:hover{background:rgba(120,105,145,.16)}
+.iconact:active{transform:scale(.92);box-shadow:none}
+.iconact svg{width:21px;height:21px;stroke-width:2.6;filter:drop-shadow(0 0 1px rgba(30,8,45,.95)) drop-shadow(0 1px 2px rgba(30,8,45,.55))}
+.iconrow{gap:18px}
+.mhead{margin-bottom:16px}
+.mhead + .convlist,.mhead + p,.mhead + .syncnote{margin-top:0}
