@@ -10,7 +10,7 @@ Mutual uses a simple `0.N` version number that increases with each deployment. T
 - Privacy: new sections on the AT Protocol account (Mutual only reads the DID and writes nothing to your repository) and on nudges. Legal texts remain drafts that need professional review.
 - "Your crush" is now "Crush". The language list is in alphabetical order of the names shown. Bluesky and mu buttons in the profile sheet have the same size.
 
-- Follow-up (same version, no notification): mu, Bluesky (butterfly logo), crush (heart) and nudge (hand) share one row on Mutuals cards; sound unlock reworked for iOS Safari; optional biometric screen lock in Settings (Face ID, Touch ID or device passcode through WebAuthn, local to the device, nothing sent to the server).
+- Follow-up (same version, no notification): mu, Bluesky (butterfly logo), crush (heart) and nudge (hand) share one row on Mutuals cards; sound unlock reworked for iOS Safari; optional biometric screen lock in Settings (Face ID, Touch ID or device passcode through WebAuthn, local to the device, nothing sent to the server). Nudges only move a card up for 24 hours and never above an order you set with "Sort" afterwards. iOS audio set to ambient and suspended when idle, so the notch no longer shows audio playing.
 
 ## 0.45 (2026-12-15)
 

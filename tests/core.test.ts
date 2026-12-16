@@ -288,6 +288,10 @@ describe('orden de Mutuals con toques', () => {
   it('crush mutuo primero, luego toques recientes, luego el resto en su orden', () => {
     expect(arrange(L, now).map(m => m.did)).toEqual(['c', 'b', 'd', 'a', 'e', 'f'])
   })
+  it('lo ordenado a mano después del toque manda sobre el toque', () => {
+    expect(arrange(L, now, now - 2000).map(m => m.did)).toEqual(['c', 'b', 'a', 'd', 'e', 'f'])
+    expect(arrange(L, now, now).map(m => m.did)).toEqual(['c', 'a', 'b', 'd', 'e', 'f'])
+  })
   it('no modifica la lista original y conserva todo', () => {
     const copy = L.map(m => m.did)
     arrange(L, now)

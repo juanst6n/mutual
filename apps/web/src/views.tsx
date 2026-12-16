@@ -655,7 +655,7 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
     const pos = new Map(order.map((d, i) => [d, i]))
     return [...list.filter(m => !pos.has(m.did)), ...list.filter(m => pos.has(m.did)).sort((a, b) => pos.get(a.did)! - pos.get(b.did)!)]
   }, [list, order])
-  const shownNow = useMemo(() => shown && arrange(shown, Date.now()), [shown])
+  const shownNow = useMemo(() => shown && arrange(shown, Date.now(), Number(storage.get('matchOrderAt')) || 0), [shown, order])
   const [shake, setShake] = useState<string[]>([])
   const buzzed = useRef(false)
   useEffect(() => {
@@ -674,7 +674,7 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
     const from = ids.indexOf(did)
     if (from < 0 || to < 0 || to >= ids.length || to === from) return
     ids.splice(to, 0, ids.splice(from, 1)[0]!)
-    setOrder(ids); storage.set('matchOrder', JSON.stringify(ids))
+    setOrder(ids); storage.set('matchOrder', JSON.stringify(ids)); storage.set('matchOrderAt', String(Date.now()))
   }
   const dragStart = (did: string, y: number) => {
     if (!rowsRef.current) return
