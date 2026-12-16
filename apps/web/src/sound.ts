@@ -19,21 +19,24 @@ const withAudio = (f: (a: AudioContext) => void) => {
   if (!unlocked || !soundEnabled()) return
   const a = make()
   if (!a) return
-  if (a.state === 'running') { f(a); return }
-  a.resume().then(() => { if (a.state === 'running') f(a) }).catch(() => {})
+  if (a.state === 'running') { f(a); rest(3500); return }
+  a.resume().then(() => { if (a.state === 'running') { f(a); rest(3500) } }).catch(() => {})
 }
+
+let idle: ReturnType<typeof setTimeout> | undefined
+const rest = (ms: number) => { clearTimeout(idle); idle = setTimeout(() => { try { void ctx?.suspend() } catch {} }, ms) }
 
 const waiting: (() => void)[] = []
 export const isUnlocked = () => unlocked
 export const onUnlock = (f: () => void) => { waiting.push(f) }
 
 const wake = () => {
-  try { const s = (navigator as any).audioSession; if (s) s.type = 'playback' } catch {}
+  try { const s = (navigator as any).audioSession; if (s) s.type = 'ambient' } catch {}
   const a = make()
   if (!a) return
   const go = () => {
     try { const src = a.createBufferSource(); src.buffer = a.createBuffer(1, 1, 22050); src.connect(a.destination); src.start(0) } catch {}
-    if (a.state === 'running') waiting.splice(0).forEach(f => { try { f() } catch {} })
+    if (a.state === 'running') { rest(400); waiting.splice(0).forEach(f => { try { f() } catch {} }) }
   }
   if (a.state === 'running') go()
   else a.resume().then(go).catch(() => {})
