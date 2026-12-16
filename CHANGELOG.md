@@ -2,6 +2,11 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.51 (2026-12-16)
+
+- Administrators: every Saturday at about 14:00 Madrid time Mutual reads the public list "Trusted verifiers on mu" (the one averr.ing and mu use) and proposes the verifiers it does not have yet. An alert and a push notice reach the administrators; each proposal is approved or rejected by hand in Admin and nothing is activated automatically. New migration `0014`, table `verifier_candidates` (public DIDs and handles of organisations, no user data).
+- Verification badges: besides the verifiers managed in Admin, the badge now shows the check that Bluesky itself or its trusted verifiers (for example The New York Times) give to a profile, read from the public profile that the app already loads, with the text "on Bluesky". If someone has both, the mu verification prevails.
+
 ## 0.50 (2026-12-16)
 
 - New Nudge: in Mutuals, the Nudge button sends a short signal to someone you already have a mutual with. Their card moves to the top (second if there is a mutual crush), vibrates with a short buzz sound when they open Mutuals, and they can nudge back. One per person per day. Stored as who, to whom and when (latest per pair), deleted after seven days or earlier on unmatch, block, account deletion or the monthly reset. Migration 0013.

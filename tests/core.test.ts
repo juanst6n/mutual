@@ -6,6 +6,7 @@ import { HOBBY_IDS_ORDER, HOBBY_NAMES, OTHER_HOBBY } from '../packages/i18n/lang
 import { NEWS } from '../packages/core/news.ts'
 import { NEWS_TR } from '../packages/i18n/lang/news.ts'
 import { arrange, POKE_PIN_MS } from '../packages/core/pokes.ts'
+import { MU_LIST_URI, bskyCheck, parseListSubject } from '../packages/core/verifiers.ts'
 import { legal } from '../packages/i18n/legal.ts'
 import { compatible, pickVias, profileError, rank } from '../packages/core/deck.ts'
 import { COUNTRIES, LANGS, displayName, geoError, readCodes } from '../packages/core/geo.ts'
@@ -306,5 +307,24 @@ describe('orden de Mutuals con toques', () => {
     const { LOCALE_NAMES } = await import('../packages/i18n/index.ts')
     const names = LOCALES.map(l => LOCALE_NAMES[l])
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'en')))
+  })
+})
+
+describe('verifier discovery', () => {
+  const item = (list: string, subject: unknown, type = 'app.bsky.graph.listitem') => ({ value: { $type: type, list, subject } })
+  it('reads only the subject of the mu list', () => {
+    expect(parseListSubject(item(MU_LIST_URI, 'did:plc:abc123'))).toBe('did:plc:abc123')
+    expect(parseListSubject(item('at://did:plc:x/app.bsky.graph.list/other', 'did:plc:abc123'))).toBeNull()
+    expect(parseListSubject(item(MU_LIST_URI, 'https://evil.example'))).toBeNull()
+    expect(parseListSubject(item(MU_LIST_URI, 'did:plc:abc123', 'app.bsky.graph.follow'))).toBeNull()
+    expect(parseListSubject(null)).toBeNull()
+  })
+  it('shows a Bluesky check only when it is valid', () => {
+    const ok = { verifiedStatus: 'valid', verifications: [{ issuerHandle: 'nytimes.com', issuerDisplayName: 'The New York Times', isValid: true }] }
+    expect(bskyCheck(ok)).toEqual({ label: 'The New York Times', handle: 'nytimes.com' })
+    expect(bskyCheck({ verifiedStatus: 'invalid', verifications: [{ issuerHandle: 'nytimes.com', isValid: false }] })).toBeNull()
+    expect(bskyCheck({ verifiedStatus: 'valid', verifications: [{ issuerHandle: 'a.b', isValid: false }] })).toBeNull()
+    expect(bskyCheck({ verifiedStatus: 'none' })).toBeNull()
+    expect(bskyCheck(undefined)).toBeNull()
   })
 })

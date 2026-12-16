@@ -22,7 +22,7 @@ Live instance (beta): <https://mutual.allbut.art> · Interface and legal texts i
 - "Only mutuals" filter, search people to mark them even if they do not follow you, and an optional wider visibility setting (asked for with an explicit choice, never pre-ticked) to also meet people with no relation to you.
 - Mutual interest reveals the match. Optional push notification with no content for matches (the renewal reminder from the 25th is informative), either instant (default) or grouped three times a day. Administrators also get a push when a report arrives.
 - Block, report, remove a match. Moderation panel for the administrators configured in `ADMIN_DIDS`.
-- Verification badge, read from the public `app.bsky.graph.verification` records of a list of trusted verifiers that administrators can edit.
+- Verification badge, read from the public `app.bsky.graph.verification` records of a list of trusted verifiers that administrators can edit. A weekly check proposes new verifiers from the public list "Trusted verifiers on mu" for manual approval. The checks Bluesky shows on public profiles are also displayed; the mu verification prevails.
 - Monthly renewal window with in-app reminders, JSON export of your data, and delete-everything button.
 - Installable PWA, eight languages (de, ca, es, eu, fr, gl, en, it) with instant switching, browser language by default, light and dark themes. Built with accessibility in mind, but not formally audited.
 

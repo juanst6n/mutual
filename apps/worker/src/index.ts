@@ -3,7 +3,7 @@ import { createSession, currentUser, oauthClient, type Me } from './auth.ts'
 import { pushReady, sendPush, sendPushDetailed, validEndpoint } from './push.ts'
 import { relatedDids, verifyCandidates } from './graph.ts'
 import { atlasCity } from './atlas.ts'
-import { addVerifier, listVerifiers, maybeSync, removeVerifier, syncVerifiers, verifiedBy } from './verif.ts'
+import { addVerifier, decideCandidate, listCandidates, listVerifiers, maybeSync, removeVerifier, syncVerifiers, verifiedBy, watchRoot } from './verif.ts'
 import { HOBBY_IDS } from '../../../packages/core/hobbies.ts'
 import { readCodes, sharedLangs } from '../../../packages/core/geo.ts'
 import { compatible, profileError, rank, sharedHobbies } from '../../../packages/core/deck.ts'
@@ -503,9 +503,10 @@ route('POST', '/api/report', async ({ env, req, me, now }) => {
   return ok()
 })
 
-async function notifyAdmins(env: Env, now: number) {
+async function notifyAdmins(env: Env, now: number, kind: 'report' | 'verifier' = 'report') {
   const adm = String(env.ADMIN_DIDS ?? '').split(',').map(s => s.trim()).filter(Boolean)
-  for (const did of adm) await addAlert(env, did, 'report', now)
+  if (kind === 'verifier') await run(env.DB, "INSERT OR REPLACE INTO meta VALUES('verif_watch_push',?)", String(now))
+  for (const did of adm) await addAlert(env, did, kind, now)
   try {
     if (!pushReady(env)) return
     for (const did of adm) {
@@ -523,7 +524,9 @@ route('GET', '/api/push/peek', async ({ env, me, now }) => {
   if ((pn?.n ?? 0) > 0) return json({ kind: 'poke' })
   if (!me.admin) return json({})
   const r = await first<{ n: number }>(env.DB, "SELECT COUNT(*) n FROM reports WHERE status='open' AND created_at>?", now - 30 * 60_000)
-  return json((r?.n ?? 0) > 0 ? { kind: 'report' } : {})
+  if ((r?.n ?? 0) > 0) return json({ kind: 'report' })
+  const vw = Number((await first<{ value: string }>(env.DB, "SELECT value FROM meta WHERE key='verif_watch_push'"))?.value ?? 0)
+  return json(vw > now - 30 * 60_000 ? { kind: 'verifier' } : {})
 }, 'user')
 
 route('PUT', '/api/push', async ({ env, req, me, now }) => {
@@ -605,6 +608,20 @@ route('DELETE', '/api/admin/verifiers', admin(async ({ env, req }) => {
   if (!(await removeVerifier(env, (await body(req)).handle))) fail(400, 'bad_request')
   return ok()
 }), 'user')
+route('GET', '/api/admin/verifier-candidates', admin(async ({ env }) => json(await listCandidates(env))), 'user')
+route('POST', '/api/admin/verifier-candidates', admin(async ({ env, req, now, wait }) => {
+  const b = await body(req)
+  if (!(await decideCandidate(env, b.did, b.approve, now))) fail(404, 'not_found')
+  if (b.approve === true) await maybeSync(env, now, wait)
+  return ok()
+}), 'user')
+route('POST', '/api/dev/candidate', async ({ env, req, now }) => {
+  if (!devMode(env)) fail(404, 'not_found')
+  const b = await body(req)
+  await run(env.DB, 'INSERT OR REPLACE INTO verifier_candidates(did,handle,found_at,status) VALUES(?,?,?,\'new\')', String(b.did).slice(0, 80), String(b.handle).slice(0, 80), now)
+  await notifyAdmins(env, now, 'verifier')
+  return ok()
+})
 route('POST', '/api/dev/verification', async ({ env, req }) => {
   if (!devMode(env)) fail(404, 'not_found')
   const b = await body(req)
@@ -707,6 +724,8 @@ export default {
     else if (ev.cron.startsWith('0 8')) {
       const h = madridParts(now).h
       if (h === 10) { await pushPass(env, now); await syncVerifiers(env, now).catch(() => {}) }
+      const q = madridParts(now)
+      if (h === 14 && new Date(Date.UTC(q.y, q.m - 1, q.d)).getUTCDay() === 6) { try { if ((await watchRoot(env, now)) > 0) await notifyAdmins(env, now, 'verifier') } catch (e) { console.log('watch_failed', String((e as Error).message).slice(0, 40)) } }
       if (h === 10 || h === 14 || h === 19) await digestPass(env, now)
     }
   }

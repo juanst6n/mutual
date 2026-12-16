@@ -1,6 +1,10 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { I18N, LOCALES, pickLocale, type Key, type Locale } from '../../../packages/i18n/index.ts'
 import { pickVias } from '../../../packages/core/deck.ts'
+import { bskyCheck } from '../../../packages/core/verifiers.ts'
+
+export type Check = { label: string; handle: string; src?: 'bsky' }
+const bskyOf = (v: unknown): Check | null => { const c = bskyCheck(v); return c ? { ...c, src: 'bsky' } : null }
 
 export class ApiError extends Error { constructor(public code: string) { super(code) } }
 
@@ -70,12 +74,12 @@ export const BskyMark = () => <svg className="icon bskymark" viewBox="0 0 24 24"
 export const Logo = ({ size = 32 }: { size?: number }) => <img src="/icon.svg" alt="" width={size} height={size} />
 
 export const appviewRef = { url: 'https://public.api.bsky.app' }
-export async function publicProfile(did: string): Promise<{ name: string; handle: string; avatar: string } | null> {
+export async function publicProfile(did: string): Promise<{ name: string; handle: string; avatar: string; bsky: Check | null } | null> {
   try {
     const r = await fetch(`${appviewRef.url}/xrpc/app.bsky.actor.getProfile?actor=${encodeURIComponent(did)}`, { signal: AbortSignal.timeout(8000) })
     if (!r.ok) return null
     const p: any = await r.json()
-    return { name: String(p.displayName || p.handle || ''), handle: String(p.handle || ''), avatar: String(p.avatar || '') }
+    return { name: String(p.displayName || p.handle || ''), handle: String(p.handle || ''), avatar: String(p.avatar || ''), bsky: bskyOf(p.verification) }
   } catch { return null }
 }
 
@@ -235,7 +239,7 @@ export async function followsPage(did: string, cursor?: string): Promise<{ items
 }
 export const pickedKey = (ym: string) => 'picked-' + ym
 
-export interface Profile { name: string; handle: string; avatar: string; bio: string }
+export interface Profile { name: string; handle: string; avatar: string; bio: string; bsky?: Check | null }
 export async function profilesFor(dids: string[]): Promise<Map<string, Profile>> {
   const out = new Map<string, Profile>()
   const chunks: string[][] = []
@@ -245,7 +249,7 @@ export async function profilesFor(dids: string[]): Promise<Map<string, Profile>>
       const r = await fetch(`${appviewRef.url}/xrpc/app.bsky.actor.getProfiles?${ch.map(d => 'actors=' + encodeURIComponent(d)).join('&')}`, { signal: AbortSignal.timeout(8000) })
       if (!r.ok) return
       const j: any = await r.json()
-      for (const p of Array.isArray(j?.profiles) ? j.profiles : []) if (typeof p?.did === 'string') out.set(p.did, { name: String(p.displayName || p.handle || '').slice(0, 80), handle: String(p.handle ?? '').slice(0, 80), avatar: String(p.avatar ?? ''), bio: String(p.description ?? '').slice(0, 300) })
+      for (const p of Array.isArray(j?.profiles) ? j.profiles : []) if (typeof p?.did === 'string') out.set(p.did, { name: String(p.displayName || p.handle || '').slice(0, 80), handle: String(p.handle ?? '').slice(0, 80), avatar: String(p.avatar ?? ''), bio: String(p.description ?? '').slice(0, 300), bsky: bskyOf(p.verification) })
     } catch {}
   }))
   return out

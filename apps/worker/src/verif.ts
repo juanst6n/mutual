@@ -1,4 +1,4 @@
-import { SEED_VERIFIERS, normHandle, parseVerification, safePds } from '../../../packages/core/verifiers.ts'
+import { MU_ROOT_DID, SEED_VERIFIERS, normHandle, parseListSubject, parseVerification, safePds } from '../../../packages/core/verifiers.ts'
 import { all, appview, devMode, first, run, stmt, DAY, type Env } from './lib.ts'
 
 const PAGE = 100
@@ -123,4 +123,48 @@ export const listVerifiers = async (env: Env) => {
   const counts = new Map((await all<{ issuer: string; n: number }>(env.DB, 'SELECT issuer, COUNT(*) n FROM verifications GROUP BY issuer')).map(r => [r.issuer, r.n]))
   const rows = await all<{ handle: string; did: string | null; label: string; disabled: number; complete: number; synced_at: number | null; error: string | null }>(env.DB, 'SELECT handle,did,label,disabled,complete,synced_at,error FROM verifiers ORDER BY handle')
   return rows.map(({ did, ...r }) => ({ ...r, n: (did && counts.get(did)) || 0 }))
+}
+
+export async function watchRoot(env: Env, now: number): Promise<number> {
+  if (devMode(env)) return 0
+  const doc = await getJson(`https://plc.directory/${MU_ROOT_DID}`)
+  const svc = (doc.service ?? []).find((x: any) => typeof x?.id === 'string' && x.id.endsWith('#atproto_pds'))
+  const pds = safePds(svc?.serviceEndpoint)
+  if (!pds) throw new Error('no_pds')
+  const subjects: string[] = []
+  let cursor: string | null = null
+  for (let i = 0; i < 4; i++) {
+    const q = new URLSearchParams({ repo: MU_ROOT_DID, collection: 'app.bsky.graph.listitem', limit: '100' })
+    if (cursor) q.set('cursor', cursor)
+    const j = await getJson(`${pds}/xrpc/com.atproto.repo.listRecords?${q}`)
+    for (const r of Array.isArray(j.records) ? j.records : []) { const d = parseListSubject(r); if (d) subjects.push(d) }
+    cursor = typeof j.cursor === 'string' ? j.cursor : null
+    if (!cursor) break
+  }
+  const known = new Set((await all<{ did: string }>(env.DB, 'SELECT did FROM verifiers WHERE did IS NOT NULL')).map(r => r.did))
+  const seen = new Set((await all<{ did: string }>(env.DB, 'SELECT did FROM verifier_candidates')).map(r => r.did))
+  let added = 0
+  for (const did of [...new Set(subjects)]) {
+    if (known.has(did) || seen.has(did) || added >= 20) continue
+    try {
+      const p = await getJson(`${appview(env)}/xrpc/app.bsky.actor.getProfile?actor=${encodeURIComponent(did)}`)
+      const handle = normHandle(p.handle)
+      if (!handle || p.did !== did) continue
+      if ((await first<{ handle: string }>(env.DB, 'SELECT handle FROM verifiers WHERE handle=?', handle))) continue
+      await run(env.DB, 'INSERT OR IGNORE INTO verifier_candidates(did,handle,found_at) VALUES(?,?,?)', did, handle, now)
+      added++
+    } catch { console.log('watch_profile_failed') }
+  }
+  return added
+}
+
+export const listCandidates = (env: Env) => all<{ did: string; handle: string; found_at: number }>(env.DB, "SELECT did,handle,found_at FROM verifier_candidates WHERE status='new' ORDER BY found_at DESC, handle LIMIT 50")
+
+export async function decideCandidate(env: Env, did: unknown, approve: unknown, now: number) {
+  if (typeof did !== 'string') return false
+  const c = await first<{ handle: string }>(env.DB, "SELECT handle FROM verifier_candidates WHERE did=? AND status='new'", did)
+  if (!c) return false
+  if (approve === true) await addVerifier(env, c.handle)
+  await run(env.DB, 'UPDATE verifier_candidates SET status=?,decided_at=? WHERE did=?', approve === true ? 'approved' : 'rejected', now, did)
+  return true
 }

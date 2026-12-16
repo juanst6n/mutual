@@ -257,13 +257,13 @@ export function RenewSheet({ onClose }: { onClose: () => void }) {
   )
 }
 
-export function VBadge({ v }: { v?: { label: string; handle: string } | null }) {
+export function VBadge({ v }: { v?: { label: string; handle: string; src?: 'bsky' } | null }) {
   const { t } = useApp()
   if (!v) return null
   return (
-    <span className="vbadge" role="img" title={`${t('verifiedBy')} ${v.label}`} aria-label={`${t('verifiedBy')} ${v.label} ${t('verifiedOnMu')}`}>
+    <span className="vbadge" role="img" title={`${t('verifiedBy')} ${v.label}`} aria-label={`${t('verifiedBy')} ${v.label}${v.src === 'bsky' && v.handle === 'bsky.app' ? '' : ' ' + t(v.src === 'bsky' ? 'verifiedOnBsky' : 'verifiedOnMu')}`}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#d6246f" d="M12 1.8l2.5 1.9 3.1-.3 1.1 2.9 2.7 1.7-.9 3 .9 3-2.7 1.7-1.1 2.9-3.1-.3L12 21.2l-2.5-1.9-3.1.3-1.1-2.9-2.7-1.7.9-3-.9-3 2.7-1.7 1.1-2.9 3.1.3z" /><path fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" d="M8 11.8l2.9 2.9 5.2-5.4" /></svg>
-      <span>{t('verifiedOnMu')}</span>
+      <span>{t(v.src === 'bsky' ? 'verifiedOnBsky' : 'verifiedOnMu')}</span>
     </span>
   )
 }
@@ -282,7 +282,7 @@ export function RelTag({ rel }: { rel: Rel | null }) {
   return <span className={`relt ${rel}`} role="img" aria-label={t(`${k}Long` as Key)}>{t(k as Key)}</span>
 }
 
-export function Reveal({ did, compact, verified, hobbies, common, rel, extra }: { did: string; compact?: boolean; extra?: ReactNode; rel?: Rel | null; verified?: { label: string; handle: string } | null; hobbies?: string[]; common?: string[] }) {
+export function Reveal({ did, compact, verified, hobbies, common, rel, extra }: { did: string; compact?: boolean; extra?: ReactNode; rel?: Rel | null; verified?: { label: string; handle: string; src?: 'bsky' } | null; hobbies?: string[]; common?: string[] }) {
   const { t } = useApp()
   const [p, setP] = useState<any>(undefined)
   const [open, setOpen] = useState(false)
@@ -294,11 +294,11 @@ export function Reveal({ did, compact, verified, hobbies, common, rel, extra }: 
         {p?.avatar ? <img className="avatar" src={p.avatar} alt="" /> : <span className="avatar" aria-hidden="true">{(p?.name || '?')[0]?.toUpperCase()}</span>}
       </button>
       <div className="who">
-        <div className="nameline"><h3>{p === undefined ? t('loading') : p?.name || did}</h3><VBadge v={verified} /></div>
+        <div className="nameline"><h3>{p === undefined ? t('loading') : p?.name || did}</h3><VBadge v={verified ?? p?.bsky} /></div>
         {p === null ? <p className="muted small">{t('unresolved')}</p> : p && <div className="hline"><p className="muted">@{p.handle}</p><RelTag rel={rel ?? null} /></div>}
         {!compact && !!p && <p className="muted small">{t('seeProfileHint')}</p>}
       </div>
-      {open && <ProfileSheet card={{ did, profile: p || undefined, verified }} onClose={() => setOpen(false)} />}
+      {open && <ProfileSheet card={{ did, profile: p || undefined, verified: verified ?? p?.bsky }} onClose={() => setOpen(false)} />}
       {hob && !!hobbies && <HobbySheet card={{ did, profile: p || undefined, hobbies, common: common ?? [] }} onClose={() => setHob(false)} />}
       <div className="openrow"><a className="btn mubtn" aria-label={t('openMuLabel')} href={`https://mu.social/profile/${p?.handle || did}`} target="_blank" rel="noopener noreferrer"><Icon name="external" />{t('openMu')}</a><a className="btn bskybtn" aria-label={t('openBlueskyLabel')} href={`https://bsky.app/profile/${did}`} target="_blank" rel="noopener noreferrer"><BskyMark /></a>{extra}</div>
       {!!hobbies && !compact && <button type="button" className="hobbtn light" aria-haspopup="dialog" aria-label={`${hobbySummary({ hobbies, common: common ?? [] }, t)}. ${t('seeHobbies')}`} onClick={() => setHob(true)}><span>{hobbies.length ? hobbySummary({ hobbies, common: common ?? [] }, t) : t('noHobbies')}</span><Icon name="chevron" /></button>}
@@ -370,7 +370,7 @@ export function ProfileSheet({ card, onClose }: { card: any; onClose: () => void
           <div className="phead">
             {card.profile?.avatar ? <img className="avatar" src={card.profile.avatar} alt="" /> : <span className="avatar" aria-hidden="true">{String(name)[0]?.toUpperCase()}</span>}
             <div className="who">
-              <div className="nameline"><h2 id="psheet-title">{name}</h2><VBadge v={card.verified} /></div>
+              <div className="nameline"><h2 id="psheet-title">{name}</h2><VBadge v={card.verified ?? card.profile?.bsky} /></div>
               {!!card.profile?.handle && <p className="muted">@{card.profile.handle}</p>}
             </div>
             <button className="ghost" onClick={onClose}>{t('close')}</button>
@@ -493,7 +493,7 @@ function Card({ card, top, onDecide, fling, onProfile, onHobbies, onBlock }: { c
         <div className="cwho">
           <button type="button" className="picbtn" tabIndex={top ? 0 : -1} aria-label={`${t('seeProfile')} ${card.profile?.name || ''}`.trim()} onClick={e => { if (e.detail === 0) onProfile(card) }}>{card.profile?.avatar ? <img className="pic" src={card.profile.avatar} alt="" draggable={false} /> : <span className="pic ph" aria-hidden="true">{(card.profile?.name || '?')[0]?.toUpperCase()}</span>}</button>
           <div className="wtxt">
-            <div className="nameline"><h2 className="wname">{card.profile?.name || t('someone')}</h2><VBadge v={card.verified} /></div>
+            <div className="nameline"><h2 className="wname">{card.profile?.name || t('someone')}</h2><VBadge v={card.verified ?? card.profile?.bsky} /></div>
             {!!card.profile?.handle && <div className="hline"><p className="whandle">@{card.profile.handle}</p><RelTag rel={relFor(me.did, card.did)} /></div>}
             <p className="pichint" aria-hidden="true">{t('seeProfileHint')}</p>
           </div>
@@ -948,9 +948,11 @@ export function Admin() {
   const [busy, act] = useAction()
   const [vs, setVs] = useState<any[] | null>(null)
   const [vh, setVh] = useState('')
+  const [cands, setCands] = useState<{ did: string; handle: string }[] | null>(null)
+  const loadC = () => api<{ did: string; handle: string }[]>('admin/verifier-candidates').then(setCands).catch(say)
   const loadV = () => api<any[]>('admin/verifiers').then(setVs).catch(say)
   const load = () => api<any[]>('admin/reports').then(setList).catch(say)
-  useEffect(() => { load(); loadV() }, [])
+  useEffect(() => { load(); loadV(); loadC() }, [])
   return (
     <main>
       <p><a className="btn ghost" href="#/settings">{t('back')}</a></p>
@@ -965,6 +967,18 @@ export function Admin() {
         {r.detail && <p className="reportbox"><strong>{t('reportDetailLabel')}:</strong> {r.detail}</p>}
         <div className="row"><button disabled={busy} onClick={() => act(async () => { await api(`admin/reports/${r.id}`, 'POST', { action: 'dismiss' }); load() })}>{t('dismiss')}</button><button disabled={busy} onClick={() => act(async () => { await api(`admin/reports/${r.id}`, 'POST', { action: 'accept' }); load() })}>{t('accept')}</button><button className="danger" disabled={busy} onClick={() => act(async () => { await api(`admin/reports/${r.id}`, 'POST', { action: 'suspend' }); load() })}>{t('suspend')}</button></div>
       </article>)}
+      <section className="panel">
+        <h2 className="small">{t('adminCandidates')}</h2>
+        <p className="muted small">{t('adminCandidatesHint')}</p>
+        {cands && !cands.length && <p className="muted small">{t('adminCandidatesNone')}</p>}
+        {cands?.map(c => <div className="vrow" key={c.did}>
+          <span><strong>{c.handle}</strong></span>
+          <span className="row">
+            <button className="primary" disabled={busy} onClick={() => act(async () => { await api('admin/verifier-candidates', 'POST', { did: c.did, approve: true }); loadC(); loadV() })}>{t('approve')}</button>
+            <button className="ghost" disabled={busy} onClick={() => act(async () => { await api('admin/verifier-candidates', 'POST', { did: c.did, approve: false }); loadC() })}>{t('reject')}</button>
+          </span>
+        </div>)}
+      </section>
       <section className="panel">
         <h2 className="small">{t('adminVerifiers')}</h2>
         <p className="muted small">{t('verifiersHelp')}</p>
@@ -1141,6 +1155,7 @@ function AlertRow({ a }: { a: AlertItem }) {
     : a.kind === 'gone' ? ['person', t('alertGone'), '#/matches']
     : a.kind === 'expired' ? ['person', t(a.n === 1 ? 'alertExpired1' : 'alertExpiredN', { n: a.n ?? 0 }), '#/matches']
     : a.kind === 'report' ? ['bell', t('alertReport'), '#/admin']
+    : a.kind === 'verifier' ? ['bell', t('alertVerifier'), '#/admin']
     : a.kind === 'reportres' ? ['check', t(a.ref === 'accepted' ? 'alertReportAccepted' : 'alertReportRejected'), '#/alerts']
     : a.kind === 'renew' ? ['check', `${t(days === 1 ? 'windowDay' : 'windowDays', { n: days })} ${t('windowText')}`, '#/renew']
     : ['heart', `${t('alertNews', { v: String(a.news?.v ?? '') })} ${a.news ? newsText(a.news, locale) : ''}`, '#/']

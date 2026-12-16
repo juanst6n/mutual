@@ -16,5 +16,6 @@ Documento de trabajo, no asesoramiento jurídico. Responsable: Juan A. Esteban R
 | Alertas | Informar dentro de la app | 6.1.b | DID, tipo, referencia | Cloudflare | 30 días | Borrado automático |
 | Límites de uso | Seguridad y cuota | 6.1.f | Clave de límite con identificador, contador | Cloudflare | Caducidad corta | Borrado automático |
 | Verificaciones | Mostrar insignias públicas | Por determinar | Registros públicos de verificadores | Cloudflare | Se renuevan a diario | Solo datos públicos |
+| Propuestas de verificadores | Mantener la lista de verificadores con aprobación manual | Por determinar | DID y alias públicos de organizaciones de la lista «Trusted verifiers on mu» (no son datos de usuarios) | Cloudflare | Hasta que el administrador decide; se conservan las decididas | Solo datos públicos |
 
 Pendiente de verificar: plazo real de copias de seguridad de D1 (Time Travel), contrato de encargo con Cloudflare en el plan gratuito, transferencias internacionales, base jurídica definitiva por finalidad.
