@@ -704,7 +704,7 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
         <h1>{t('matches')}</h1>
         {!!list && list.length > 1 && <button type="button" className="ghost sortbtn" aria-pressed={sorting} onClick={() => setSorting(v => !v)}>{t(sorting ? 'sortDone' : 'sortList')}</button>}
       </div>
-      {done && <p role="status" className="notice">{done}</p>}
+      {done && <p role="status" className="notice stickynote">{done}</p>}
       {sorting && !!shown && <section className="panel sortpanel">
         <p className="muted small">{t('sortHelp')}</p>
         <ul className="orows" ref={rowsRef}>
@@ -731,7 +731,7 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
             if (m.crush) { if (confirm(t('crushRemove'))) act(async () => { await api('crush', 'DELETE'); setDone(t('crushRemoved')); load() }); return }
             if (!confirm(t('crushAsk'))) return
             act(async () => { const r = await api<{ mutual: boolean }>('crush', 'PUT', { did: m.did }); setDone(t(r.mutual ? 'crushMutualNow' : 'crushSaved')); if (r.mutual) playSound('mutual'); load() })
-          }}><Icon name="heart" /></button>}<button type="button" className={`btn pokebtn${m.pokeCan ? ' ready' : ''}`} aria-label={t(!m.pokeCan ? 'pokeSent' : m.pokeIn > (m.pokeOut || 0) ? 'pokeBack' : 'pokeSend')} title={t(!m.pokeCan ? 'pokeSent' : m.pokeIn > (m.pokeOut || 0) ? 'pokeBack' : 'pokeSend')} disabled={busy || !m.pokeCan} onClick={() => poke(m.did)}><Icon name="poke" /></button></>} />
+          }}><Icon name="heart" /></button>}<button type="button" className={`btn pokebtn${m.pokeCan ? ' ready' : ' cool'}`} aria-disabled={!m.pokeCan} aria-label={t(!m.pokeCan ? 'pokeSent' : m.pokeIn > (m.pokeOut || 0) ? 'pokeBack' : 'pokeSend')} title={t(!m.pokeCan ? 'pokeSent' : m.pokeIn > (m.pokeOut || 0) ? 'pokeBack' : 'pokeSend')} disabled={busy} onClick={() => m.pokeCan ? poke(m.did) : setDone(t('err_poke_limit'))}><Icon name="poke" /></button></>} />
           {m.pokeIn > 0 && m.pokeIn >= (m.pokeOut || 0) && <div className="pokerow"><span className="poketag"><Icon name="poke" />{t('pokeGot')}</span></div>}
           <div className="modeact">
           {(m.presencial || m.virtual) && <p className="mtags">{m.presencial && <span><Icon name="person" />{t('presencial')}</span>}{m.virtual && <span><Icon name="globe" />{t('virtual')}</span>}</p>}
