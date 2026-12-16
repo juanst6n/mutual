@@ -67,5 +67,5 @@ export const eu: Record<Key, string> = {
   verifiedOnBsky: "Bluesky-n", alertVerifier: "Egiaztatzaile berriak daude Administrazioan berrikusteko.", adminCandidates: "Proposatutako egiaztatzaileak", adminCandidatesNone: "Ez dago proposamen zain.", adminCandidatesHint: "«Trusted verifiers on mu» zerrendatik datoz. Ez dira aktibatzen onartu arte.", approve: "Onartu", reject: "Baztertu",
   moodTitle: "Zer moduz zaude orain?", moodHint: "Aukeratu egoera bat. Zure mutualek bakarrik ikusiko dute zure txartelean eta {n} egunera iraungitzen da.", moodClear: "Nire egoera kendu", mood_sol: "Nire aro zoriontsuan nago", mood_tarta: "Arrazoirik gabe ospatzen ari naiz", mood_corazon: "Crush moduan nago", mood_llama: "Sutan nago", mood_nube: "Hegazkin moduan nago", mood_fantasma: "Mamu moduan nago", mood_taza: "Kafeinarekin nabil", mood_arcoiris: "Bibrazio onak ditut", mood_trebol: "Gaur dena ateratzen zait", mood_gato: "Katu moduan nago", mood_bizum: "Egin iezadazu bizum bat", mood_osito: "Laztanak nahi ditut",
   petToggle: "Erakutsi nire egoera pantailan ibiltzen den maskota gisa",
-  dmLabel: "Mezu bat idatzi. Bere profila irekitzen du mu.social-en"
+  dmLabel: "Mezu bat idatzi. Bere profila irekitzen du"
 }

@@ -67,5 +67,5 @@ export const ca: Record<Key, string> = {
   verifiedOnBsky: "a Bluesky", alertVerifier: "Hi ha verificadors nous per revisar a Administració.", adminCandidates: "Verificadors proposats", adminCandidatesNone: "No hi ha propostes pendents.", adminCandidatesHint: "Surten de la llista «Trusted verifiers on mu». No s'activen fins que els aprovis.", approve: "Aprova", reject: "Rebutja",
   moodTitle: "Com estàs ara?", moodHint: "Tria un estat. Només el veuran els teus mutuals a la teva targeta i caduca als {n} dies.", moodClear: "Treure el meu estat", mood_sol: "Estic en la meva era feliç", mood_tarta: "Celebro sense motiu", mood_corazon: "Estic en mode crush", mood_llama: "Estic on fire", mood_nube: "Estic en mode avió", mood_fantasma: "Estic en mode fantasma", mood_taza: "Funciono amb cafeïna", mood_arcoiris: "Tinc les vibracions altes", mood_trebol: "Avui em surt tot", mood_gato: "Estic en mode gat", mood_bizum: "Fes-me un bizum", mood_osito: "Vull mimos",
   petToggle: "Mostrar el meu estat com a mascota que passeja per la pantalla",
-  dmLabel: "Escriure un missatge. Obre el seu perfil a mu.social"
+  dmLabel: "Escriure un missatge. Obre el seu perfil"
 }

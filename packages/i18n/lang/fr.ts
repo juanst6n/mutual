@@ -67,5 +67,5 @@ export const fr: Record<Key, string> = {
   verifiedOnBsky: "sur Bluesky", alertVerifier: "De nouveaux vérificateurs attendent un examen dans l’Administration.", adminCandidates: "Vérificateurs proposés", adminCandidatesNone: "Aucune proposition en attente.", adminCandidatesHint: "Ils viennent de la liste « Trusted verifiers on mu ». Aucun n’est activé avant votre approbation.", approve: "Approuver", reject: "Rejeter",
   moodTitle: "Comment te sens-tu ?", moodHint: "Choisis un statut. Seuls tes mutuals le verront sur ta carte, et il expire après {n} jours.", moodClear: "Retirer mon statut", mood_sol: "Je suis dans mon ère heureuse", mood_tarta: "Je fête sans raison", mood_corazon: "Je suis en mode crush", mood_llama: "Je suis on fire", mood_nube: "Je suis en mode avion", mood_fantasma: "Je suis en mode fantôme", mood_taza: "Je tourne à la caféine", mood_arcoiris: "J’ai les vibes au top", mood_trebol: "Aujourd’hui, tout me réussit", mood_gato: "Je suis en mode chat", mood_bizum: "Envoie-moi des sous", mood_osito: "Je veux des câlins",
   petToggle: "Afficher mon statut comme une mascotte qui se promène à l’écran",
-  dmLabel: "Écrire un message. Ouvre son profil sur mu.social"
+  dmLabel: "Écrire un message. Ouvre son profil"
 }

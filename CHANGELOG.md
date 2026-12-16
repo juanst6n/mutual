@@ -4,7 +4,7 @@ Mutual uses a simple `0.N` version number that increases with each deployment. T
 
 ## 0.54 (2026-12-16)
 
-- Mutuals cards show an envelope when both people accept direct messages. It uses the public chat setting of each profile (`all`, `following` or `none`; unset counts as `following`) and the follow relations already loaded; if anything is unknown, it is hidden. The envelope opens the person's profile on mu.social, where the message button lives. Mutual does not read, send or store messages and asks for no new permission. The follow tag ("Mutual follow", "You follow", "Follows you") now sits next to the name instead of the handle, and the "mu" button lost its arrow icon. No migration.
+- Mutuals cards show an envelope when both people accept direct messages. It uses the public chat setting of each profile (`all`, `following` or `none`; unset counts as `following`) and the follow relations already loaded; if anything is unknown, it is hidden. The envelope opens the person's profile sheet inside Mutual (the same one as tapping the photo), where the mu and Bluesky buttons are. Mutual does not read, send or store messages and asks for no new permission. The follow tag ("Mutual follow", "You follow", "Follows you") now sits next to the name instead of the handle, and the "mu" button lost its arrow icon. No migration.
 
 ## 0.53 (2026-12-16)
 
