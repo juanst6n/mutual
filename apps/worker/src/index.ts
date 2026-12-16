@@ -518,6 +518,8 @@ route('GET', '/api/push/peek', async ({ env, me, now }) => {
   const rp = await first<{ push_renew_at: number | null; valid_until: number }>(env.DB, 'SELECT push_renew_at,valid_until FROM profiles WHERE did=?', me.did)
   const rk = rp ? renewPush(now, rp.push_renew_at, rp.valid_until) : null
   if (rk) return json({ kind: 'renew', last: rk === 'last' })
+  const pn = await first<{ n: number }>(env.DB, 'SELECT COUNT(*) n FROM pokes WHERE other=? AND seen_at IS NULL AND at>?', me.did, now - POKE_TTL)
+  if ((pn?.n ?? 0) > 0) return json({ kind: 'poke' })
   if (!me.admin) return json({})
   const r = await first<{ n: number }>(env.DB, "SELECT COUNT(*) n FROM reports WHERE status='open' AND created_at>?", now - 30 * 60_000)
   return json((r?.n ?? 0) > 0 ? { kind: 'report' } : {})
