@@ -2,6 +2,14 @@ export type NewsLocale = 'ca' | 'gl' | 'eu' | 'de' | 'fr' | 'it'
 export type NewsText = Record<NewsLocale, string>
 
 export const NEWS_TR: Record<number, NewsText> = {
+  52: {
+    ca: "Novetat: l’estat. Tria als Ajustos com estàs (en la teva era feliç, on fire, en mode fantasma…) i els teus mutuals ho veuran a la teva targeta durant set dies. Si vols, el teu dibuix passeja com a mascota per la pantalla.",
+    gl: "Novidade: o estado. Elixe en Axustes como estás (na túa era feliz, on fire, en modo pantasma…) e os teus mutuals velo na túa tarxeta durante sete días. Se queres, o teu debuxo pasea como mascota pola pantalla.",
+    eu: "Berritasuna: egoera. Ezarpenetan aukeratu nola zauden (zure aro zoriontsuan, sutan, mamu moduan…) eta zure mutualek zazpi egunez ikusiko dute zure txartelean. Nahi baduzu, zure marrazkia maskota gisa ibiliko da pantailan.",
+    de: "Neu: der Status. Wähle in den Einstellungen, wie du dich fühlst (in deiner glücklichen Ära, on fire, im Geistermodus…), und deine Mutuals sehen es sieben Tage lang auf deiner Karte. Wenn du magst, läuft deine Zeichnung als Haustier über den Bildschirm.",
+    fr: "Nouveau : le statut. Choisis dans Réglages comment tu te sens (dans ton ère heureuse, on fire, en mode fantôme…) et tes mutuals le verront sur ta carte pendant sept jours. Si tu veux, ton dessin se promène comme une mascotte sur ton écran.",
+    it: "Novità: lo stato. Scegli in Impostazioni come ti senti (nella tua era felice, on fire, in modalità fantasma…) e i tuoi mutual lo vedranno sulla tua scheda per sette giorni. Se vuoi, il tuo disegno passeggia come mascotte sullo schermo."
+  },
   50: {
     ca: "Novetat: el Toc. A Mutuals pots fer un toc a algú amb qui ja has fet mutual; la seva targeta puja a dalt i vibra en obrir. També hi ha sons (els pots treure als Ajustos), els suggeriments ara van a @mutual.eurosky.social i la llista d'idiomes està en ordre alfabètic.",
     gl: "Novidade: o Toque. En Mutuals podes darlle un toque a alguén con quen xa fixeches mutual; a súa tarxeta sobe arriba e vibra ao abrir. Tamén hai sons (podes quitalos en Axustes), as suxestións van agora a @mutual.eurosky.social e a lista de idiomas está en orde alfabética.",

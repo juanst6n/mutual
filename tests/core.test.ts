@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { daysInMonth, daysLeft, firstOfMonth, inRenewalWindow, madridMidnight, madridParts, monthlyDecision, pushDue, renewPush, renewValidUntil, signupValidUntil } from '../packages/core/time.ts'
 import { HOBBIES } from '../packages/core/hobbies.ts'
+import { MOOD_DAYS, MOOD_IDS, isMood, moodActive } from '../packages/core/moods.ts'
 import { I18N, LOCALES, hobbyName, newsLang, newsText, pickLocale } from '../packages/i18n/index.ts'
 import { HOBBY_IDS_ORDER, HOBBY_NAMES, OTHER_HOBBY } from '../packages/i18n/lang/hobbies.ts'
 import { NEWS } from '../packages/core/news.ts'
@@ -327,4 +328,15 @@ describe('verifier discovery', () => {
     expect(bskyCheck({ verifiedStatus: 'none' })).toBeNull()
     expect(bskyCheck(undefined)).toBeNull()
   })
+})
+
+describe('status moods', () => {
+  it('validates ids', () => { expect(isMood('gato')).toBe(true); expect(isMood('cine')).toBe(false); expect(isMood(null)).toBe(false); expect(new Set(MOOD_IDS).size).toBe(MOOD_IDS.length) })
+  it('expires after the configured days', () => {
+    const t = Date.UTC(2026, 11, 16)
+    expect(moodActive('sol', t, t + (MOOD_DAYS * 864e5 - 1))).toBe(true)
+    expect(moodActive('sol', t, t + MOOD_DAYS * 864e5)).toBe(false)
+    expect(moodActive(null, t, t)).toBe(false); expect(moodActive('sol', null, t)).toBe(false); expect(moodActive('zzz', t, t)).toBe(false)
+  })
+  it('has a phrase in every language', () => { for (const id of MOOD_IDS) for (const l of LOCALES) expect(I18N[l][('mood_' + id) as keyof typeof I18N.es]).toBeTruthy() })
 })

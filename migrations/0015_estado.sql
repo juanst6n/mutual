@@ -1,0 +1,2 @@
+ALTER TABLE profiles ADD COLUMN mood TEXT;
+ALTER TABLE profiles ADD COLUMN mood_at INTEGER;

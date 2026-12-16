@@ -1,6 +1,8 @@
 import { Component, StrictMode, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { api, ApiError, appviewRef, C, Icon, Logo, madridYm, pickedKey, storage, translator, useApp, useLocale } from './app.tsx'
+import { Pet } from './moods.tsx'
+import { isMood } from '../../../packages/core/moods.ts'
 import { Onboarding, RenewSheet, Admin, Alerts, Shuffle, People, Deck, Landing, LegalPage, MatchOverlay, Matches, Settings, Signup } from './views.tsx'
 import { LOCALES, LOCALE_NAMES, type Key } from '../../../packages/i18n/index.ts'
 import { newsUnread } from '../../../packages/core/news.ts'
@@ -153,6 +155,7 @@ function Shell() {
       </header>
       {error && <p className="error notice" role="alert">{t(('err_' + error) as Key)}</p>}
       {content}
+      {nav && isMood(me.profile?.mood) && <Pet mood={me.profile.mood} />}
       {nav && <nav className="tabs" aria-label={t('brand')}>{tabs.map(([r, k, icon]) => <a key={r} href={`#/${r === 'deck' ? '' : r}`} aria-current={tab === r ? 'page' : undefined}><span className="ico"><Icon name={icon} />{r === 'matches' && dot && <i className="dot" role="img" aria-label={t('newMatch')} />}{r === 'alerts' && unread > 0 && <i className="cnt" role="img" aria-label={t('alertsUnread', { n: unread })}>{unread > 9 ? '9+' : unread}</i>}</span>{t(k)}</a>)}</nav>}
       {nav && me.profile && !me.profile.wideAsked && !me.profile.suspended && !match && <Onboarding onDone={on => { if (on) setDeckKey(k => k + 1) }} />}
       {replay && nav && me.profile?.wideAsked && !match && <Onboarding replay onClose={() => setReplay(false)} onDone={on => { if (on !== !!me.profile?.wide) setDeckKey(k => k + 1) }} />}

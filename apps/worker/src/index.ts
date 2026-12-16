@@ -5,6 +5,7 @@ import { relatedDids, verifyCandidates } from './graph.ts'
 import { atlasCity } from './atlas.ts'
 import { addVerifier, decideCandidate, listCandidates, listVerifiers, maybeSync, removeVerifier, syncVerifiers, verifiedBy, watchRoot } from './verif.ts'
 import { HOBBY_IDS } from '../../../packages/core/hobbies.ts'
+import { isMood, moodActive } from '../../../packages/core/moods.ts'
 import { readCodes, sharedLangs } from '../../../packages/core/geo.ts'
 import { compatible, profileError, rank, sharedHobbies } from '../../../packages/core/deck.ts'
 import { daysLeft, firstOfMonth, inRenewalWindow, madridParts, monthlyDecision, pushDue, renewPush, renewValidUntil, signupValidUntil, ymKey } from '../../../packages/core/time.ts'
@@ -25,7 +26,7 @@ const route = (method: string, path: string, h: Handler, who: 'public' | 'user' 
   routes.push([method, new RegExp('^' + path.replace(/:\w+/g, '([^/]+)') + '$'), h, who])
 const ok = () => json({ ok: true })
 
-interface Row { did: string; presencial: number; virtual: number; hobbies: string; valid_until: number; suspended: number; wide: number; wide_asked: number; country: string | null; pref_countries: string; langs: string; push_endpoint: string | null; push_estado: string; push_modo: string; city: string | null; city_name: string | null; region: string | null }
+interface Row { did: string; presencial: number; virtual: number; hobbies: string; valid_until: number; suspended: number; wide: number; wide_asked: number; country: string | null; pref_countries: string; langs: string; push_endpoint: string | null; push_estado: string; push_modo: string; city: string | null; city_name: string | null; region: string | null; mood: string | null; mood_at: number | null }
 const parse = (r: Row) => ({ ...r, presencial: !!r.presencial, virtual: !!r.virtual, hobbies: JSON.parse(r.hobbies) as string[], langs: readCodes(r.langs, 'lang'), prefCountries: readCodes(r.pref_countries, 'country') })
 
 async function activeProfile(env: Env, did: string, now: number) {
@@ -113,7 +114,7 @@ route('GET', '/api/me', async ({ env, req, now }) => {
   return json({
     did: me.did, admin: me.admin, now,
     window: { open: inRenewalWindow(now), daysLeft: daysLeft(now), renewed: !!p && p.valid_until > firstOfMonth(madridParts(now).y, madridParts(now).m, 1) },
-    profile: p && { presencial: p.presencial, virtual: p.virtual, hobbies: p.hobbies, country: p.country, prefCountries: p.prefCountries, langs: p.langs, validUntil: p.valid_until, push: p.push_estado === 'on', pushMode: p.push_modo === 'grouped' ? 'grouped' : 'instant', suspended: !!p.suspended, wide: !!p.wide, wideAsked: !!p.wide_asked, city: p.city_name, cityOn: !!p.city }
+    profile: p && { presencial: p.presencial, virtual: p.virtual, hobbies: p.hobbies, country: p.country, prefCountries: p.prefCountries, langs: p.langs, validUntil: p.valid_until, push: p.push_estado === 'on', pushMode: p.push_modo === 'grouped' ? 'grouped' : 'instant', suspended: !!p.suspended, wide: !!p.wide, wideAsked: !!p.wide_asked, mood: moodActive(p.mood, p.mood_at, now) ? p.mood : null, moodAt: moodActive(p.mood, p.mood_at, now) ? p.mood_at : null, city: p.city_name, cityOn: !!p.city }
   })
 }, 'public')
 
@@ -142,6 +143,15 @@ route('PUT', '/api/profile', async ({ env, req, me, now }) => {
     ON CONFLICT(did) DO UPDATE SET presencial=excluded.presencial,virtual=excluded.virtual,hobbies=excluded.hobbies,consent_at=excluded.consent_at,consent_version=excluded.consent_version,adult_at=excluded.adult_at,valid_until=excluded.valid_until,created_at=excluded.created_at,country=NULL,pref_countries='[]',langs='[]',city=NULL,city_name=NULL,region=NULL,push_endpoint=NULL,push_estado='off',push_pend=0,push_open_ym=NULL,push_last_ym=NULL`,
     me.did, +!!b.presencial, +!!b.virtual, hobbies, now, CONSENT_VERSION, now, signupValidUntil(now), now)
   await geo()
+  return ok()
+}, 'user')
+
+route('PUT', '/api/mood', async ({ env, req, me, now }) => {
+  const m = (await body(req)).mood
+  if (m !== null && !isMood(m)) fail(400, 'bad_request')
+  const p = await activeProfile(env, me.did, now)
+  if (!p) fail(404, 'not_found')
+  await run(env.DB, 'UPDATE profiles SET mood=?,mood_at=? WHERE did=?', m, m === null ? null : now, me.did)
   return ok()
 }, 'user')
 
@@ -390,8 +400,8 @@ route('GET', '/api/matches', async ({ env, me, now, wait }) => {
   const vmap = await verifiedBy(env, rows.map(r => r.o))
   wait(maybeSync(env, now, wait))
   const mine = await first<{ presencial: number; virtual: number; hobbies: string; langs: string }>(env.DB, 'SELECT presencial,virtual,hobbies,langs FROM profiles WHERE did=?', me.did)
-  const modes = new Map<string, { presencial: number; virtual: number; hobbies: string; langs: string }>()
-  if (rows.length) for (const r of await all<{ did: string; presencial: number; virtual: number; hobbies: string; langs: string }>(env.DB, 'SELECT did,presencial,virtual,hobbies,langs FROM profiles WHERE did IN (SELECT value FROM json_each(?))', JSON.stringify(rows.map(r => r.o)))) modes.set(r.did, r)
+  const modes = new Map<string, { presencial: number; virtual: number; hobbies: string; langs: string; mood: string | null; mood_at: number | null }>()
+  if (rows.length) for (const r of await all<{ did: string; presencial: number; virtual: number; hobbies: string; langs: string; mood: string | null; mood_at: number | null }>(env.DB, 'SELECT did,presencial,virtual,hobbies,langs,mood,mood_at FROM profiles WHERE did IN (SELECT value FROM json_each(?))', JSON.stringify(rows.map(r => r.o)))) modes.set(r.did, r)
   const myH: string[] = mine ? JSON.parse(mine.hobbies) : []
   const myL = readCodes(mine?.langs, 'lang')
   const cr = await all<{ did: string; other: string }>(env.DB, 'SELECT did,other FROM crush WHERE did=?1 OR other=?1', me.did)
@@ -406,7 +416,7 @@ route('GET', '/api/matches', async ({ env, me, now, wait }) => {
   }
   const acts = new Map<string, string[]>()
   for (const r of await all<{ did: string; other: string; acts: string }>(env.DB, 'SELECT did,other,acts FROM match_acts WHERE did=?1 OR other=?1', me.did)) acts.set(r.did + '>' + r.other, JSON.parse(r.acts))
-  return json(rows.map(r => { const o = modes.get(r.o); const oh: string[] = o ? JSON.parse(o.hobbies) : []; const q = pk.get(r.o); return { pokeOut: q?.out ?? 0, pokeIn: q?.in ?? 0, pokeFresh: !!q?.fresh, pokeCan: !q || q.out <= now - POKE_GAP || q.in > q.out, crush: myCrush === r.o, crushMutual: myCrush === r.o && crushedBy.has(r.o), acts: acts.get(r.o + '>' + me.did) ?? [], myActs: acts.get(me.did + '>' + r.o) ?? [], hobbies: oh, common: sharedHobbies(myH, oh), langs: readCodes(o?.langs, 'lang'), langCommon: sharedLangs(myL, readCodes(o?.langs, 'lang')), did: r.o, at: r.created_at, verified: vmap.get(r.o) ?? null, presencial: !!(o?.presencial && mine?.presencial), virtual: !!(o?.virtual && mine?.virtual) } }).sort((x, y) => +y.crushMutual - +x.crushMutual))
+  return json(rows.map(r => { const o = modes.get(r.o); const oh: string[] = o ? JSON.parse(o.hobbies) : []; const q = pk.get(r.o); return { pokeOut: q?.out ?? 0, pokeIn: q?.in ?? 0, pokeFresh: !!q?.fresh, pokeCan: !q || q.out <= now - POKE_GAP || q.in > q.out, crush: myCrush === r.o, crushMutual: myCrush === r.o && crushedBy.has(r.o), acts: acts.get(r.o + '>' + me.did) ?? [], myActs: acts.get(me.did + '>' + r.o) ?? [], hobbies: oh, mood: o && moodActive(o.mood, o.mood_at, now) ? o.mood : null, common: sharedHobbies(myH, oh), langs: readCodes(o?.langs, 'lang'), langCommon: sharedLangs(myL, readCodes(o?.langs, 'lang')), did: r.o, at: r.created_at, verified: vmap.get(r.o) ?? null, presencial: !!(o?.presencial && mine?.presencial), virtual: !!(o?.virtual && mine?.virtual) } }).sort((x, y) => +y.crushMutual - +x.crushMutual))
 })
 
 async function requireMatch(env: Env, me: string, other: unknown) {
@@ -560,7 +570,7 @@ route('DELETE', '/api/push', async ({ env, me }) => {
 }, 'user')
 
 route('GET', '/api/export', async ({ env, me, now }) => {
-  const p = await first<any>(env.DB, 'SELECT presencial,virtual,hobbies,country,pref_countries,langs,city_name,consent_at,consent_version,adult_at,valid_until,push_estado,push_modo,created_at FROM profiles WHERE did=?', me.did)
+  const p = await first<any>(env.DB, 'SELECT presencial,virtual,hobbies,mood,mood_at,country,pref_countries,langs,city_name,consent_at,consent_version,adult_at,valid_until,push_estado,push_modo,created_at FROM profiles WHERE did=?', me.did)
   const m = await all(env.DB, 'SELECT CASE WHEN did_a=?1 THEN did_b ELSE did_a END did, created_at FROM matches WHERE did_a=?1 OR did_b=?1', me.did)
   const pk = await all(env.DB, 'SELECT CASE WHEN did=?1 THEN \'sent\' ELSE \'received\' END direction, CASE WHEN did=?1 THEN other ELSE did END with_did, at FROM pokes WHERE did=?1 OR other=?1', me.did)
   const [s, bl] = [await first<any>(env.DB, 'SELECT COUNT(*) n FROM swipes WHERE owner_did=?', me.did), await first<any>(env.DB, 'SELECT COUNT(*) n FROM blocks WHERE owner_did=?', me.did)]

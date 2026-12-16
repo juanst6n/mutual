@@ -3,6 +3,8 @@ import { COUNTRIES, LANGS, MAX_LANGS, MAX_PREF_COUNTRIES, displayName } from '..
 import { NEWS, NEWS_DEFAULT_SEEN, type NewsItem } from '../../../packages/core/news.ts'
 import { api, ApiError, fetchPosts, type PostsResult, enablePush, feedbackLinks, FEEDBACK_HANDLE, testPush, fmtDate, followsPage, searchPeople, pickedKey, type Person, BskyMark, Icon, loadGraph, relFor, type Rel, Logo, madridYm, profilesFor, publicProfile, reducedMotion, storage, useAction, useApp } from './app.tsx'
 import { HOBBIES } from '../../../packages/core/hobbies.ts'
+import { MOOD_DAYS, MOOD_IDS, isMood } from '../../../packages/core/moods.ts'
+import { MoodArt, petEnabled, setPetEnabled } from './moods.tsx'
 import { arrange } from '../../../packages/core/pokes.ts'
 import { lockDisable, lockEnable, lockEnabled, lockSupported, lockVerify } from './lock.ts'
 import { buzz, isUnlocked, onUnlock, playSound, setSoundEnabled, soundEnabled } from './sound.ts'
@@ -277,12 +279,12 @@ export function useRel(): (did: string) => Rel | null {
 
 export function RelTag({ rel }: { rel: Rel | null }) {
   const { t } = useApp()
-  if (!rel) return null
+  if (!rel || rel === 'none') return null
   const k = rel === 'follows' ? 'relFollows' : rel === 'mutual' ? 'relMutual' : rel === 'ifollow' ? 'relIFollow' : 'relNone'
   return <span className={`relt ${rel}`} role="img" aria-label={t(`${k}Long` as Key)}>{t(k as Key)}</span>
 }
 
-export function Reveal({ did, compact, verified, hobbies, common, rel, extra }: { did: string; compact?: boolean; extra?: ReactNode; rel?: Rel | null; verified?: { label: string; handle: string; src?: 'bsky' } | null; hobbies?: string[]; common?: string[] }) {
+export function Reveal({ did, compact, verified, hobbies, common, rel, extra, mood }: { did: string; compact?: boolean; extra?: ReactNode; rel?: Rel | null; verified?: { label: string; handle: string; src?: 'bsky' } | null; hobbies?: string[]; common?: string[]; mood?: string | null }) {
   const { t } = useApp()
   const [p, setP] = useState<any>(undefined)
   const [open, setOpen] = useState(false)
@@ -300,6 +302,7 @@ export function Reveal({ did, compact, verified, hobbies, common, rel, extra }: 
       </div>
       {open && <ProfileSheet card={{ did, profile: p || undefined, verified: verified ?? p?.bsky }} onClose={() => setOpen(false)} />}
       {hob && !!hobbies && <HobbySheet card={{ did, profile: p || undefined, hobbies, common: common ?? [] }} onClose={() => setHob(false)} />}
+      {!compact && isMood(mood) && <p className="mood" role="status"><MoodArt id={mood} /><span>{t(`mood_${mood}` as Key)}</span></p>}
       <div className="openrow"><a className="btn mubtn" aria-label={t('openMuLabel')} href={`https://mu.social/profile/${p?.handle || did}`} target="_blank" rel="noopener noreferrer"><Icon name="external" />{t('openMu')}</a><a className="btn bskybtn" aria-label={t('openBlueskyLabel')} href={`https://bsky.app/profile/${did}`} target="_blank" rel="noopener noreferrer"><BskyMark /></a>{extra}</div>
       {!!hobbies && !compact && <button type="button" className="hobbtn light" aria-haspopup="dialog" aria-label={`${hobbySummary({ hobbies, common: common ?? [] }, t)}. ${t('seeHobbies')}`} onClick={() => setHob(true)}><span>{hobbies.length ? hobbySummary({ hobbies, common: common ?? [] }, t) : t('noHobbies')}</span><Icon name="chevron" /></button>}
     </div>
@@ -728,7 +731,7 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
       {!sorting && shownNow?.map(m => (
         <article className={`match${m.crushMutual ? ' crushmutual' : ''}${shake.includes(m.did) ? ' pokeshake' : ''}${m.pokeIn && Date.now() - m.pokeIn < 3 * 864e5 && m.pokeIn >= (m.pokeOut || 0) ? ' pokedin' : ''}`} key={m.did}>
           {m.crushMutual && <p className="crushtag"><Icon name="pin" /><Icon name="heart" />{t('crushMutual')}</p>}
-          <Reveal did={m.did} verified={m.verified} hobbies={m.hobbies} common={m.common} rel={rel(m.did)} extra={<>{!(list?.some(x => x.crush) && !m.crush) && <button type="button" className={m.crushMutual ? 'btn crushbtn on mutual' : m.crush ? 'btn crushbtn on' : 'btn crushbtn'} aria-pressed={!!m.crush} aria-label={t(m.crush ? 'crushOn' : 'crushSet')} title={t(m.crush ? 'crushOn' : 'crushSet')} disabled={busy} onClick={() => {
+          <Reveal did={m.did} verified={m.verified} hobbies={m.hobbies} common={m.common} mood={m.mood} rel={rel(m.did)} extra={<>{!(list?.some(x => x.crush) && !m.crush) && <button type="button" className={m.crushMutual ? 'btn crushbtn on mutual' : m.crush ? 'btn crushbtn on' : 'btn crushbtn'} aria-pressed={!!m.crush} aria-label={t(m.crush ? 'crushOn' : 'crushSet')} title={t(m.crush ? 'crushOn' : 'crushSet')} disabled={busy} onClick={() => {
             if (m.crush) { if (confirm(t('crushRemove'))) act(async () => { await api('crush', 'DELETE'); setDone(t('crushRemoved')); load() }); return }
             if (!confirm(t('crushAsk'))) return
             act(async () => { const r = await api<{ mutual: boolean }>('crush', 'PUT', { did: m.did }); setDone(t(r.mutual ? 'crushMutualNow' : 'crushSaved')); if (r.mutual) playSound('mutual'); load() })
@@ -746,7 +749,7 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
               <div className="row"><button className="primary" disabled={busy} onClick={() => act(async () => { await api('match/acts', 'PUT', { did: m.did, acts: ed.sel }); setEd(null); setDone(t('actsSaved')); load() })}>{t('actsSave')}</button><button className="ghost" onClick={() => setEd(null)}>{t('cancel')}</button></div>
             </div>}
           {!!m.langs?.length && <p className="muted small">{t('langsCard')}: {(m.langs as string[]).map(l => displayName(l, 'language', locale)).join(', ')}</p>}
-          <p className="muted small">{t('dmNote')} {fmtDate(m.at, locale)}</p>
+          <p className="muted small">{isMood(m.mood) ? fmtDate(m.at, locale) : `${t('dmNote')} ${fmtDate(m.at, locale)}`}</p>
           <div className="row">
             <button className="ghost" disabled={busy} onClick={() => confirm(t('unmatchConfirm')) && act(async () => { await api('match', 'DELETE', { did: m.did }); setDone(t('unmatched')); load() })}>{t('unmatch')}</button>
             <button disabled={busy} onClick={() => confirm(t('blockConfirm')) && act(async () => { await api('block', 'POST', { did: m.did }); load() })}>{t('block')}</button>
@@ -822,6 +825,7 @@ export function Settings() {
   const { t, locale, me, reload, config } = useApp()
   const p = me.profile
   const [snd, setSnd] = useState(soundEnabled())
+  const [pet, setPet] = useState(petEnabled())
   const [lk, setLk] = useState(lockEnabled())
   const [lkOk, setLkOk] = useState<boolean | null>(null)
   const [lkMsg, setLkMsg] = useState('')
@@ -891,6 +895,13 @@ export function Settings() {
         </fieldset>
         <CodePicker title={t('prefCountriesTitle')} hint={t('prefCountriesHint', { n: MAX_PREF_COUNTRIES })} options={COUNTRIES} value={prefC} max={MAX_PREF_COUNTRIES} kind="region" onChange={setPrefC} />
         <button className="primary" disabled={busy} onClick={() => act(async () => { await api('profile', 'PUT', { presencial: p.presencial, virtual: p.virtual, hobbies: p.hobbies, country: country || null, prefCountries: prefC, langs }); await reload(); setMsg(t('saved')) })}>{t('save')}</button>
+      </section>
+      <section className="panel">
+        <h2>{t('moodTitle')}</h2>
+        <p className="muted">{t('moodHint', { n: MOOD_DAYS })}</p>
+        <div className="moodgrid" role="radiogroup" aria-label={t('moodTitle')}>{MOOD_IDS.map(x => <button key={x} type="button" role="radio" aria-checked={p.mood === x} className={p.mood === x ? 'moodopt on' : 'moodopt'} disabled={busy} onClick={() => act(async () => { await api('mood', 'PUT', { mood: p.mood === x ? null : x }); await reload() })}><MoodArt id={x} /><span>{t(`mood_${x}` as Key)}</span></button>)}</div>
+        <label className="mutualtoggle"><input type="checkbox" checked={pet} onChange={e => { setPet(e.target.checked); setPetEnabled(e.target.checked) }} /> {t('petToggle')}</label>
+        {p.mood && <button type="button" className="ghost" disabled={busy} onClick={() => act(async () => { await api('mood', 'PUT', { mood: null }); await reload() })}>{t('moodClear')}</button>}
       </section>
       <AtlasPanel />
       <section className="panel">

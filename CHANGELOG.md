@@ -2,6 +2,12 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.52 (2026-12-16)
+
+- New status: each person can pick one of ten fixed moods ("I'm in my happy era", "I'm on fire", "I'm in ghost mode"...), drawn as original kawaii illustrations. It replaces the explanatory text on the cards of people you matched with, is visible only to them and expires after seven days. There is no free text, so nothing to moderate. Migration `0015` adds `mood` and `mood_at` to `profiles`.
+- The chosen status can walk around the screen as a small pet, only on the owner's own device. It can be switched off in Settings and stays still when the system asks for reduced motion.
+- Glass-style bubble with a blur fallback for browsers without `backdrop-filter` and for reduced transparency.
+
 ## 0.51 (2026-12-16)
 
 - New original sounds with a retro messenger feel, all synthesised in the browser: a shaking buzz for the nudge, a bright marimba-like arpeggio with a final chord for a mutual, and a short three-note marimba figure for notifications. Not taken from any third-party recording.
