@@ -286,7 +286,7 @@ export function RelTag({ rel }: { rel: Rel | null }) {
 }
 
 
-function DmSheet({ did, name, onProfile, onClose }: { did: string; name: string; onProfile: () => void; onClose: () => void }) {
+function DmSheet({ did, name, onProfile, onClose }: { did: string; name: string; onProfile?: () => void; onClose: () => void }) {
   const { t, me } = useApp()
   const [dm, setDm] = useState<typeof import('./dm.ts') | null>(null)
   const [conn, setConn] = useState(false)
@@ -347,13 +347,61 @@ function DmSheet({ did, name, onProfile, onClose }: { did: string; name: string;
           </>}
           {err && <p className="muted small" role="alert">{t('dmError')}</p>}
           <div className="dmfoot">
-            <button type="button" className="ghost" onClick={onProfile}>{t('dmProfile')}</button>
+            {onProfile ? <button type="button" className="ghost" onClick={onProfile}>{t('dmProfile')}</button> : <span />}
             {conn && <button type="button" className="ghost" onClick={() => { void dm?.disconnect(); setConn(false); setMsgs(null) }}>{t('dmDisconnect')}</button>}
           </div>
         </div>
       </div>
     </div>
   )
+}
+
+export function Messages() {
+  const { t, me } = useApp()
+  const [dm, setDm] = useState<typeof import('./dm.ts') | null>(null)
+  const [conn, setConn] = useState(false)
+  const [list, setList] = useState<import('./dm.ts').Conv[] | null>(null)
+  const [err, setErr] = useState(false)
+  const [sel, setSel] = useState<{ did: string; name: string } | null>(null)
+  useEffect(() => { import('./dm.ts').then(m => { setDm(m); setConn(m.isConnected(me.did)) }).catch(() => setErr(true)) }, [me.did])
+  useEffect(() => {
+    if (!dm || !conn) return
+    let alive = true
+    const pull = async () => {
+      try {
+        const ms = await api<any[]>('matches')
+        const l = await dm.convos(me.did, new Set(ms.map(m => String(m.did))))
+        if (alive) { setList(l); setErr(false) }
+      } catch { if (alive) { setErr(true); setList(x => x ?? []) } }
+    }
+    void pull()
+    const iv = setInterval(() => { if (!document.hidden && !sel) void pull() }, 20000)
+    return () => { alive = false; clearInterval(iv) }
+  }, [dm, conn, me.did, sel])
+  return (
+    <main>
+      <h1>{t('dmTitle')}</h1>
+      {!conn && <section className="panel"><p className="muted">{t('dmConnectText')}</p><button type="button" className="primary big" disabled={!dm} onClick={() => { void dm?.startConnect(me.did).catch(() => setErr(true)) }}>{t('dmConnect')}</button></section>}
+      {conn && list === null && <p className="muted">{t('loading')}</p>}
+      {conn && list?.length === 0 && !err && <p className="muted">{t('dmNone')}</p>}
+      {conn && !!list?.length && <ul className="convlist">{list.map(c => <li key={c.id}><button type="button" className={c.unread > 0 ? 'conv unread' : 'conv'} onClick={() => setSel({ did: c.did, name: c.name })}>
+        {c.avatar ? <img className="avatar" src={c.avatar} alt="" /> : <span className="avatar" aria-hidden="true">{c.name[0]?.toUpperCase()}</span>}
+        <span className="convtxt"><strong>{c.name}</strong></span>
+        {c.unread > 0 && <i className="cnt" role="img" aria-label={String(c.unread)}>{c.unread > 9 ? '9+' : c.unread}</i>}
+      </button></li>)}</ul>}
+      {conn && err && <p className="muted small" role="alert">{t('dmError')}</p>}
+      {conn && <button type="button" className="ghost" onClick={() => { void dm?.disconnect(); setConn(false); setList(null) }}>{t('dmDisconnect')}</button>}
+      {sel && <DmSheet did={sel.did} name={sel.name} onClose={() => setSel(null)} />}
+    </main>
+  )
+}
+
+const dmPending = new Set<string>()
+const dmSync = () => dispatchEvent(new Event('dmsync'))
+export function useDmSync() {
+  const [n, setN] = useState(dmPending.size)
+  useEffect(() => { const f = () => setN(dmPending.size); addEventListener('dmsync', f); return () => removeEventListener('dmsync', f) }, [])
+  return n > 0
 }
 
 export function Reveal({ did, compact, verified, hobbies, common, rel, extra, mood, dm }: { did: string; compact?: boolean; dm?: boolean; extra?: ReactNode; rel?: Rel | null; verified?: { label: string; handle: string; src?: 'bsky' } | null; hobbies?: string[]; common?: string[]; mood?: string | null }) {
@@ -367,6 +415,8 @@ export function Reveal({ did, compact, verified, hobbies, common, rel, extra, mo
   useEffect(() => { publicProfile(did).then(setP) }, [did])
   useEffect(() => { if (dm) myChat(me.did).then(setMine) }, [dm, me.did])
   const envelope = !!dm && !!p && canMessage(p.chat, mine, rel ?? null)
+  const checking = !!dm && (p === undefined || mine === null || rel === null || rel === undefined)
+  useEffect(() => { if (!dm) return; let tm: ReturnType<typeof setTimeout> | undefined; if (checking) { dmPending.add(did); tm = setTimeout(() => { dmPending.delete(did); dmSync() }, 10000) } else dmPending.delete(did); dmSync(); return () => { clearTimeout(tm); dmPending.delete(did); dmSync() } }, [dm, checking, did])
   return (
     <div className={compact ? 'reveal compact' : 'reveal'}>
       <button type="button" className="picbtn" disabled={p === undefined} aria-label={`${t('seeProfile')} ${p?.name || ''}`.trim()} onClick={() => setOpen(true)}>
@@ -381,7 +431,7 @@ export function Reveal({ did, compact, verified, hobbies, common, rel, extra, mo
       {dmOpen && <DmSheet did={did} name={p?.name || did} onProfile={() => { setDmOpen(false); setOpen(true) }} onClose={() => setDmOpen(false)} />}
       {hob && !!hobbies && <HobbySheet card={{ did, profile: p || undefined, hobbies, common: common ?? [] }} onClose={() => setHob(false)} />}
       {!compact && isMood(mood) && <p className="mood" role="status"><MoodArt id={mood} /><span>{t(`mood_${mood}` as Key)}</span></p>}
-      <div className="openrow"><a className="btn mubtn" aria-label={t('openMuLabel')} href={`https://mu.social/profile/${p?.handle || did}`} target="_blank" rel="noopener noreferrer">{t('openMu')}</a><a className="btn bskybtn" aria-label={t('openBlueskyLabel')} href={`https://bsky.app/profile/${did}`} target="_blank" rel="noopener noreferrer"><BskyMark /></a>{envelope && <button type="button" className="btn dmbtn" data-dm aria-haspopup="dialog" aria-label={`${t('dmLabel')}: ${p.name}`} title={t('dmLabel')} onClick={() => setDmOpen(true)}><svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" /><path d="m4.5 7.5 7.5 6 7.5-6" /></svg></button>}{extra}</div>
+      <div className="openrow"><a className="btn mubtn" aria-label={t('openMuLabel')} href={`https://mu.social/profile/${p?.handle || did}`} target="_blank" rel="noopener noreferrer">{t('openMu')}</a><a className="btn bskybtn" aria-label={t('openBlueskyLabel')} href={`https://bsky.app/profile/${did}`} target="_blank" rel="noopener noreferrer"><BskyMark /></a>{!!dm && <button type="button" className={envelope ? 'btn dmbtn' : 'btn dmbtn off'} data-dm={envelope ? 'on' : 'off'} aria-haspopup="dialog" aria-disabled={!envelope} aria-label={envelope ? `${t('dmLabel')}: ${p?.name ?? ''}` : t('dmCant')} title={envelope ? t('dmLabel') : t('dmCant')} onClick={() => envelope && setDmOpen(true)}><svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" /><path d="m4.5 7.5 7.5 6 7.5-6" /></svg></button>}{extra}</div>
       {!!hobbies && !compact && <button type="button" className="hobbtn light" aria-haspopup="dialog" aria-label={`${hobbySummary({ hobbies, common: common ?? [] }, t)}. ${t('seeHobbies')}`} onClick={() => setHob(true)}><span>{hobbies.length ? hobbySummary({ hobbies, common: common ?? [] }, t) : t('noHobbies')}</span><Icon name="chevron" /></button>}
     </div>
   )
@@ -780,12 +830,14 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
   }
   const dndRef = useRef(dnd)
   dndRef.current = dnd
+  const syncing = useDmSync()
   return (
     <main>
       <div className="mhead">
         <h1>{t('matches')}</h1>
         {!!list && list.length > 1 && <button type="button" className="ghost sortbtn" aria-pressed={sorting} onClick={() => setSorting(v => !v)}>{t(sorting ? 'sortDone' : 'sortList')}</button>}
       </div>
+      {syncing && <p className="syncnote" role="status">{t('dmSync')}</p>}
       {done && <p role="status" className="notice stickynote">{done}</p>}
       {sorting && !!shown && <section className="panel sortpanel">
         <p className="muted small">{t('sortHelp')}</p>

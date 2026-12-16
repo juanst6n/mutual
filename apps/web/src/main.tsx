@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { api, ApiError, appviewRef, C, Icon, Logo, madridYm, pickedKey, storage, translator, useApp, useLocale } from './app.tsx'
 import { MoodArt, MoodPlaceholder, Pet, petEnabled, setPetEnabled } from './moods.tsx'
 import { MOOD_DAYS, MOOD_IDS, isMood } from '../../../packages/core/moods.ts'
-import { Onboarding, RenewSheet, Admin, Alerts, Shuffle, People, Deck, Landing, LegalPage, MatchOverlay, Matches, Settings, Signup } from './views.tsx'
+import { Onboarding, RenewSheet, Admin, Alerts, Shuffle, People, Deck, Landing, LegalPage, MatchOverlay, Matches, Messages, Settings, Signup } from './views.tsx'
 import { LOCALES, LOCALE_NAMES, type Key } from '../../../packages/i18n/index.ts'
 import { newsUnread } from '../../../packages/core/news.ts'
 import type { Page } from '../../../packages/i18n/legal.ts'
@@ -63,6 +63,22 @@ function Shell() {
   }, [])
   const [dot, setDot] = useState(false)
   const [unread, setUnread] = useState(0)
+  const [dmUnread, setDmUnread] = useState(0)
+  useEffect(() => {
+    let alive = true
+    const pull = async () => {
+      try {
+        if (localStorage.getItem('dmdid') !== me?.did || document.hidden) return
+        const dm = await import('./dm.ts')
+        const ms = await api<any[]>('matches')
+        const l = await dm.convos(me!.did, new Set(ms.map(m => String(m.did))))
+        if (alive) setDmUnread(l.filter(c => c.unread > 0).length)
+      } catch {}
+    }
+    void pull()
+    const iv = setInterval(pull, 60000)
+    return () => { alive = false; clearInterval(iv) }
+  }, [me?.did])
   const prevUnread = useRef<number | null>(null)
   useEffect(() => { initSound() }, [])
   const [locked, setLocked] = useState(lockEnabled())
@@ -131,6 +147,7 @@ function Shell() {
   else {
     nav = true
     if (route === 'matches') content = <Matches reloadKey={bump} />
+    else if (route === 'messages') content = <Messages />
     else if (route === 'alerts') content = <Alerts key={bump} onRead={() => { prevUnread.current = 0; setUnread(0) }} />
     else if (route === 'settings') content = <Settings />
     else if (route === 'people') content = <People onMatch={setMatch} />
@@ -139,8 +156,8 @@ function Shell() {
   }
   const showLock = locked && !!me?.profile
   if (showLock) { content = <LockScreen onOpen={() => { hiddenAt.current = 0; setLocked(false) }} />; nav = false }
-  const tab = route === 'matches' || route === 'settings' || route === 'alerts' ? route : 'deck'
-  const tabs = [['deck', 'tabDeck', 'deck'], ['matches', 'tabMatches', 'matches'], ['alerts', 'tabAlerts', 'bell'], ['settings', 'tabSettings', 'settings']] as const
+  const tab = route === 'matches' || route === 'messages' || route === 'settings' || route === 'alerts' ? route : 'deck'
+  const tabs = [['deck', 'tabDeck', 'deck'], ['matches', 'tabMatches', 'matches'], ['messages', 'dmTitle', 'mail'], ['alerts', 'tabAlerts', 'bell'], ['settings', 'tabSettings', 'settings']] as const
   return (
     <C.Provider value={{ t, locale, setLocale, me, reload, config, say }}>
       <header className="top">
@@ -156,7 +173,7 @@ function Shell() {
       {error && <p className="error notice" role="alert">{t(('err_' + error) as Key)}</p>}
       {content}
       {nav && isMood(me.profile?.mood) && <Pet mood={me.profile.mood} />}
-      {nav && <nav className="tabs" aria-label={t('brand')}>{tabs.map(([r, k, icon]) => <a key={r} href={`#/${r === 'deck' ? '' : r}`} aria-current={tab === r ? 'page' : undefined}><span className="ico"><Icon name={icon} />{r === 'matches' && dot && <i className="dot" role="img" aria-label={t('newMatch')} />}{r === 'alerts' && unread > 0 && <i className="cnt" role="img" aria-label={t('alertsUnread', { n: unread })}>{unread > 9 ? '9+' : unread}</i>}</span>{t(k)}</a>)}</nav>}
+      {nav && <nav className="tabs" aria-label={t('brand')}>{tabs.map(([r, k, icon]) => <a key={r} href={`#/${r === 'deck' ? '' : r}`} aria-current={tab === r ? 'page' : undefined}><span className="ico"><Icon name={icon} />{r === 'matches' && dot && <i className="dot" role="img" aria-label={t('newMatch')} />}{r === 'messages' && dmUnread > 0 && <i className="cnt" role="img" aria-label={t('dmNew')}>{dmUnread > 9 ? '9+' : dmUnread}</i>}{r === 'alerts' && unread > 0 && <i className="cnt" role="img" aria-label={t('alertsUnread', { n: unread })}>{unread > 9 ? '9+' : unread}</i>}</span>{t(k)}</a>)}</nav>}
       {nav && me.profile && !me.profile.wideAsked && !me.profile.suspended && !match && <Onboarding onDone={on => { if (on) setDeckKey(k => k + 1) }} />}
       {replay && nav && me.profile?.wideAsked && !match && <Onboarding replay onClose={() => setReplay(false)} onDone={on => { if (on !== !!me.profile?.wide) setDeckKey(k => k + 1) }} />}
       {renew && nav && me.profile?.wideAsked && !match && <RenewSheet onClose={() => setRenew(false)} />}

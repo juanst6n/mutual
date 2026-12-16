@@ -82,3 +82,19 @@ export async function send(them: string, convo: string | null, text: string): Pr
 }
 
 export const markRead = (convo: string) => call('/xrpc/chat.bsky.convo.updateRead', { convoId: convo }).catch(() => {})
+
+export interface Conv { id: string; did: string; name: string; avatar: string; last: string; unread: number; at: string }
+export async function convos(me: string, allowed: Set<string>): Promise<Conv[]> {
+  const out = new Map<string, Conv>()
+  for (const st of ['accepted', 'request']) {
+    let j: any
+    try { j = await call(`/xrpc/chat.bsky.convo.listConvos?limit=50&status=${st}`) } catch (e) { if (st === 'accepted') throw e; continue }
+    for (const c of Array.isArray(j?.convos) ? j.convos : []) {
+      const o = (Array.isArray(c?.members) ? c.members : []).find((m: any) => m?.did && m.did !== me)
+      if (!o || typeof c?.id !== 'string' || !allowed.has(o.did) || (c.members?.length ?? 0) !== 2) continue
+      const lm = c.lastMessage
+      out.set(c.id, { id: c.id, did: String(o.did), name: String(o.displayName || o.handle || o.did).slice(0, 80), avatar: typeof o.avatar === 'string' ? o.avatar : '', last: typeof lm?.text === 'string' ? lm.text.slice(0, 120) : '', unread: Number(c.unreadCount) || 0, at: String(lm?.sentAt ?? '') })
+    }
+  }
+  return [...out.values()].sort((a, b) => b.at.localeCompare(a.at))
+}
