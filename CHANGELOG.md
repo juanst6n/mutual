@@ -4,8 +4,8 @@ Mutual uses a simple `0.N` version number that increases with each deployment. T
 
 ## 0.52 (2026-12-16)
 
-- New status: each person can pick one of ten fixed moods ("I'm in my happy era", "I'm on fire", "I'm in ghost mode"...), drawn as original kawaii illustrations. It replaces the explanatory text on the cards of people you matched with, is visible only to them and expires after seven days. There is no free text, so nothing to moderate. Migration `0015` adds `mood` and `mood_at` to `profiles`.
-- The chosen status can walk around the screen as a small pet, only on the owner's own device. It can be switched off in Settings and stays still when the system asks for reduced motion.
+- New status, chosen from an always-visible blinking icon next to the language button that opens a dropdown: each person can pick one of ten fixed moods ("I'm in my happy era", "I'm on fire", "I'm in ghost mode"...), drawn as original kawaii illustrations. It replaces the explanatory text on the cards of people you matched with, is visible only to them and expires after seven days. There is no free text, so nothing to moderate. Migration `0015` adds `mood` and `mood_at` to `profiles`.
+- The chosen status can walk around the screen as a small pet, only on the owner's own device. It can be switched off in that same dropdown and stays still when the system asks for reduced motion.
 - Glass-style bubble with a blur fallback for browsers without `backdrop-filter` and for reduced transparency.
 
 ## 0.51 (2026-12-16)

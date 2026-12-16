@@ -100,3 +100,12 @@ export function Pet({ mood }: { mood: MoodId }) {
   if (!on) return null
   return <div className="pet" ref={box} aria-hidden="true"><div className={walk ? 'petin walking' : 'petin'} style={{ transform: `scaleX(${dir})` }}><MoodArt id={mood} /></div></div>
 }
+
+export const MoodPlaceholder = () => (
+  <svg className="moodart" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+    <defs><linearGradient id="mg-none" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff3c4" /><stop offset="1" stopColor="#ffc2dc" /></linearGradient></defs>
+    <circle cx="32" cy="33" r="22" fill="url(#mg-none)" stroke={D} strokeWidth="2.6" />
+    <Face x={32} y={33} s={.95} />
+    <path d="M52 8l2 4.4 4.4 2-4.4 2-2 4.4-2-4.4-4.4-2 4.4-2z" fill="#ffe36e" stroke={D} strokeWidth="1.4" strokeLinejoin="round" />
+  </svg>
+)

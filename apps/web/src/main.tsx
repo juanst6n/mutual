@@ -1,8 +1,8 @@
 import { Component, StrictMode, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { api, ApiError, appviewRef, C, Icon, Logo, madridYm, pickedKey, storage, translator, useApp, useLocale } from './app.tsx'
-import { Pet } from './moods.tsx'
-import { isMood } from '../../../packages/core/moods.ts'
+import { MoodArt, MoodPlaceholder, Pet, petEnabled, setPetEnabled } from './moods.tsx'
+import { MOOD_DAYS, MOOD_IDS, isMood } from '../../../packages/core/moods.ts'
 import { Onboarding, RenewSheet, Admin, Alerts, Shuffle, People, Deck, Landing, LegalPage, MatchOverlay, Matches, Settings, Signup } from './views.tsx'
 import { LOCALES, LOCALE_NAMES, type Key } from '../../../packages/i18n/index.ts'
 import { newsUnread } from '../../../packages/core/news.ts'
@@ -151,7 +151,7 @@ function Shell() {
             <a className="brandhandle" href="https://mu.social/profile/mutual.eurosky.social" target="_blank" rel="noopener noreferrer">@mutual.eurosky.social</a>
           </div>
         </div>
-        <LangMenu />
+        <div className="topright">{me?.profile && !me.profile.suspended && <MoodMenu />}<LangMenu /></div>
       </header>
       {error && <p className="error notice" role="alert">{t(('err_' + error) as Key)}</p>}
       {content}
@@ -224,6 +224,41 @@ function LangMenu() {
         <span>{locale.toUpperCase()}</span>
       </button>
       {open && <ul className="langlist" aria-label={t('language')}>{LOCALES.map(l => <li key={l}><button type="button" lang={l} aria-pressed={l === locale} className={l === locale ? 'on' : ''} onClick={() => { setLocale(l); setOpen(false) }}>{LOCALE_NAMES[l]}{l === locale && <span aria-hidden="true"> ✓</span>}</button></li>)}</ul>}
+    </div>
+  )
+}
+
+function MoodMenu() {
+  const { t, me, reload } = useApp()
+  const [open, setOpen] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [pet, setPet] = useState(petEnabled())
+  const box = useRef<HTMLDivElement>(null)
+  const cur = isMood(me.profile.mood) ? me.profile.mood : null
+  useEffect(() => {
+    if (!open) return
+    const down = (e: PointerEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false) }
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); box.current?.querySelector('button')?.focus() } }
+    document.addEventListener('pointerdown', down); document.addEventListener('keydown', key)
+    return () => { document.removeEventListener('pointerdown', down); document.removeEventListener('keydown', key) }
+  }, [open])
+  const choose = async (mood: string | null) => {
+    if (busy) return
+    setBusy(true)
+    try { await api('mood', 'PUT', { mood }); await reload(); setOpen(false) } catch { /* the next reload shows the real state */ } finally { setBusy(false) }
+  }
+  return (
+    <div className="moodmenu" ref={box}>
+      <button type="button" className={cur ? 'moodbtn set' : 'moodbtn'} aria-label={t('moodTitle')} aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+        {cur ? <MoodArt id={cur} /> : <MoodPlaceholder />}
+      </button>
+      {open && <div className="moodlist" role="group" aria-label={t('moodTitle')}>
+        <h2>{t('moodTitle')}</h2>
+        <p className="muted small">{t('moodHint', { n: MOOD_DAYS })}</p>
+        <div className="moodgrid" role="radiogroup" aria-label={t('moodTitle')}>{MOOD_IDS.map(x => <button key={x} type="button" role="radio" aria-checked={cur === x} className={cur === x ? 'moodopt on' : 'moodopt'} disabled={busy} onClick={() => choose(cur === x ? null : x)}><MoodArt id={x} /><span>{t(`mood_${x}` as Key)}</span></button>)}</div>
+        <label className="mutualtoggle"><input type="checkbox" checked={pet} onChange={e => { setPet(e.target.checked); setPetEnabled(e.target.checked) }} /> {t('petToggle')}</label>
+        {cur && <button type="button" className="ghost" disabled={busy} onClick={() => choose(null)}>{t('moodClear')}</button>}
+      </div>}
     </div>
   )
 }

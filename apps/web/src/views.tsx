@@ -3,8 +3,8 @@ import { COUNTRIES, LANGS, MAX_LANGS, MAX_PREF_COUNTRIES, displayName } from '..
 import { NEWS, NEWS_DEFAULT_SEEN, type NewsItem } from '../../../packages/core/news.ts'
 import { api, ApiError, fetchPosts, type PostsResult, enablePush, feedbackLinks, FEEDBACK_HANDLE, testPush, fmtDate, followsPage, searchPeople, pickedKey, type Person, BskyMark, Icon, loadGraph, relFor, type Rel, Logo, madridYm, profilesFor, publicProfile, reducedMotion, storage, useAction, useApp } from './app.tsx'
 import { HOBBIES } from '../../../packages/core/hobbies.ts'
-import { MOOD_DAYS, MOOD_IDS, isMood } from '../../../packages/core/moods.ts'
-import { MoodArt, petEnabled, setPetEnabled } from './moods.tsx'
+import { isMood } from '../../../packages/core/moods.ts'
+import { MoodArt } from './moods.tsx'
 import { arrange } from '../../../packages/core/pokes.ts'
 import { lockDisable, lockEnable, lockEnabled, lockSupported, lockVerify } from './lock.ts'
 import { buzz, isUnlocked, onUnlock, playSound, setSoundEnabled, soundEnabled } from './sound.ts'
@@ -825,7 +825,6 @@ export function Settings() {
   const { t, locale, me, reload, config } = useApp()
   const p = me.profile
   const [snd, setSnd] = useState(soundEnabled())
-  const [pet, setPet] = useState(petEnabled())
   const [lk, setLk] = useState(lockEnabled())
   const [lkOk, setLkOk] = useState<boolean | null>(null)
   const [lkMsg, setLkMsg] = useState('')
@@ -895,13 +894,6 @@ export function Settings() {
         </fieldset>
         <CodePicker title={t('prefCountriesTitle')} hint={t('prefCountriesHint', { n: MAX_PREF_COUNTRIES })} options={COUNTRIES} value={prefC} max={MAX_PREF_COUNTRIES} kind="region" onChange={setPrefC} />
         <button className="primary" disabled={busy} onClick={() => act(async () => { await api('profile', 'PUT', { presencial: p.presencial, virtual: p.virtual, hobbies: p.hobbies, country: country || null, prefCountries: prefC, langs }); await reload(); setMsg(t('saved')) })}>{t('save')}</button>
-      </section>
-      <section className="panel">
-        <h2>{t('moodTitle')}</h2>
-        <p className="muted">{t('moodHint', { n: MOOD_DAYS })}</p>
-        <div className="moodgrid" role="radiogroup" aria-label={t('moodTitle')}>{MOOD_IDS.map(x => <button key={x} type="button" role="radio" aria-checked={p.mood === x} className={p.mood === x ? 'moodopt on' : 'moodopt'} disabled={busy} onClick={() => act(async () => { await api('mood', 'PUT', { mood: p.mood === x ? null : x }); await reload() })}><MoodArt id={x} /><span>{t(`mood_${x}` as Key)}</span></button>)}</div>
-        <label className="mutualtoggle"><input type="checkbox" checked={pet} onChange={e => { setPet(e.target.checked); setPetEnabled(e.target.checked) }} /> {t('petToggle')}</label>
-        {p.mood && <button type="button" className="ghost" disabled={busy} onClick={() => act(async () => { await api('mood', 'PUT', { mood: null }); await reload() })}>{t('moodClear')}</button>}
       </section>
       <AtlasPanel />
       <section className="panel">
