@@ -486,7 +486,7 @@ footer .fbk{flex-basis:100%;font-weight:700}
 .dmform{display:flex;gap:8px;align-items:center}.dmform input{flex:1 1 auto;min-width:0;min-height:48px;padding:0 14px;border-radius:24px;border:1px solid var(--line);font:inherit;background:#fff;color:inherit}
 .dmform .btn{flex:0 0 auto;min-height:48px}
 .dmfoot{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}
-.iconrow{justify-content:flex-end;flex-wrap:nowrap;gap:10px}
+.iconrow{justify-content:center;flex-wrap:nowrap;gap:10px}
 .iconact{width:48px;height:48px;min-width:48px;padding:0;border-radius:50%;display:grid;place-items:center;border:0;cursor:pointer;flex:0 0 auto}
 .iconact svg{width:24px;height:24px}
 .iconact.del{background:#d92d20;color:#fff}.iconact.del:hover{background:#b42318}
