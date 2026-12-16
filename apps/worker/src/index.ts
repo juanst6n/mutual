@@ -682,7 +682,7 @@ export async function pushPass(env: Env, now: number) {
 }
 
 const HEADERS = (env: Env): Record<string, string> => ({
-  'content-security-policy': `default-src 'self'; img-src 'self' data: https:; connect-src 'self' ${appview(env)}; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`,
+  'content-security-policy': `default-src 'self'; img-src 'self' data: https:; connect-src 'self' https:; style-src 'self' 'unsafe-inline'; object-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'`,
   'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'permissions-policy': 'geolocation=(), camera=(), microphone=()',
   'cross-origin-opener-policy': 'same-origin', 'x-frame-options': 'DENY',
   ...(isLocal(env) ? {} : { 'strict-transport-security': 'max-age=31536000; includeSubDomains' })
@@ -691,6 +691,7 @@ const HEADERS = (env: Env): Record<string, string> => ({
 async function handle(req: Request, env: Env, wait: (p: Promise<unknown>) => void): Promise<Response> {
   const url = new URL(req.url)
   if (url.pathname === '/client-metadata.json') return new Response(JSON.stringify(oauthClient(env).metadata), { headers: { 'content-type': 'application/json', 'cache-control': 'no-cache' } })
+  if (url.pathname === '/dm-client-metadata.json') return new Response(JSON.stringify({ client_id: url.origin + '/dm-client-metadata.json', client_name: 'Mutual (messages)', client_uri: url.origin, redirect_uris: [url.origin + '/dm/callback'], scope: 'atproto transition:generic transition:chat.bsky', grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'], token_endpoint_auth_method: 'none', application_type: 'web', dpop_bound_access_tokens: true }), { headers: { 'content-type': 'application/json', 'cache-control': 'no-cache' } })
   if (url.pathname === '/jwks.json') return json(oauthClient(env).jwks ?? { keys: [] })
   if (!url.pathname.startsWith('/api/')) {
     const res = await env.ASSETS.fetch(req)

@@ -188,7 +188,9 @@ class Guard extends Component<{ children: ReactNode }, { err: string }> {
   }
 }
 
-createRoot(document.getElementById('root')!).render(<StrictMode><Guard><Shell /></Guard></StrictMode>)
+const boot = () => createRoot(document.getElementById('root')!).render(<StrictMode><Guard><Shell /></Guard></StrictMode>)
+if (location.pathname === '/dm/callback') import('./dm.ts').then(m => m.finishConnect()).catch(() => { history.replaceState(null, '', '/') }).then(boot)
+else boot()
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => {})
   navigator.serviceWorker.addEventListener('message', e => { const d = e.data; if (d && d.type === 'nav' && typeof d.url === 'string' && d.url.startsWith('/#/')) location.hash = d.url.slice(1) })

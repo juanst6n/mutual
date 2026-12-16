@@ -4,7 +4,8 @@ Mutual uses a simple `0.N` version number that increases with each deployment. T
 
 ## 0.54 (2026-12-16)
 
-- Mutuals cards show an envelope when both people accept direct messages. It uses the public chat setting of each profile (`all`, `following` or `none`; unset counts as `following`) and the follow relations already loaded; if anything is unknown, it is hidden. The envelope opens the person's profile sheet inside Mutual (the same one as tapping the photo), where the mu and Bluesky buttons are. Mutual does not read, send or store messages and asks for no new permission. The follow tag ("Mutual follow", "You follow", "Follows you") now sits next to the name instead of the handle, and the "mu" button lost its arrow icon. No migration.
+- Optional direct messages inside Mutual. A mutual's card shows an envelope when both profiles accept messages (public chat setting plus follow relations; unknown means hidden). The envelope opens a conversation window to read and send messages. Each person connects it once, voluntarily ("Connect messages"), with a browser-side OAuth public client (`@atcute/oauth-browser-client`) that asks for `transition:generic` and `transition:chat.bsky`. The session stays in that browser; Mutual's server never receives, stores or relays messages. The permission is broad (it covers chat and account changes) and can be disconnected from the same window. The content security policy now allows `connect-src https:` because each person's PDS can be any host; scripts are still limited to Mutual itself. New file `/dm-client-metadata.json`. Not verified against a real Eurosky or Bluesky session at release time.
+- The follow tag ("Mutual follow", "You follow", "Follows you") now sits next to the name, the "mu" button lost its arrow, the Block button was removed from the Mutuals cards, and Delete and Report became two round icon buttons aligned to the right. No migration.
 
 ## 0.53 (2026-12-16)
 
