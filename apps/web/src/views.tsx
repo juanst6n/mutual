@@ -1,8 +1,10 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { COUNTRIES, LANGS, MAX_LANGS, MAX_PREF_COUNTRIES, displayName } from '../../../packages/core/geo.ts'
 import { NEWS, NEWS_DEFAULT_SEEN, type NewsItem } from '../../../packages/core/news.ts'
-import { api, ApiError, fetchPosts, type PostsResult, enablePush, feedbackHref, testPush, fmtDate, followsPage, searchPeople, pickedKey, type Person, Icon, loadGraph, relFor, type Rel, Logo, madridYm, profilesFor, publicProfile, reducedMotion, storage, useAction, useApp } from './app.tsx'
+import { api, ApiError, fetchPosts, type PostsResult, enablePush, feedbackLinks, FEEDBACK_HANDLE, testPush, fmtDate, followsPage, searchPeople, pickedKey, type Person, Icon, loadGraph, relFor, type Rel, Logo, madridYm, profilesFor, publicProfile, reducedMotion, storage, useAction, useApp } from './app.tsx'
 import { HOBBIES } from '../../../packages/core/hobbies.ts'
+import { arrange } from '../../../packages/core/pokes.ts'
+import { buzz, isUnlocked, onUnlock, playSound, setSoundEnabled, soundEnabled } from './sound.ts'
 import { APP_VERSION } from '../../../packages/core/version.ts'
 import { hobbyName, newsText, type Key, type Locale } from '../../../packages/i18n/index.ts'
 import { legal, type Page } from '../../../packages/i18n/legal.ts'
@@ -44,7 +46,7 @@ export function Landing() {
 
 export const LegalLinks = () => {
   const { t, locale, config } = useApp()
-  return <><footer>{!!config.contact && <a className="fbk" href={feedbackHref(config.contact, t, locale, config.consentVersion)}>{t('feedbackShort')}</a>}{(['how', 'privacy', 'conditions'] as Page[]).map(p => <a key={p} href={`#/legal/${p}`}>{t(p)}</a>)}<a href="https://github.com/juanst6n/mutual" target="_blank" rel="noopener noreferrer">{t('sourceCode')}</a></footer></>
+  return <><footer><a className="fbk" href={feedbackLinks.mu} target="_blank" rel="noopener noreferrer">{t('feedbackShort')}</a>{(['how', 'privacy', 'conditions'] as Page[]).map(p => <a key={p} href={`#/legal/${p}`}>{t(p)}</a>)}<a href="https://github.com/juanst6n/mutual" target="_blank" rel="noopener noreferrer">{t('sourceCode')}</a></footer></>
 }
 
 export const MutualToggle = ({ on, disabled, onChange }: { on: boolean; disabled?: boolean; onChange: (v: boolean) => void }) => {
@@ -316,6 +318,7 @@ function Safety({ onDone }: { onDone: () => void }) {
 
 export function MatchOverlay({ did, onClose }: { did: string; onClose: () => void }) {
   const { t } = useApp()
+  useEffect(() => { playSound('mutual') }, [])
   const [step, setStep] = useState<'cele' | 'safety' | 'reveal'>('cele')
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => { ref.current?.querySelector<HTMLElement>('button,a')?.focus(); const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); addEventListener('keydown', k); return () => removeEventListener('keydown', k) }, [step])
@@ -530,6 +533,7 @@ export function Deck({ onMatch }: { onMatch: (did: string) => void }) {
       const got = r.cards.filter((c: any) => !discards.current.has(c.cid))
       const first = await profilesFor(got.slice(0, 25).map((c: any) => c.did))
       setCards(got.map((c: any) => ({ ...c, profile: first.get(c.did) }))); setState(got.length ? 'ready' : 'empty')
+      if (got.length) playSound('deck')
       if (got.length > 25) profilesFor(got.slice(25).map((c: any) => c.did)).then(rest => setCards(cur => cur.map(c => c.profile || !rest.has(c.did) ? c : { ...c, profile: rest.get(c.did) })))
     } catch (e) {
       if (e instanceof ApiError && e.code === 'offline') setState('offline')
@@ -650,6 +654,20 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
     const pos = new Map(order.map((d, i) => [d, i]))
     return [...list.filter(m => !pos.has(m.did)), ...list.filter(m => pos.has(m.did)).sort((a, b) => pos.get(a.did)! - pos.get(b.did)!)]
   }, [list, order])
+  const shownNow = useMemo(() => shown && arrange(shown, Date.now()), [shown])
+  const [shake, setShake] = useState<string[]>([])
+  const buzzed = useRef(false)
+  useEffect(() => {
+    if (!list || buzzed.current) return
+    const fresh = list.filter(m => m.pokeFresh).map(m => m.did)
+    if (!fresh.length) return
+    buzzed.current = true
+    setShake(fresh); if (isUnlocked()) buzz(); else onUnlock(() => { setShake(fresh); buzz(); setTimeout(() => setShake([]), 1600) })
+    api('poke/seen', 'POST').catch(() => {})
+    const id = setTimeout(() => setShake([]), 1600)
+    return () => clearTimeout(id)
+  }, [list])
+  const poke = (did: string) => act(async () => { await api('poke', 'POST', { did }); setDone(t('pokeSent')); setShake([did]); buzz(); setTimeout(() => setShake([]), 1600); load() })
   const move = (did: string, to: number) => {
     const ids = (shown ?? []).map(m => m.did)
     const from = ids.indexOf(did)
@@ -705,14 +723,18 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
         <button type="button" className="primary" onClick={() => setSorting(false)}>{t('sortDone')}</button>
       </section>}
       {list && !list.length && <div className="empty inline"><div className="orbs small" aria-hidden="true"><i className="o1" /><i className="o2" /></div><h2>{t('noMatches')}</h2><p className="muted">{t('noMatchesText')}</p></div>}
-      {!sorting && shown?.map(m => (
-        <article className={m.crushMutual ? 'match crushmutual' : 'match'} key={m.did}>
+      {!sorting && shownNow?.map(m => (
+        <article className={`match${m.crushMutual ? ' crushmutual' : ''}${shake.includes(m.did) ? ' pokeshake' : ''}${m.pokeIn && Date.now() - m.pokeIn < 3 * 864e5 && m.pokeIn >= (m.pokeOut || 0) ? ' pokedin' : ''}`} key={m.did}>
           {m.crushMutual && <p className="crushtag"><Icon name="pin" /><Icon name="heart" />{t('crushMutual')}</p>}
           <Reveal did={m.did} verified={m.verified} hobbies={m.hobbies} common={m.common} rel={rel(m.did)} extra={list?.some(x => x.crush) && !m.crush ? undefined : <button type="button" className={m.crush ? 'btn crushbtn on' : 'btn crushbtn'} aria-pressed={!!m.crush} disabled={busy} onClick={() => {
             if (m.crush) { if (confirm(t('crushRemove'))) act(async () => { await api('crush', 'DELETE'); setDone(t('crushRemoved')); load() }); return }
             if (!confirm(t('crushAsk'))) return
-            act(async () => { const r = await api<{ mutual: boolean }>('crush', 'PUT', { did: m.did }); setDone(t(r.mutual ? 'crushMutualNow' : 'crushSaved')); load() })
+            act(async () => { const r = await api<{ mutual: boolean }>('crush', 'PUT', { did: m.did }); setDone(t(r.mutual ? 'crushMutualNow' : 'crushSaved')); if (r.mutual) playSound('mutual'); load() })
           }}><Icon name="heart" /><span>{t(m.crush ? 'crushOn' : 'crushSet')}</span></button>} />
+          <div className="pokerow">
+            <button type="button" className="btn pokebtn" disabled={busy || !m.pokeCan} onClick={() => poke(m.did)}><Icon name="poke" /><span>{t(!m.pokeCan ? 'pokeSent' : m.pokeIn > (m.pokeOut || 0) ? 'pokeBack' : 'pokeSend')}</span></button>
+            {m.pokeIn > 0 && m.pokeIn >= (m.pokeOut || 0) && <span className="poketag"><Icon name="poke" />{t('pokeGot')}</span>}
+          </div>
           <div className="modeact">
           {(m.presencial || m.virtual) && <p className="mtags">{m.presencial && <span><Icon name="person" />{t('presencial')}</span>}{m.virtual && <span><Icon name="globe" />{t('virtual')}</span>}</p>}
           {!(ed && ed.did === m.did) && !!m.hobbies?.length && <button type="button" className="ghost actbtn" onClick={() => setEd({ did: m.did, sel: m.myActs ?? [] })}>{t(m.myActs?.length ? 'actsChange' : 'actsPick')}</button>}
@@ -801,6 +823,7 @@ function AtlasPanel({ bare }: { bare?: boolean }) {
 export function Settings() {
   const { t, locale, me, reload, config } = useApp()
   const p = me.profile
+  const [snd, setSnd] = useState(soundEnabled())
   const [pr, setPr] = useState(p.presencial)
   const [vi, setVi] = useState(p.virtual)
   const [h, setH] = useState<string[]>(p.hobbies)
@@ -870,14 +893,20 @@ export function Settings() {
           {p.pushMode === 'grouped' && <p className="muted small">{t('pushGroupedHint')}</p>}
         </fieldset>}
       </section>
-      {!!config.contact && <section className="panel">
+      <section className="panel">
+        <h2>{t('soundTitle')}</h2>
+        <p className="muted">{t('soundText')}</p>
+        <label className="check"><input type="checkbox" checked={snd} onChange={e => { setSoundEnabled(e.target.checked); setSnd(e.target.checked); if (e.target.checked) playSound('bell') }} /><span>{t('soundOn')}</span></label>
+      </section>
+      <section className="panel">
         <h2>{t('feedbackTitle')}</h2>
         <p className="muted">{t('feedbackText')}</p>
-        <div className="row">
-          <a className="btn primary" href={feedbackHref(config.contact, t, locale, config.consentVersion)}>{t('feedbackSend')}</a>
-          <button className="ghost" onClick={async () => { try { await navigator.clipboard.writeText(config.contact); setMsg(t('feedbackCopied')) } catch { setMsg(config.contact) } }}>{t('feedbackCopy')}</button>
+        <p className="small"><b>@{FEEDBACK_HANDLE}</b></p>
+        <div className="row fbrow">
+          <a className="btn primary" href={feedbackLinks.mu} target="_blank" rel="noopener noreferrer"><Icon name="external" />{t('feedbackMu')}</a>
+          <a className="btn" href={feedbackLinks.bluesky} target="_blank" rel="noopener noreferrer"><Icon name="external" />{t('feedbackBsky')}</a>
         </div>
-      </section>}
+      </section>
       <CommunitiesPanel />
       <section className="panel">
         <div className="row">
@@ -1087,10 +1116,11 @@ type AlertItem = { key: string; at: number; unread: boolean; kind: string; ref?:
 function AlertRow({ a }: { a: AlertItem }) {
   const { t, locale, me } = useApp()
   const [name, setName] = useState('')
-  useEffect(() => { if ((a.kind === 'match' || a.kind === 'acts' || a.kind === 'crush') && a.ref) publicProfile(a.ref).then(p => setName(p?.name || p?.handle || '')) }, [a.ref])
+  useEffect(() => { if ((a.kind === 'match' || a.kind === 'acts' || a.kind === 'crush' || a.kind === 'poke') && a.ref) publicProfile(a.ref).then(p => setName(p?.name || p?.handle || '')) }, [a.ref])
   const days = me.window.daysLeft
   const [icon, text, href] = a.kind === 'match' ? ['matches', t('alertMatch', { name: name || t('someone') }), '#/matches']
     : a.kind === 'crush' ? ['heart', t('alertCrush', { name: name || t('someone') }), '#/matches']
+    : a.kind === 'poke' ? ['poke', t('alertPoke', { name: name || t('someone') }), '#/matches']
     : a.kind === 'acts' ? ['heart', t('alertActs', { name: name || t('someone') }), '#/matches']
     : a.kind === 'gone' ? ['person', t('alertGone'), '#/matches']
     : a.kind === 'expired' ? ['person', t(a.n === 1 ? 'alertExpired1' : 'alertExpiredN', { n: a.n ?? 0 }), '#/matches']

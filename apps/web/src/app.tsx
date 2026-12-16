@@ -58,6 +58,7 @@ const ICONS: Record<string, ReactNode> = {
   more: <path d="M5 12h.01M12 12h.01M19 12h.01" />,
   chevron: <path d="M9 6l6 6-6 6" />,
   pin: <><path d="M9 3h6l-1 6 3 3H7l3-3-1-6Z" /><path d="M12 12v9" /></>,
+  poke: <><path d="M8 11V6a1.5 1.5 0 0 1 3 0v4M11 10V4.5a1.5 1.5 0 0 1 3 0V10M14 10V6a1.5 1.5 0 0 1 3 0v6.5a6.5 6.5 0 0 1-6.5 6.5H10a5 5 0 0 1-4-2l-2-3a1.5 1.5 0 0 1 2.3-1.8L8 14" /></>,
   bell: <><path d="M6 17v-6a6 6 0 0 1 12 0v6l1.5 2h-15L6 17Z" /><path d="M10 21a2 2 0 0 0 4 0" /></>
 }
 export const Icon = ({ name, filled }: { name: keyof typeof ICONS | string; filled?: boolean }) =>
@@ -217,11 +218,8 @@ export async function testPush(): Promise<{ result: 'ok' | 'gone' | 'error'; sta
   return api('push/test', 'POST')
 }
 
-export function feedbackHref(contact: string, t: T, locale: string, consentVersion?: string) {
-  const standalone = typeof window !== 'undefined' && (window.matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true)
-  const body = `${t('feedbackBody')}\n\n\n---\n${t('feedbackCtx')}\nMutual ${consentVersion ?? ''}\n${navigator.userAgent}\n${standalone ? t('feedbackInstalled') : t('feedbackBrowser')} · ${locale}\n`
-  return `mailto:${contact}?subject=${encodeURIComponent(t('feedbackSubject'))}&body=${encodeURIComponent(body)}`
-}
+export const FEEDBACK_HANDLE = 'mutual.eurosky.social'
+export const feedbackLinks = { mu: `https://mu.social/profile/${FEEDBACK_HANDLE}`, bluesky: `https://bsky.app/profile/${FEEDBACK_HANDLE}` }
 
 export interface Person { did: string; handle: string; name: string; avatar: string }
 export async function followsPage(did: string, cursor?: string): Promise<{ items: Person[]; cursor?: string }> {

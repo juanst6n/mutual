@@ -12,6 +12,9 @@ import { daysLeft, firstOfMonth, inRenewalWindow, madridParts, monthlyDecision, 
 const CONSENT_VERSION = '2026-12-borrador-6'
 const REASONS = ['acoso', 'amenazas', 'sexual', 'suplantacion', 'spam', 'menor', 'datos_personales', 'discriminacion', 'fraude', 'otro']
 const DECK_PAGE = 100
+const POKE_GAP = DAY
+const POKE_TTL = 7 * DAY
+const POKES_PER_DAY = 30
 const SCAN_LIMIT = 1500
 const SWIPES_BY_PAIR = "SELECT s.huella FROM json_each(?) j JOIN swipes s ON s.owner_did=json_extract(j.value,'$[0]') AND s.huella=json_extract(j.value,'$[1]')"
 
@@ -394,9 +397,16 @@ route('GET', '/api/matches', async ({ env, me, now, wait }) => {
   const cr = await all<{ did: string; other: string }>(env.DB, 'SELECT did,other FROM crush WHERE did=?1 OR other=?1', me.did)
   const myCrush = cr.find(x => x.did === me.did)?.other ?? null
   const crushedBy = new Set(cr.filter(x => x.other === me.did).map(x => x.did))
+  const pk = new Map<string, { out: number; in: number; fresh: boolean }>()
+  for (const r of await all<{ did: string; other: string; at: number; seen_at: number | null }>(env.DB, 'SELECT did,other,at,seen_at FROM pokes WHERE (did=?1 OR other=?1) AND at>?2', me.did, now - POKE_TTL)) {
+    const o = r.did === me.did ? r.other : r.did
+    const e = pk.get(o) ?? { out: 0, in: 0, fresh: false }
+    if (r.did === me.did) e.out = r.at; else { e.in = r.at; e.fresh = r.seen_at === null }
+    pk.set(o, e)
+  }
   const acts = new Map<string, string[]>()
   for (const r of await all<{ did: string; other: string; acts: string }>(env.DB, 'SELECT did,other,acts FROM match_acts WHERE did=?1 OR other=?1', me.did)) acts.set(r.did + '>' + r.other, JSON.parse(r.acts))
-  return json(rows.map(r => { const o = modes.get(r.o); const oh: string[] = o ? JSON.parse(o.hobbies) : []; return { crush: myCrush === r.o, crushMutual: myCrush === r.o && crushedBy.has(r.o), acts: acts.get(r.o + '>' + me.did) ?? [], myActs: acts.get(me.did + '>' + r.o) ?? [], hobbies: oh, common: sharedHobbies(myH, oh), langs: readCodes(o?.langs, 'lang'), langCommon: sharedLangs(myL, readCodes(o?.langs, 'lang')), did: r.o, at: r.created_at, verified: vmap.get(r.o) ?? null, presencial: !!(o?.presencial && mine?.presencial), virtual: !!(o?.virtual && mine?.virtual) } }).sort((x, y) => +y.crushMutual - +x.crushMutual))
+  return json(rows.map(r => { const o = modes.get(r.o); const oh: string[] = o ? JSON.parse(o.hobbies) : []; const q = pk.get(r.o); return { pokeOut: q?.out ?? 0, pokeIn: q?.in ?? 0, pokeFresh: !!q?.fresh, pokeCan: !q || q.out <= now - POKE_GAP, crush: myCrush === r.o, crushMutual: myCrush === r.o && crushedBy.has(r.o), acts: acts.get(r.o + '>' + me.did) ?? [], myActs: acts.get(me.did + '>' + r.o) ?? [], hobbies: oh, common: sharedHobbies(myH, oh), langs: readCodes(o?.langs, 'lang'), langCommon: sharedLangs(myL, readCodes(o?.langs, 'lang')), did: r.o, at: r.created_at, verified: vmap.get(r.o) ?? null, presencial: !!(o?.presencial && mine?.presencial), virtual: !!(o?.virtual && mine?.virtual) } }).sort((x, y) => +y.crushMutual - +x.crushMutual))
 })
 
 async function requireMatch(env: Env, me: string, other: unknown) {
@@ -409,9 +419,23 @@ async function requireMatch(env: Env, me: string, other: unknown) {
 route('DELETE', '/api/match', async ({ env, req, me }) => {
   const other = await requireMatch(env, me.did, (await body(req)).did)
   const [a, c] = pair(me.did, other)
-  await env.DB.batch([stmt(env.DB, 'DELETE FROM matches WHERE did_a=? AND did_b=?', a, c), stmt(env.DB, 'DELETE FROM crush WHERE (did=?1 AND other=?2) OR (did=?2 AND other=?1)', me.did, other), stmt(env.DB, 'DELETE FROM match_acts WHERE (did=?1 AND other=?2) OR (did=?2 AND other=?1)', me.did, other)])
+  await env.DB.batch([stmt(env.DB, 'DELETE FROM matches WHERE did_a=? AND did_b=?', a, c), stmt(env.DB, 'DELETE FROM crush WHERE (did=?1 AND other=?2) OR (did=?2 AND other=?1)', me.did, other), stmt(env.DB, 'DELETE FROM match_acts WHERE (did=?1 AND other=?2) OR (did=?2 AND other=?1)', me.did, other),
+    stmt(env.DB, 'DELETE FROM pokes WHERE (did=?1 AND other=?2) OR (did=?2 AND other=?1)', me.did, other)])
   return ok()
 })
+
+route('POST', '/api/poke', async ({ env, req, me, now, wait }) => {
+  const other = await requireMatch(env, me.did, (await body(req)).did)
+  const prev = await first<{ at: number }>(env.DB, 'SELECT at FROM pokes WHERE did=? AND other=?', me.did, other)
+  if (prev && prev.at > now - POKE_GAP) fail(429, 'poke_limit')
+  await limit(env, 'poke:' + me.did, POKES_PER_DAY, DAY)
+  await run(env.DB, 'INSERT INTO pokes(did,other,at,seen_at) VALUES(?,?,?,NULL) ON CONFLICT(did,other) DO UPDATE SET at=excluded.at,seen_at=NULL', me.did, other, now)
+  await addAlert(env, other, 'poke', now, me.did)
+  wait(notifyMatch(env, other, now))
+  return ok()
+})
+
+route('POST', '/api/poke/seen', async ({ env, me, now }) => { await run(env.DB, 'UPDATE pokes SET seen_at=? WHERE other=? AND seen_at IS NULL', now, me.did); return ok() })
 
 route('PUT', '/api/crush', async ({ env, req, me, now }) => {
   const other = await requireMatch(env, me.did, (await body(req)).did)
@@ -456,6 +480,7 @@ route('POST', '/api/block', async ({ env, req, me, now }) => {
     stmt(env.DB, 'INSERT OR IGNORE INTO blocks VALUES(?,?)', me.did, await hmac(env.HMAC_SECRET, 'blk', me.did, other)),
     stmt(env.DB, 'DELETE FROM matches WHERE did_a=? AND did_b=?', a, c),
     stmt(env.DB, 'DELETE FROM match_acts WHERE (did=?1 AND other=?2) OR (did=?2 AND other=?1)', me.did, other),
+    stmt(env.DB, 'DELETE FROM pokes WHERE (did=?1 AND other=?2) OR (did=?2 AND other=?1)', me.did, other),
     stmt(env.DB, 'DELETE FROM crush WHERE (did=?1 AND other=?2) OR (did=?2 AND other=?1)', me.did, other),
     stmt(env.DB, 'DELETE FROM swipes WHERE (owner_did=? AND huella=?) OR (owner_did=? AND huella=?)', me.did, await hmac(env.HMAC_SECRET, 'sw', me.did, other), other, await hmac(env.HMAC_SECRET, 'sw', other, me.did))
   ])
@@ -531,8 +556,9 @@ route('DELETE', '/api/push', async ({ env, me }) => {
 route('GET', '/api/export', async ({ env, me, now }) => {
   const p = await first<any>(env.DB, 'SELECT presencial,virtual,hobbies,country,pref_countries,langs,city_name,consent_at,consent_version,adult_at,valid_until,push_estado,push_modo,created_at FROM profiles WHERE did=?', me.did)
   const m = await all(env.DB, 'SELECT CASE WHEN did_a=?1 THEN did_b ELSE did_a END did, created_at FROM matches WHERE did_a=?1 OR did_b=?1', me.did)
+  const pk = await all(env.DB, 'SELECT CASE WHEN did=?1 THEN \'sent\' ELSE \'received\' END direction, CASE WHEN did=?1 THEN other ELSE did END with_did, at FROM pokes WHERE did=?1 OR other=?1', me.did)
   const [s, bl] = [await first<any>(env.DB, 'SELECT COUNT(*) n FROM swipes WHERE owner_did=?', me.did), await first<any>(env.DB, 'SELECT COUNT(*) n FROM blocks WHERE owner_did=?', me.did)]
-  return json({ exportedAt: now, did: me.did, profile: p && { ...p, hobbies: JSON.parse(p.hobbies), pref_countries: readCodes(p.pref_countries, 'country'), langs: readCodes(p.langs, 'lang') }, matches: m, rightSwipes: s.n, blocks: bl.n, note: 'Swipes y bloqueos se guardan como huellas HMAC y no se pueden listar en claro.' })
+  return json({ exportedAt: now, did: me.did, profile: p && { ...p, hobbies: JSON.parse(p.hobbies), pref_countries: readCodes(p.pref_countries, 'country'), langs: readCodes(p.langs, 'lang') }, matches: m, pokes: pk, rightSwipes: s.n, blocks: bl.n, note: 'Swipes y bloqueos se guardan como huellas HMAC y no se pueden listar en claro.' })
 }, 'user')
 
 async function erase(env: Env, did: string) {
@@ -540,7 +566,7 @@ async function erase(env: Env, did: string) {
   const partners = await all<{ p: string }>(env.DB, 'SELECT did_b p FROM matches WHERE did_a=?1 UNION SELECT did_a FROM matches WHERE did_b=?1', did)
   for (const r of partners) await addAlert(env, r.p, 'gone', now)
   await env.DB.batch([
-    stmt(env.DB, 'DELETE FROM alerts WHERE did=?', did), stmt(env.DB, 'DELETE FROM match_acts WHERE did=?1 OR other=?1', did), stmt(env.DB, 'DELETE FROM crush WHERE did=?1 OR other=?1', did),
+    stmt(env.DB, 'DELETE FROM alerts WHERE did=?', did), stmt(env.DB, 'DELETE FROM match_acts WHERE did=?1 OR other=?1', did), stmt(env.DB, 'DELETE FROM crush WHERE did=?1 OR other=?1', did), stmt(env.DB, 'DELETE FROM pokes WHERE did=?1 OR other=?1', did),
     stmt(env.DB, 'DELETE FROM profiles WHERE did=?', did), stmt(env.DB, 'DELETE FROM swipes WHERE owner_did=?', did),
     stmt(env.DB, 'DELETE FROM blocks WHERE owner_did=?', did), stmt(env.DB, 'DELETE FROM matches WHERE did_a=?1 OR did_b=?1', did),
     stmt(env.DB, 'DELETE FROM sessions WHERE did=?', did), stmt(env.DB, 'UPDATE reports SET reporter_did=NULL WHERE reporter_did=?', did)
@@ -601,10 +627,11 @@ export async function purgePass(env: Env, now: number) {
     stmt(env.DB, 'DELETE FROM matches WHERE did_a NOT IN (SELECT did FROM profiles) OR did_b NOT IN (SELECT did FROM profiles)'),
     stmt(env.DB, 'DELETE FROM swipes WHERE owner_did NOT IN (SELECT did FROM profiles)'),
     stmt(env.DB, 'DELETE FROM match_acts WHERE did NOT IN (SELECT did FROM profiles) OR other NOT IN (SELECT did FROM profiles)'),
-    stmt(env.DB, 'DELETE FROM crush WHERE did NOT IN (SELECT did FROM profiles) OR other NOT IN (SELECT did FROM profiles)')
+    stmt(env.DB, 'DELETE FROM crush WHERE did NOT IN (SELECT did FROM profiles) OR other NOT IN (SELECT did FROM profiles)'),
+    stmt(env.DB, 'DELETE FROM pokes WHERE at<? OR did NOT IN (SELECT did FROM profiles) OR other NOT IN (SELECT did FROM profiles)', now - POKE_TTL)
   ])
   if (reset) {
-    await env.DB.batch([stmt(env.DB, 'DELETE FROM swipes'), stmt(env.DB, 'DELETE FROM matches'), stmt(env.DB, 'UPDATE profiles SET push_pend=0'), stmt(env.DB, 'UPDATE reports SET reporter_did=NULL'), stmt(env.DB, 'DELETE FROM match_acts'), stmt(env.DB, 'DELETE FROM crush'), stmt(env.DB, "DELETE FROM alerts WHERE kind='match'"), stmt(env.DB, "INSERT OR REPLACE INTO meta VALUES('last_reset',?)", ym)])
+    await env.DB.batch([stmt(env.DB, 'DELETE FROM swipes'), stmt(env.DB, 'DELETE FROM matches'), stmt(env.DB, 'UPDATE profiles SET push_pend=0'), stmt(env.DB, 'UPDATE reports SET reporter_did=NULL'), stmt(env.DB, 'DELETE FROM match_acts'), stmt(env.DB, 'DELETE FROM crush'), stmt(env.DB, 'DELETE FROM pokes'), stmt(env.DB, "DELETE FROM alerts WHERE kind='match'"), stmt(env.DB, "INSERT OR REPLACE INTO meta VALUES('last_reset',?)", ym)])
     return { reset: true }
   }
   return { reset: false }

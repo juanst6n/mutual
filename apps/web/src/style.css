@@ -403,3 +403,17 @@ footer .fbk{flex-basis:100%;font-weight:700}
 .atlasbare{display:grid;gap:10px}
 .obactions{flex:none;padding:12px 22px 20px;display:grid;gap:10px;border-top:1px solid var(--line);background:var(--bg)}
 .sheet-body h2:focus{outline:none}
+
+.sheet .openrow .btn,.sheet .openrow .mubtn{flex:1 1 0;min-width:0}
+.pokerow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:10px 0 0;min-width:0}
+.pokebtn{flex:0 1 auto;min-width:0;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 16px;font-weight:800;border-color:var(--pink);color:var(--pink);background:transparent}
+.pokebtn .icon{width:20px;height:20px;flex:none;stroke:currentColor}
+.pokebtn:disabled{opacity:.6}
+.poketag{display:inline-flex;align-items:center;gap:5px;font-size:.8rem;font-weight:800;color:#fff;background:linear-gradient(135deg,#ff4d9d,#d1157a);border-radius:999px;padding:5px 11px;min-width:0}
+.poketag .icon{width:16px;height:16px;flex:none;stroke:#fff}
+.match.pokedin{border-color:var(--pink);box-shadow:0 0 0 3px rgba(255,77,157,.18),var(--shadow)}
+.match.pokeshake{animation:pokeshake .6s cubic-bezier(.36,.07,.19,.97) 2}
+@keyframes pokeshake{0%,100%{transform:translateX(0) rotate(0)}10%{transform:translateX(-7px) rotate(-.8deg)}20%{transform:translateX(7px) rotate(.8deg)}30%{transform:translateX(-6px) rotate(-.6deg)}40%{transform:translateX(6px) rotate(.6deg)}50%{transform:translateX(-4px)}60%{transform:translateX(4px)}70%{transform:translateX(-2px)}80%{transform:translateX(2px)}}
+@media (prefers-reduced-motion:reduce){.match.pokeshake{animation:none;outline:3px solid var(--pink)}}
+.fbrow{flex-wrap:wrap}.fbrow .btn{flex:1 1 9em;justify-content:center;min-width:0}
+@media (max-width:379px){.match .row>button{font-size:.78rem;padding-left:3px;padding-right:3px}}

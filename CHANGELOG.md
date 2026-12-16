@@ -2,6 +2,14 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.50 (2026-12-16)
+
+- New Nudge: in Mutuals, the Nudge button sends a short signal to someone you already have a mutual with. Their card moves to the top (second if there is a mutual crush), vibrates with a short buzz sound when they open Mutuals, and they can nudge back. One per person per day. Stored as who, to whom and when (latest per pair), deleted after seven days or earlier on unmatch, block, account deletion or the monthly reset. Migration 0013.
+- New sounds, all synthesised in the browser: mutual, alert bell, new cards in the deck and the buzz. They start after the first tap and can be turned off in Settings.
+- Suggestions and bugs now go to @mutual.eurosky.social through mu or Bluesky instead of a pre-filled email. The contact email stays in the legal pages as the data controller contact.
+- Privacy: new sections on the AT Protocol account (Mutual only reads the DID and writes nothing to your repository) and on nudges. Legal texts remain drafts that need professional review.
+- "Your crush" is now "Crush". The language list is in alphabetical order of the names shown. Bluesky and mu buttons in the profile sheet have the same size.
+
 ## 0.45 (2026-12-15)
 
 - The mu.social button on deck and Mutuals cards now reads "mu", so it no longer wraps onto a second line in languages with longer labels. Its accessible name still says "Open on mu.social".

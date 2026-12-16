@@ -5,6 +5,7 @@ import { Onboarding, RenewSheet, Admin, Alerts, Shuffle, People, Deck, Landing, 
 import { LOCALES, LOCALE_NAMES, type Key } from '../../../packages/i18n/index.ts'
 import { newsUnread } from '../../../packages/core/news.ts'
 import type { Page } from '../../../packages/i18n/legal.ts'
+import { initSound, playSound } from './sound.ts'
 import './style.css'
 
 function Banner() {
@@ -30,6 +31,8 @@ function Shell() {
   const [bump, setBump] = useState(0)
   const [dot, setDot] = useState(false)
   const [unread, setUnread] = useState(0)
+  const prevUnread = useRef<number | null>(null)
+  useEffect(() => { initSound() }, [])
   const [deckKey, setDeckKey] = useState(0)
   const [renew, setRenew] = useState(false)
   const [replay, setReplay] = useState(false)
@@ -44,7 +47,7 @@ function Shell() {
   }, [])
   useEffect(() => {
     if (!me?.profile) { setUnread(0); return }
-    api<{ unread: number }>('alerts/count').then(r => setUnread(r.unread + newsUnread(Number(storage.get('newsSeen')) || null) + (me.window.open && !me.window.renewed && storage.get('renewSeen') !== madridYm() ? 1 : 0))).catch(() => {})
+    api<{ unread: number }>('alerts/count').then(r => { const n = r.unread + newsUnread(Number(storage.get('newsSeen')) || null) + (me.window.open && !me.window.renewed && storage.get('renewSeen') !== madridYm() ? 1 : 0); if (prevUnread.current !== null && n > prevUnread.current) playSound('bell'); prevUnread.current = n; setUnread(n) }).catch(() => {})
   }, [me?.did, !!me?.profile, hash, bump, me?.window?.open, me?.window?.renewed])
   useEffect(() => {
     if (!me?.profile) { setDot(false); return }
@@ -85,7 +88,7 @@ function Shell() {
   else {
     nav = true
     if (route === 'matches') content = <Matches reloadKey={bump} />
-    else if (route === 'alerts') content = <Alerts onRead={() => setUnread(0)} />
+    else if (route === 'alerts') content = <Alerts onRead={() => { prevUnread.current = 0; setUnread(0) }} />
     else if (route === 'settings') content = <Settings />
     else if (route === 'people') content = <People onMatch={setMatch} />
     else if (route === 'admin' && me.admin) content = <Admin />

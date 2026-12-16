@@ -2,6 +2,14 @@ export type NewsLocale = 'ca' | 'gl' | 'eu' | 'de' | 'fr' | 'it'
 export type NewsText = Record<NewsLocale, string>
 
 export const NEWS_TR: Record<number, NewsText> = {
+  50: {
+    ca: "Novetat: el Toc. A Mutuals pots fer un toc a algú amb qui ja has fet mutual; la seva targeta puja a dalt i vibra en obrir. També hi ha sons (els pots treure als Ajustos), els suggeriments ara van a @mutual.eurosky.social i la llista d'idiomes està en ordre alfabètic.",
+    gl: "Novidade: o Toque. En Mutuals podes darlle un toque a alguén con quen xa fixeches mutual; a súa tarxeta sobe arriba e vibra ao abrir. Tamén hai sons (podes quitalos en Axustes), as suxestións van agora a @mutual.eurosky.social e a lista de idiomas está en orde alfabética.",
+    eu: "Berritasuna: Ukitua. Mutuals atalean mutual egin duzun norbaiti ukitu bat egin diezaiokezu; bere txartela gora igo eta bibratu egiten du irekitzean. Soinuak ere badaude (Ezarpenetan kendu ditzakezu), iradokizunak @mutual.eurosky.social kontura doaz orain eta hizkuntzen zerrenda ordena alfabetikoan dago.",
+    de: "Neu: das Anstupsen. Bei Mutuals kannst du jemanden anstupsen, mit dem du schon ein Mutual hast; die Karte rückt nach oben und vibriert beim Öffnen. Es gibt jetzt auch Töne (in den Einstellungen abschaltbar), Vorschläge gehen an @mutual.eurosky.social und die Sprachliste ist alphabetisch sortiert.",
+    fr: "Nouveau : le Coucou. Dans Mutuals, tu peux faire coucou à quelqu’un avec qui tu as déjà un mutual ; sa carte passe en haut et vibre à l’ouverture. Il y a aussi des sons (désactivables dans Réglages), les suggestions vont désormais à @mutual.eurosky.social et la liste des langues est classée par ordre alphabétique.",
+    it: "Novità: il Tocco. In Mutuals puoi dare un tocco a qualcuno con cui hai già fatto mutual; la sua scheda sale in cima e vibra all’apertura. Ci sono anche i suoni (puoi disattivarli in Impostazioni), i suggerimenti vanno ora a @mutual.eurosky.social e l’elenco delle lingue è in ordine alfabetico."
+  },
   45: {
     ca: "El botó de mu.social de les fitxes ara diu només «mu». Les novetats es mostren traduïdes a tots els idiomes i als Ajustos pots tornar a veure la benvinguda.",
     gl: "O botón de mu.social das fichas agora di só «mu». As novidades móstranse traducidas a todos os idiomas e en Axustes podes volver ver a benvida.",

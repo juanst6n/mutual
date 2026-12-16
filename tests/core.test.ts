@@ -5,6 +5,7 @@ import { I18N, LOCALES, hobbyName, newsLang, newsText, pickLocale } from '../pac
 import { HOBBY_IDS_ORDER, HOBBY_NAMES, OTHER_HOBBY } from '../packages/i18n/lang/hobbies.ts'
 import { NEWS } from '../packages/core/news.ts'
 import { NEWS_TR } from '../packages/i18n/lang/news.ts'
+import { arrange, POKE_PIN_MS } from '../packages/core/pokes.ts'
 import { legal } from '../packages/i18n/legal.ts'
 import { compatible, pickVias, profileError, rank } from '../packages/core/deck.ts'
 import { COUNTRIES, LANGS, displayName, geoError, readCodes } from '../packages/core/geo.ts'
@@ -238,8 +239,8 @@ describe('texto del aviso de renovación', () => {
 
 describe('idiomas', () => {
   const ph = (x: string) => (x.match(/\{[a-zA-Z]+\}/g) ?? []).sort().join(',')
-  it('ocho idiomas ordenados alfabéticamente por su nombre en español', () => {
-    expect([...LOCALES]).toEqual(['de', 'ca', 'es', 'eu', 'fr', 'gl', 'en', 'it'])
+  it('ocho idiomas ordenados alfabéticamente por el nombre con el que se muestran', () => {
+    expect([...LOCALES]).toEqual(['ca', 'de', 'en', 'es', 'eu', 'fr', 'gl', 'it'])
   })
   it('todas las claves existen, no están vacías y conservan los marcadores', () => {
     for (const l of LOCALES) for (const k of Object.keys(I18N.es)) {
@@ -278,5 +279,27 @@ describe('idiomas', () => {
       expect(x.length, `${n.v}.${l}`).toBeGreaterThan(10)
       if (l !== 'es' && l !== 'en') { expect(NEWS_TR[n.v]?.[l], `${n.v}.${l}`).toBeTruthy(); expect(x).not.toBe(n.es); expect(x).not.toBe(n.en) }
     }
+  })
+})
+
+describe('orden de Mutuals con toques', () => {
+  const now = 10 * 24 * 3600_000
+  const L = [{ did: 'a' }, { did: 'b', pokeIn: now - 1000 }, { did: 'c', crushMutual: true }, { did: 'd', pokeOut: now - 5000 }, { did: 'e', pokeOut: now - POKE_PIN_MS - 1 }, { did: 'f' }]
+  it('crush mutuo primero, luego toques recientes, luego el resto en su orden', () => {
+    expect(arrange(L, now).map(m => m.did)).toEqual(['c', 'b', 'd', 'a', 'e', 'f'])
+  })
+  it('no modifica la lista original y conserva todo', () => {
+    const copy = L.map(m => m.did)
+    arrange(L, now)
+    expect(L.map(m => m.did)).toEqual(copy)
+    expect(arrange(L, now)).toHaveLength(L.length)
+  })
+  it('un toque recibido y uno enviado cuentan por el más reciente', () => {
+    expect(arrange([{ did: 'x', pokeOut: now - 9000 }, { did: 'y', pokeIn: now - 8000, pokeOut: now - 100 }, { did: 'z', pokeIn: now - 50 }], now).map(m => m.did)).toEqual(['z', 'y', 'x'])
+  })
+  it('las dos listas de idiomas siguen orden alfabético por nombre mostrado', async () => {
+    const { LOCALE_NAMES } = await import('../packages/i18n/index.ts')
+    const names = LOCALES.map(l => LOCALE_NAMES[l])
+    expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'en')))
   })
 })
