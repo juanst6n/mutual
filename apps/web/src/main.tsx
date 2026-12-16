@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Component, StrictMode, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { api, ApiError, appviewRef, C, Icon, Logo, madridYm, pickedKey, storage, translator, useApp, useLocale } from './app.tsx'
 import { Onboarding, RenewSheet, Admin, Alerts, Shuffle, People, Deck, Landing, LegalPage, MatchOverlay, Matches, Settings, Signup } from './views.tsx'
@@ -162,7 +162,30 @@ function Shell() {
   )
 }
 
-createRoot(document.getElementById('root')!).render(<StrictMode><Shell /></StrictMode>)
+const es = (navigator.language || '').toLowerCase().startsWith('es')
+async function repair() {
+  try { const rs = await navigator.serviceWorker?.getRegistrations(); await Promise.all((rs ?? []).map(r => r.unregister())) } catch {}
+  try { const ks = await caches?.keys(); await Promise.all((ks ?? []).map(k => caches.delete(k))) } catch {}
+  try { lockDisable() } catch {}
+  location.replace('/')
+}
+
+class Guard extends Component<{ children: ReactNode }, { err: string }> {
+  state = { err: '' }
+  static getDerivedStateFromError(e: unknown) { return { err: String((e as Error)?.stack || (e as Error)?.message || e).slice(0, 600) } }
+  render() {
+    if (!this.state.err) return this.props.children
+    return (
+      <main className="lockscreen" role="alert">
+        <h1>{es ? 'Mutual no ha podido arrancar' : 'Mutual could not start'}</h1>
+        <pre style={{ maxWidth: '100%', whiteSpace: 'pre-wrap', wordBreak: 'break-word', textAlign: 'left', fontSize: '.72rem' }}>{this.state.err}</pre>
+        <button type="button" className="primary" onClick={() => { void repair() }}>{es ? 'Reparar y recargar' : 'Repair and reload'}</button>
+      </main>
+    )
+  }
+}
+
+createRoot(document.getElementById('root')!).render(<StrictMode><Guard><Shell /></Guard></StrictMode>)
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/sw.js').catch(() => {})
   navigator.serviceWorker.addEventListener('message', e => { const d = e.data; if (d && d.type === 'nav' && typeof d.url === 'string' && d.url.startsWith('/#/')) location.hash = d.url.slice(1) })
