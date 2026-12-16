@@ -439,3 +439,6 @@ footer .fbk{flex-basis:100%;font-weight:700}
 .stickynote{position:sticky;top:8px;z-index:6;box-shadow:0 6px 18px rgba(0,0,0,.12)}
 .panel button.primary:has(.icon){display:inline-flex;align-items:center;justify-content:center;gap:8px}.panel button.primary .icon{width:22px;height:22px;flex:none}
 .openrow .pokebtn.back{background:var(--pink);border-color:var(--pink);color:#fff}.openrow .pokebtn.back .icon{stroke:#fff;fill:rgba(255,255,255,.28)}
+@media (prefers-reduced-motion:no-preference){.openrow .pokebtn.back.ready{animation:pokeglow 1.8s ease-in-out infinite}.openrow .pokebtn.back.ready .icon{animation:handblink 1.8s ease-in-out infinite}}
+@keyframes pokeglow{0%,100%{box-shadow:0 0 0 0 rgba(255,77,157,.55)}50%{box-shadow:0 0 0 7px rgba(255,77,157,0)}}
+@keyframes handblink{0%,100%{opacity:1}50%{opacity:.35}}

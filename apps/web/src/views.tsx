@@ -733,7 +733,6 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
             if (!confirm(t('crushAsk'))) return
             act(async () => { const r = await api<{ mutual: boolean }>('crush', 'PUT', { did: m.did }); setDone(t(r.mutual ? 'crushMutualNow' : 'crushSaved')); if (r.mutual) playSound('mutual'); load() })
           }}><Icon name="heart" /></button>}<button type="button" className={`btn pokebtn${m.pokeCan ? ' ready' : ' cool'}${m.pokeCan && m.pokeIn > (m.pokeOut || 0) ? ' back' : ''}`} aria-disabled={!m.pokeCan} aria-label={t(!m.pokeCan ? 'pokeSent' : m.pokeIn > (m.pokeOut || 0) ? 'pokeBack' : 'pokeSend')} title={t(!m.pokeCan ? 'pokeSent' : m.pokeIn > (m.pokeOut || 0) ? 'pokeBack' : 'pokeSend')} disabled={busy} onClick={() => m.pokeCan ? poke(m.did) : setDone(t('err_poke_limit'))}><Icon name="poke" /></button></>} />
-          {m.pokeIn > 0 && m.pokeIn >= (m.pokeOut || 0) && <div className="pokerow"><span className="poketag"><Icon name="poke" />{t('pokeGot')}</span></div>}
           <div className="modeact">
           {(m.presencial || m.virtual) && <p className="mtags">{m.presencial && <span><Icon name="person" />{t('presencial')}</span>}{m.virtual && <span><Icon name="globe" />{t('virtual')}</span>}</p>}
           {!(ed && ed.did === m.did) && !!m.hobbies?.length && <button type="button" className="ghost actbtn" onClick={() => setEd({ did: m.did, sel: m.myActs ?? [] })}>{t(m.myActs?.length ? 'actsChange' : 'actsPick')}</button>}
