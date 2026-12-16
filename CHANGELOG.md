@@ -2,6 +2,10 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.53 (2026-12-16)
+
+- Two new statuses: "Send me money" (a coin; in Spanish "Hazme un bizum") and "I want cuddles" (a teddy bear), for twelve in total. All status drawings are now centred on their circle. No migration.
+
 ## 0.52 (2026-12-16)
 
 - New status, chosen from an always-visible blinking icon next to the language button that opens a dropdown: each person can pick one of ten fixed moods ("I'm in my happy era", "I'm on fire", "I'm in ghost mode"...), drawn as original kawaii illustrations. It replaces the explanatory text on the cards of people you matched with, is visible only to them and expires after seven days. There is no free text, so nothing to moderate. Migration `0015` adds `mood` and `mood_at` to `profiles`.

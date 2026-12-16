@@ -16,9 +16,11 @@ const Merged = ({ children, fill, w = 5 }: { children: ReactNode; fill: string; 
   <><g stroke={D} strokeWidth={w} strokeLinejoin="round" fill={D}>{children}</g><g fill={fill}>{children}</g></>
 )
 
+const OFF: Record<MoodId, [number, number]> = { sol: [0, -1], tarta: [0, 4], corazon: [0, -2.5], llama: [0, .5], nube: [-1.5, 0], fantasma: [0, -1], taza: [-3, -8.5], arcoiris: [0, -7.5], trebol: [0, -1], gato: [0, .5], bizum: [0, 0], osito: [0, -1.3] }
+
 export function MoodArt({ id }: { id: MoodId }) {
   const gid = `mg-${id}`
-  const grad = (a: string, b: string) => <defs><linearGradient id={gid} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={a} /><stop offset="1" stopColor={b} /></linearGradient></defs>
+  const grad = (a: string, b: string, abs = false) => <defs><linearGradient id={gid} {...(abs ? { gradientUnits: 'userSpaceOnUse' as const, x1: 0, y1: 8, x2: 0, y2: 56 } : { x1: 0, y1: 0, x2: 0, y2: 1 })}><stop offset="0" stopColor={a} /><stop offset="1" stopColor={b} /></linearGradient></defs>
   const fill = `url(#${gid})`
   let art: ReactNode = null
   if (id === 'sol') art = <>{grad('#fff0a0', '#ffb84d')}
@@ -38,30 +40,44 @@ export function MoodArt({ id }: { id: MoodId }) {
     <path d="M33 5C36 16 50 22 50 40a18 18 0 0 1-36 0c0-9 5-14 9-19 1 6 4 8 7 8 0-8-2-15 3-24z" fill={fill} stroke={D} strokeWidth="2.6" strokeLinejoin="round" />
     <path d="M32 58a10 10 0 0 1-10-10c0-6 5-8 7-13 2 3 4 3 5 1 4 3 8 6 8 12a10 10 0 0 1-10 10z" fill="#fff1a8" opacity=".9" />
     <Face x={32} y={46} s={.78} /></>
-  if (id === 'nube') art = <>{grad('#ffffff', '#cfe8ff')}
+  if (id === 'nube') art = <>{grad('#ffffff', '#cfe8ff', true)}
     <Merged fill={fill}><circle cx="22" cy="38" r="11" /><circle cx="35" cy="29" r="14" /><circle cx="46" cy="39" r="10" /><rect x="22" y="38" width="24" height="11" /></Merged>
-    <Face x={34} y={38} /><path d="M52 10l1.6 3.4 3.4 1.6-3.4 1.6L52 20l-1.6-3.4L47 15l3.4-1.6z" fill="#fff3a6" stroke={D} strokeWidth="1.4" strokeLinejoin="round" /></>
+    <Face x={34} y={38} /><path className="deco" d="M52 10l1.6 3.4 3.4 1.6-3.4 1.6L52 20l-1.6-3.4L47 15l3.4-1.6z" fill="#fff3a6" stroke={D} strokeWidth="1.4" strokeLinejoin="round" /></>
   if (id === 'fantasma') art = <>{grad('#ffffff', '#dcd6ff')}
     <path d="M12 56V30a20 20 0 0 1 40 0v26l-7-5-6 5-7-5-7 5-6-5z" fill={fill} stroke={D} strokeWidth="2.6" strokeLinejoin="round" />
     <Face x={32} y={31} /><ellipse cx="32" cy="41" rx="3" ry="2.4" fill={D} opacity=".0" />
-    <path d="M52 16l1.4 3 3 1.4-3 1.4L52 25l-1.4-3.2-3-1.4 3-1.4z" fill="#ffe36e" stroke={D} strokeWidth="1.3" strokeLinejoin="round" /></>
+    <path className="deco" d="M52 16l1.4 3 3 1.4-3 1.4L52 25l-1.4-3.2-3-1.4 3-1.4z" fill="#ffe36e" stroke={D} strokeWidth="1.3" strokeLinejoin="round" /></>
   if (id === 'taza') art = <>{grad('#ffffff', '#ffe0c2')}
-    <path d="M24 12q-4 5 0 9M32 8q-4 6 0 11M40 12q-4 5 0 9" fill="none" stroke={D} strokeWidth="2.2" strokeLinecap="round" opacity=".55" />
+    <path className="deco" d="M24 12q-4 5 0 9M32 8q-4 6 0 11M40 12q-4 5 0 9" fill="none" stroke={D} strokeWidth="2.2" strokeLinecap="round" opacity=".55" />
     <path d="M50 28h3a7 7 0 0 1 0 14h-5" fill="none" stroke={D} strokeWidth="5.5" strokeLinecap="round" /><path d="M50 28h3a7 7 0 0 1 0 14h-5" fill="none" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" />
     <path d="M10 25h40v14a17 17 0 0 1-17 17h-6A17 17 0 0 1 10 39z" fill={fill} stroke={D} strokeWidth="2.6" strokeLinejoin="round" />
     <path d="M12 28h36v4H12z" fill="#8b5a3c" opacity=".85" /><Face x={30} y={43} s={.85} /></>
-  if (id === 'arcoiris') art = <>{grad('#ffffff', '#cfe8ff')}
+  if (id === 'arcoiris') art = <>{grad('#ffffff', '#cfe8ff', true)}
     {['#ff7a8a', '#ffb45e', '#ffe36e', '#7fd99a', '#7fc4ff'].map((c, i) => <path key={c} d={`M${10 + i * 3.6} 46a${22 - i * 3.6} ${22 - i * 3.6} 0 0 1 ${44 - i * 7.2} 0`} fill="none" stroke={D} strokeWidth="5.4" strokeLinecap="round" />)}
     {['#ff7a8a', '#ffb45e', '#ffe36e', '#7fd99a', '#7fc4ff'].map((c, i) => <path key={c + 'f'} d={`M${10 + i * 3.6} 46a${22 - i * 3.6} ${22 - i * 3.6} 0 0 1 ${44 - i * 7.2} 0`} fill="none" stroke={c} strokeWidth="2.8" strokeLinecap="round" />)}
     <Merged fill={fill}><circle cx="18" cy="48" r="7" /><circle cx="29" cy="45" r="9" /><circle cx="41" cy="48" r="7" /><rect x="18" y="48" width="23" height="7" /></Merged><Face x={30} y={49} s={.8} /></>
-  if (id === 'trebol') art = <>{grad('#b8f0a0', '#52c86e')}
+  if (id === 'trebol') art = <>{grad('#b8f0a0', '#52c86e', true)}
     <path d="M33 38q3 10 11 16" fill="none" stroke={D} strokeWidth="5.5" strokeLinecap="round" /><path d="M33 38q3 10 11 16" fill="none" stroke="#52c86e" strokeWidth="2.6" strokeLinecap="round" />
     <Merged fill={fill}><circle cx="23" cy="23" r="11" /><circle cx="41" cy="23" r="11" /><circle cx="23" cy="40" r="11" /><circle cx="41" cy="40" r="11" /><rect x="23" y="23" width="18" height="17" /></Merged><Face x={32} y={32} s={.8} /></>
-  if (id === 'gato') art = <>{grad('#fff3df', '#ffd7a8')}
+  if (id === 'gato') art = <>{grad('#fff3df', '#ffd7a8', true)}
     <Merged fill={fill}><path d="M10 28L12 8l15 9z" /><path d="M54 28L52 8 37 17z" /><ellipse cx="32" cy="36" rx="23" ry="19" /></Merged>
     <path d="M14 14l8 4-8 5z" fill="#ffb3c7" /><path d="M50 14l-8 4 8 5z" fill="#ffb3c7" />
     <Face x={32} y={36} /><path d="M4 36h8M5 42l7-2M60 36h-8M59 42l-7-2" stroke={D} strokeWidth="1.4" strokeLinecap="round" /></>
-  return <svg className="moodart" viewBox="0 0 64 64" aria-hidden="true" focusable="false">{art}</svg>
+  if (id === 'bizum') art = <>{grad('#fff3a6', '#ffb62e')}
+    <circle cx="32" cy="32" r="23" fill={fill} stroke={D} strokeWidth="2.6" />
+    <circle cx="32" cy="32" r="18" fill="none" stroke="#d98a12" strokeWidth="1.6" strokeDasharray="3 3" />
+    <text x="32" y="25" textAnchor="middle" fontSize="11" fontWeight="800" fill="#a85f00" fontFamily="system-ui,sans-serif">€</text>
+    <Face x={32} y={36} s={.85} />
+    <path className="deco" d="M52 8l1.8 4 4 1.8-4 1.8L52 20l-1.8-4.4-4-1.8 4-1.8z" fill="#fff" stroke={D} strokeWidth="1.3" strokeLinejoin="round" /></>
+  if (id === 'osito') art = <>{grad('#e9b97d', '#c98a52', true)}
+    <Merged fill={fill}><circle cx="17" cy="19" r="8.5" /><circle cx="47" cy="19" r="8.5" /><circle cx="32" cy="35" r="21" /></Merged>
+    <circle cx="17" cy="19" r="4.2" fill="#ffb3c7" /><circle cx="47" cy="19" r="4.2" fill="#ffb3c7" />
+    <ellipse cx="32" cy="42" rx="9.5" ry="7.5" fill="#fbe6c8" stroke={D} strokeWidth="2" />
+    <circle cx="24" cy="32" r="2.8" fill={D} /><circle cx="40" cy="32" r="2.8" fill={D} /><circle cx="24.9" cy="31" r="1" fill="#fff" /><circle cx="40.9" cy="31" r="1" fill="#fff" />
+    <ellipse cx="32" cy="38.5" rx="3" ry="2.2" fill={D} /><path d="M32 40.5v2.4M28.6 44q3.4 2.6 6.8 0" fill="none" stroke={D} strokeWidth="1.5" strokeLinecap="round" />
+    <ellipse cx="17" cy="40" rx="3.6" ry="2.2" fill="#ff8fa8" opacity=".6" /><ellipse cx="47" cy="40" rx="3.6" ry="2.2" fill="#ff8fa8" opacity=".6" />
+    <path className="deco" d="M52 6c2-3 7 0 4 4l-4 4-4-4c-3-4 2-7 4-4z" fill="#ff6fa8" stroke={D} strokeWidth="1.4" strokeLinejoin="round" /></>
+  return <svg className="moodart" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><g transform={`translate(${OFF[id].join(' ')})`}>{art}</g></svg>
 }
 
 export const petEnabled = () => storage.get('pet') !== '0'
@@ -104,8 +120,8 @@ export function Pet({ mood }: { mood: MoodId }) {
 export const MoodPlaceholder = () => (
   <svg className="moodart" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
     <defs><linearGradient id="mg-none" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#fff3c4" /><stop offset="1" stopColor="#ffc2dc" /></linearGradient></defs>
-    <circle cx="32" cy="33" r="22" fill="url(#mg-none)" stroke={D} strokeWidth="2.6" />
-    <Face x={32} y={33} s={.95} />
+    <circle cx="32" cy="32" r="22" fill="url(#mg-none)" stroke={D} strokeWidth="2.6" />
+    <Face x={32} y={32} s={.95} />
     <path d="M52 8l2 4.4 4.4 2-4.4 2-2 4.4-2-4.4-4.4-2 4.4-2z" fill="#ffe36e" stroke={D} strokeWidth="1.4" strokeLinejoin="round" />
   </svg>
 )
