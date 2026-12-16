@@ -17,10 +17,11 @@
   var show = function () {
     var root = document.getElementById('root')
     var styled = false
-    try { styled = getComputedStyle(document.body).fontFamily.indexOf('Times') < 0 } catch (e) {}
-    if (root && root.childElementCount > 0 && styled) return
+    try { styled = [].slice.call(document.styleSheets).some(function (x) { try { return x.cssRules.length > 0 } catch (e) { return true } }) } catch (e) {}
+    var force = /^\/diag\/?$/.test(location.pathname)
+    if (!force && root && root.childElementCount > 0 && styled) return
     var urls = [].slice.call(document.querySelectorAll('script[src],link[rel=stylesheet],link[rel=modulepreload]')).map(function (n) { return n.src || n.href }).filter(function (u) { return u.indexOf('/assets/') > 0 })
-    var out = ['Mutual diag', navigator.userAgent, 'standalone=' + (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches), 'root children=' + (root ? root.childElementCount : 'none'), 'styled=' + styled, 'sw=' + (navigator.serviceWorker && navigator.serviceWorker.controller ? navigator.serviceWorker.controller.scriptURL : 'none')]
+    var out = ['Mutual diag', navigator.userAgent, 'standalone=' + (navigator.standalone === true || matchMedia('(display-mode: standalone)').matches), 'root children=' + (root ? root.childElementCount : 'none'), 'stylesheets applied=' + styled, 'font=' + (function () { try { return getComputedStyle(document.body).fontFamily } catch (e) { return '?' } })(), 'sw=' + (navigator.serviceWorker && navigator.serviceWorker.controller ? navigator.serviceWorker.controller.scriptURL : 'none')]
     var done = function () {
       var box = document.createElement('main')
       box.style.cssText = 'font:13px/1.4 -apple-system,sans-serif;padding:16px;color:#111;background:#fff;word-break:break-word;white-space:pre-wrap'
@@ -32,8 +33,11 @@
       return fetch(u, { cache: 'no-store' }).then(function (r) { return r.text().then(function (t) { out.push('GET ' + u.replace(location.origin, '') + ' ' + r.status + ' ' + r.headers.get('content-type') + ' ' + t.length + ' ' + JSON.stringify(t.slice(0, 40))) }) }).catch(function (e) { out.push('GET ' + u + ' FAIL ' + e) })
     })
     var cs = []
+    if (force) cs.push(fetch('/', { cache: 'no-store' }).then(function (r) { return r.text() }).then(function (t) { var m = t.match(/\/assets\/[^"]+/g) || []; out.push('index lists ' + m.join(' ')); return Promise.all(m.map(function (u) { return fetch(u).then(function (r) { return r.text().then(function (x) { out.push('GET ' + u + ' ' + r.status + ' ' + r.headers.get('content-type') + ' ' + x.length + ' ' + JSON.stringify(x.slice(0, 40))) }) }).catch(function (e) { out.push('GET ' + u + ' FAIL ' + e) }) })) }).catch(function (e) { out.push('index FAIL ' + e) }))
+    try { out.push('localStorage=' + Object.keys(localStorage).map(function (k) { return k + ':' + String(localStorage.getItem(k)).length }).join(' ')) } catch (e) { out.push('localStorage FAIL ' + e) }
+    ;['/api/health', '/api/me'].forEach(function (u) { cs.push(fetch(u).then(function (r) { out.push(u + ' ' + r.status) }).catch(function (e) { out.push(u + ' FAIL ' + e) })) })
     try { cs.push(caches.keys().then(function (ks) { out.push('caches=' + ks.join(',')) })) } catch (e) {}
     Promise.all(jobs.concat(cs)).then(done, done)
   }
-  setTimeout(show, 4000)
+  setTimeout(show, /^\/diag\/?$/.test(location.pathname) ? 300 : 4000)
 })()

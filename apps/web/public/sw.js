@@ -8,7 +8,7 @@ self.addEventListener('activate', e => e.waitUntil((async () => {
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url)
   if (e.request.method !== 'GET' || u.origin !== location.origin) return
-  if (u.pathname.startsWith('/api/') || u.pathname === '/sw.js' || u.pathname === '/client-metadata.json' || u.pathname === '/jwks.json' || u.pathname === '/manifest.webmanifest') return
+  if (u.pathname.startsWith('/api/') || u.pathname === '/sw.js' || u.pathname === '/diag' || u.pathname === '/diag.html' || u.pathname === '/diag.js' || u.pathname === '/client-metadata.json' || u.pathname === '/jwks.json' || u.pathname === '/manifest.webmanifest') return
   if (e.request.mode === 'navigate') {
     e.respondWith(fetch(e.request).then(r => { if (r.ok) { const c = r.clone(); caches.open(SHELL).then(x => x.put('/', c)) } return r }).catch(() => caches.match('/')))
     return
