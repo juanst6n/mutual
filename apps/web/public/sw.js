@@ -1,4 +1,5 @@
-const SHELL = 'mutual-shell-v1'
+const SHELL = 'mutual-shell-v2'
+const good = r => r && r.ok && !String(r.headers.get('content-type') || '').includes('text/html')
 self.addEventListener('install', e => { self.skipWaiting() })
 self.addEventListener('activate', e => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k !== SHELL) await caches.delete(k)
@@ -9,10 +10,10 @@ self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || u.origin !== location.origin) return
   if (u.pathname.startsWith('/api/') || u.pathname === '/sw.js' || u.pathname === '/client-metadata.json' || u.pathname === '/jwks.json' || u.pathname === '/manifest.webmanifest') return
   if (e.request.mode === 'navigate') {
-    e.respondWith(fetch(e.request).then(r => { const c = r.clone(); caches.open(SHELL).then(x => x.put('/', c)); return r }).catch(() => caches.match('/')))
+    e.respondWith(fetch(e.request).then(r => { if (r.ok) { const c = r.clone(); caches.open(SHELL).then(x => x.put('/', c)) } return r }).catch(() => caches.match('/')))
     return
   }
-  e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request).then(r => { if (r.ok && u.pathname.startsWith('/assets/')) { const c = r.clone(); caches.open(SHELL).then(x => x.put(e.request, c)) } return r })))
+  e.respondWith(caches.match(e.request).then(hit => good(hit) ? hit : fetch(e.request).then(r => { if (good(r) && u.pathname.startsWith('/assets/')) { const c = r.clone(); caches.open(SHELL).then(x => x.put(e.request, c)) } return r })))
 })
 const TXT = {
   es: { ro: 'Aún puedes permanecer un mes más', pk: 'Alguien te ha mandado un toque', rt: 'Confirma que sigues en Mutual', rb: 'Si no confirmas antes de que acabe el mes, el día 1 se borra tu perfil y todo lo asociado.', rl: 'Hoy es el último día. Si no confirmas, mañana se borra tu perfil y todo lo asociado.', rp: 'Nueva denuncia', pe: 'Tienes una acción pendiente' },
