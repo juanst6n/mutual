@@ -348,7 +348,6 @@ function DmSheet({ did, name, onProfile, onClose }: { did: string; name: string;
           {err && <p className="muted small" role="alert">{t('dmError')}</p>}
           <div className="dmfoot">
             {onProfile ? <button type="button" className="ghost" onClick={onProfile}>{t('dmProfile')}</button> : <span />}
-            {conn && <button type="button" className="ghost" onClick={() => { void dm?.disconnect(); setConn(false); setMsgs(null) }}>{t('dmDisconnect')}</button>}
           </div>
         </div>
       </div>
@@ -380,7 +379,7 @@ export function Messages() {
   }, [dm, conn, me.did, sel])
   return (
     <main>
-      <h1>{t('dmTitle')}</h1>
+      <div className="mhead"><h1>{t('dmTitle')}</h1>{conn && <button type="button" className="ghost sortbtn" aria-label={t('dmDisconnect')} onClick={() => { void dm?.disconnect(); setConn(false); setList(null) }}>{t('dmDisc')}</button>}</div>
       {!conn && <section className="panel"><p className="muted">{t('dmConnectText')}</p><button type="button" className="primary big" disabled={!dm} onClick={() => { void dm?.startConnect(me.did).catch(() => setErr(true)) }}>{t('dmConnect')}</button></section>}
       {conn && list === null && <p className="muted">{t('loading')}</p>}
       {conn && list?.length === 0 && !err && <p className="muted">{t('dmNone')}</p>}
@@ -390,7 +389,6 @@ export function Messages() {
         {c.unread > 0 && <i className="cnt" role="img" aria-label={String(c.unread)}>{c.unread > 9 ? '9+' : c.unread}</i>}
       </button></li>)}</ul>}
       {conn && err && <p className="muted small" role="alert">{t('dmError')}</p>}
-      {conn && <button type="button" className="ghost" onClick={() => { void dm?.disconnect(); setConn(false); setList(null) }}>{t('dmDisconnect')}</button>}
       {sel && <DmSheet did={sel.did} name={sel.name} onClose={() => setSel(null)} />}
     </main>
   )
