@@ -75,20 +75,21 @@ describe('reinicio mensual', () => {
 describe('avisos push', () => {
   const vu = madridMidnight(2027, 1, 1)
   it('apertura de ventana y víspera, a las 10:00', () => {
-    expect(pushDue(at(2026, 12, 25, 10), vu, null, null)).toBe('open')
-    expect(pushDue(at(2026, 12, 25, 9), vu, null, null)).toBe(null)
+    expect(pushDue(at(2026, 12, 27, 10), vu, null, null)).toBe('open')
+    expect(pushDue(at(2026, 12, 27, 9), vu, null, null)).toBe(null)
     expect(pushDue(at(2026, 12, 31, 10), vu, '2026-12', null)).toBe('last')
   })
   it('no repite ni avisa a quien ya renovó', () => {
-    expect(pushDue(at(2026, 12, 25, 10), vu, '2026-12', null)).toBe(null)
-    expect(pushDue(at(2026, 12, 25, 10), madridMidnight(2027, 2, 1), null, null)).toBe(null)
+    expect(pushDue(at(2026, 12, 27, 10), vu, '2026-12', null)).toBe(null)
+    expect(pushDue(at(2026, 12, 27, 10), madridMidnight(2027, 2, 1), null, null)).toBe(null)
     expect(pushDue(at(2026, 12, 28, 10), vu, null, null)).toBe(null)
   })
   it('el aviso de apertura es el día 25 en meses de 28, 30 y 31 días', () => {
-    expect(pushDue(at(2027, 2, 25, 10), madridMidnight(2027, 3, 1), null, null)).toBe('open')
+    expect(pushDue(at(2027, 2, 27, 10), madridMidnight(2027, 3, 1), null, null)).toBe('open')
     expect(pushDue(at(2027, 2, 28, 10), madridMidnight(2027, 3, 1), '2027-02', null)).toBe('last')
-    expect(pushDue(at(2027, 4, 25, 10), madridMidnight(2027, 5, 1), null, null)).toBe('open')
-    expect(pushDue(at(2027, 4, 24, 10), madridMidnight(2027, 5, 1), null, null)).toBe(null)
+    expect(pushDue(at(2027, 4, 27, 10), madridMidnight(2027, 5, 1), null, null)).toBe('open')
+    expect(pushDue(at(2027, 4, 26, 10), madridMidnight(2027, 5, 1), null, null)).toBe(null)
+    expect(pushDue(at(2026, 12, 25, 10), vu, null, null)).toBe(null)
     expect(pushDue(at(2027, 4, 30, 10), madridMidnight(2027, 5, 1), '2027-04', null)).toBe('last')
   })
 })

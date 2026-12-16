@@ -437,3 +437,4 @@ footer .fbk{flex-basis:100%;font-weight:700}
 .sheet .openrow .btn,.sheet .openrow .mubtn,.sheet .openrow .bskybtn{padding-left:12px;padding-right:12px}
 .openrow .pokebtn.cool{opacity:.55}
 .stickynote{position:sticky;top:8px;z-index:6;box-shadow:0 6px 18px rgba(0,0,0,.12)}
+.panel button.primary:has(.icon){display:inline-flex;align-items:center;justify-content:center;gap:8px}.panel button.primary .icon{width:22px;height:22px;flex:none}

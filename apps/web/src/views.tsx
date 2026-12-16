@@ -850,7 +850,7 @@ export function Settings() {
       <section className="panel">
         <h2>{t('status')}</h2>
         <p>{p.suspended ? t('suspended') : t('active')}. {t('validUntil')} {fmtDate(p.validUntil, locale)}.</p>
-        {showRenew && <><p className="muted">{t(days === 1 ? 'windowDay' : 'windowDays', { n: days })} {t('windowText')}</p><button className="primary" disabled={busy} onClick={() => act(async () => { await api('renew', 'POST'); await reload(); setMsg(t('renewed')) })}>{t('renew')}</button></>}
+        {showRenew && <><p className="muted">{t(days === 1 ? 'windowDay' : 'windowDays', { n: days })} {t('windowText')}</p><button className="primary" disabled={busy} onClick={() => act(async () => { await api('renew', 'POST'); await reload(); setMsg(t('renewed')) })}><Icon name="renew" />{t('renew')}</button></>}
         {me.window.renewed && me.window.open && <p className="muted">{t('renewed')}</p>}
       </section>
       <section className="panel">

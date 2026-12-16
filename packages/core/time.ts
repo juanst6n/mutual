@@ -26,6 +26,7 @@ export function madridMidnight(y: number, m: number, d: number): number {
 export const firstOfMonth = (y: number, m: number, add: number) => madridMidnight(y, m + add, 1)
 
 export const RENEWAL_FROM_DAY = 25
+export const RENEWAL_PUSH_DAY = 27
 export const RENEW_PUSH_TTL = 30 * 60_000
 
 export function inRenewalWindow(now: number) {
@@ -61,7 +62,7 @@ export function pushDue(now: number, validUntil: number, sentOpen: string | null
   if (validUntil > firstOfMonth(p.y, p.m, 1)) return null
   const ym = ymKey(p)
   const left = daysLeft(now)
-  if (p.d === RENEWAL_FROM_DAY && sentOpen !== ym) return 'open'
+  if (p.d === RENEWAL_PUSH_DAY && sentOpen !== ym) return 'open'
   if (left === 1 && sentLast !== ym) return 'last'
   return null
 }
