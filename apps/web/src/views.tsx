@@ -329,7 +329,7 @@ function DmSheet({ did, name, onProfile, onClose }: { did: string; name: string;
     <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="dm-title" ref={ref}>
       <div className="sheet dmsheet">
         <div className="sheet-body">
-          <div className="dmhead"><h2 id="dm-title">{t('dmTitle')} · {name}</h2><button type="button" className="ghost" onClick={onClose}>{t('close')}</button></div>
+          <div className="dmhead"><h2 id="dm-title" className="dmname"><svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" /><path d="m4.5 7.5 7.5 6 7.5-6" /></svg><span className="sr">{t('dmTitle')} · </span>{name}</h2><button type="button" className="ghost" onClick={onClose}>{t('close')}</button></div>
           {!conn && <>
             <p className="muted">{t('dmConnectText')}</p>
             <button type="button" className="primary big" disabled={!dm} onClick={connect}>{t('dmConnect')}</button>
