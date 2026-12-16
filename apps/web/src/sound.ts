@@ -61,7 +61,7 @@ function tone(a: AudioContext, out: AudioNode, type: OscillatorType, f0: number,
   o.start(at); o.stop(at + dur + 0.03)
 }
 
-function bus(a: AudioContext) {
+export function bus(a: AudioContext) {
   const comp = a.createDynamicsCompressor()
   const master = a.createGain()
   master.gain.value = 0.5
@@ -69,20 +69,21 @@ function bus(a: AudioContext) {
   return comp
 }
 
-const SCORES: Record<Exclude<Kind, 'buzz'>, (a: AudioContext, o: AudioNode, t: number) => void> = {
+const marimba = (a: AudioContext, o: AudioNode, f: number, at: number, vol: number) => {
+  tone(a, o, 'sine', f, f, at, 0.42, vol)
+  tone(a, o, 'sine', f * 4, f * 4, at, 0.09, vol * 0.35)
+  tone(a, o, 'triangle', f * 2, f * 2, at, 0.2, vol * 0.25)
+}
+
+export const SCORES: Record<Exclude<Kind, 'buzz'>, (a: AudioContext, o: AudioNode, t: number) => void> = {
   mutual(a, o, t) {
-    const n = [523.25, 659.25, 783.99, 1046.5, 1318.5, 1568]
-    n.forEach((f, i) => { tone(a, o, 'square', f, f, t + i * 0.075, 0.16, 0.16); tone(a, o, 'triangle', f * 2, f * 2, t + i * 0.075, 0.2, 0.08) })
-    ;[1046.5, 1318.5, 1568, 2093].forEach(f => tone(a, o, 'triangle', f, f, t + 0.5, 0.7, 0.12))
-    tone(a, o, 'sine', 1200, 2400, t + 0.5, 0.25, 0.07)
+    ;[659.25, 783.99, 987.77, 1318.5].forEach((f, i) => { marimba(a, o, f, t + i * 0.085, 0.22); tone(a, o, 'triangle', f * 2, f * 2, t + i * 0.085, 0.14, 0.05) })
+    ;[523.25, 659.25, 783.99, 1046.5].forEach(f => tone(a, o, 'triangle', f, f, t + 0.42, 0.85, 0.11))
+    ;[2093, 2637, 3136, 3951].forEach((f, i) => tone(a, o, 'sine', f, f, t + 0.46 + i * 0.07, 0.3, 0.045))
   },
   bell(a, o, t) {
-    ;[0, 0.17].forEach((d, i) => {
-      const f = i ? 1568 : 1174.7
-      tone(a, o, 'sine', f, f, t + d, 0.55, 0.22)
-      tone(a, o, 'sine', f * 2.76, f * 2.76, t + d, 0.3, 0.07)
-      tone(a, o, 'triangle', f / 2, f / 2, t + d, 0.4, 0.06)
-    })
+    ;[783.99, 987.77, 1174.7].forEach((f, i) => marimba(a, o, f, t + i * 0.13, 0.2))
+    marimba(a, o, 1567.98, t + 0.42, 0.14)
   },
   deck(a, o, t) {
     ;[587.33, 740, 880, 1174.7].forEach((f, i) => tone(a, o, 'triangle', f * 0.9, f * 1.12, t + i * 0.055, 0.1, 0.17))
@@ -90,25 +91,31 @@ const SCORES: Record<Exclude<Kind, 'buzz'>, (a: AudioContext, o: AudioNode, t: n
   }
 }
 
+export function nudge(a: AudioContext, o: AudioNode, t: number) {
+  const osc = a.createOscillator(), g = a.createGain(), tr = a.createOscillator(), tg = a.createGain()
+  osc.type = 'square'
+  for (let i = 0; i < 9; i++) osc.frequency.setValueAtTime(i % 2 ? 233 : 165, t + i * 0.06)
+  g.gain.setValueAtTime(0.0001, t)
+  g.gain.exponentialRampToValueAtTime(0.3, t + 0.015)
+  g.gain.setValueAtTime(0.3, t + 0.46)
+  g.gain.exponentialRampToValueAtTime(0.0001, t + 0.56)
+  tr.frequency.value = 26; tg.gain.value = 0.12
+  tr.connect(tg); tg.connect(g.gain)
+  osc.connect(g); g.connect(o)
+  osc.start(t); tr.start(t); osc.stop(t + 0.6); tr.stop(t + 0.6)
+  const n = a.createBufferSource(), nb = a.createBuffer(1, Math.floor(a.sampleRate * 0.5), a.sampleRate), d = nb.getChannelData(0)
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length)
+  n.buffer = nb
+  const bp = a.createBiquadFilter(), ng = a.createGain()
+  bp.type = 'bandpass'; bp.frequency.value = 2400; bp.Q.value = 1.4
+  ng.gain.value = 0.1
+  n.connect(bp); bp.connect(ng); ng.connect(o)
+  n.start(t)
+}
+
 export function buzz() {
-  try { if (unlocked && !reducedMotion() && 'vibrate' in navigator) navigator.vibrate([70, 45, 70]) } catch {}
-  withAudio(a => {
-    try {
-      const o = bus(a), t = a.currentTime
-      ;[0, 0.14].forEach(d => {
-        const osc = a.createOscillator(), g = a.createGain(), lfo = a.createOscillator(), lg = a.createGain()
-        osc.type = 'sawtooth'; osc.frequency.value = 118
-        lfo.frequency.value = 36; lg.gain.value = 0.5
-        g.gain.setValueAtTime(0.0001, t + d)
-        g.gain.exponentialRampToValueAtTime(0.5, t + d + 0.012)
-        g.gain.setValueAtTime(0.5, t + d + 0.09)
-        g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.115)
-        lfo.connect(lg); lg.connect(g.gain)
-        osc.connect(g); g.connect(o)
-        osc.start(t + d); lfo.start(t + d); osc.stop(t + d + 0.14); lfo.stop(t + d + 0.14)
-      })
-    } catch {}
-  })
+  try { if (unlocked && !reducedMotion() && 'vibrate' in navigator) navigator.vibrate([70, 45, 70, 45, 70]) } catch {}
+  withAudio(a => { try { nudge(a, bus(a), a.currentTime) } catch {} })
 }
 
 export function playSound(kind: Exclude<Kind, 'buzz'>) {
