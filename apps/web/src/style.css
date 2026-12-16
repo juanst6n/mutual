@@ -533,3 +533,6 @@ footer .fbk{flex-basis:100%;font-weight:700}
 .iconrow{gap:18px}
 .mhead{margin-bottom:16px}
 .mhead + .convlist,.mhead + p,.mhead + .syncnote{margin-top:0}
+.iconact,.iconact.del,.iconact.warn{color:#3b2f63}
+.iconact svg{filter:none}
+@media (prefers-color-scheme:dark){.iconact,.iconact.del,.iconact.warn{color:#fff}.iconact:hover,.iconact.del:hover,.iconact.warn:hover{background:rgba(255,255,255,.14)}}
