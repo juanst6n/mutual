@@ -53,6 +53,12 @@ function Shell() {
   const [error, setError] = useState(() => new URLSearchParams(location.search).get('error') ?? '')
   const [match, setMatch] = useState<string | null>(null)
   const [bump, setBump] = useState(0)
+  useEffect(() => {
+    let last = 0
+    const f = () => { if (document.visibilityState !== 'visible' || Date.now() - last < 3000) return; last = Date.now(); setBump(b => b + 1) }
+    document.addEventListener('visibilitychange', f)
+    return () => document.removeEventListener('visibilitychange', f)
+  }, [])
   const [dot, setDot] = useState(false)
   const [unread, setUnread] = useState(0)
   const prevUnread = useRef<number | null>(null)
@@ -123,7 +129,7 @@ function Shell() {
   else {
     nav = true
     if (route === 'matches') content = <Matches reloadKey={bump} />
-    else if (route === 'alerts') content = <Alerts onRead={() => { prevUnread.current = 0; setUnread(0) }} />
+    else if (route === 'alerts') content = <Alerts key={bump} onRead={() => { prevUnread.current = 0; setUnread(0) }} />
     else if (route === 'settings') content = <Settings />
     else if (route === 'people') content = <People onMatch={setMatch} />
     else if (route === 'admin' && me.admin) content = <Admin />

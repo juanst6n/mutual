@@ -659,9 +659,10 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
   const [shake, setShake] = useState<string[]>([])
   const buzzed = useRef(false)
   useEffect(() => {
-    if (!list || buzzed.current) return
+    if (!list) return
     const fresh = list.filter(m => m.pokeFresh).map(m => m.did)
-    if (!fresh.length) return
+    if (!fresh.length) { buzzed.current = false; return }
+    if (buzzed.current) return
     buzzed.current = true
     setShake(fresh); if (isUnlocked()) buzz(); else onUnlock(() => { setShake(fresh); buzz(); setTimeout(() => setShake([]), 1600) })
     api('poke/seen', 'POST').catch(() => {})
