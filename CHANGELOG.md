@@ -10,6 +10,8 @@ Mutual uses a simple `0.N` version number that increases with each deployment. T
 - Privacy: new sections on the AT Protocol account (Mutual only reads the DID and writes nothing to your repository) and on nudges. Legal texts remain drafts that need professional review.
 - "Your crush" is now "Crush". The language list is in alphabetical order of the names shown. Bluesky and mu buttons in the profile sheet have the same size.
 
+- Follow-up (same version, no notification): mu, Bluesky (butterfly logo), crush (heart) and nudge (hand) share one row on Mutuals cards; sound unlock reworked for iOS Safari; optional biometric screen lock in Settings (Face ID, Touch ID or device passcode through WebAuthn, local to the device, nothing sent to the server).
+
 ## 0.45 (2026-12-15)
 
 - The mu.social button on deck and Mutuals cards now reads "mu", so it no longer wraps onto a second line in languages with longer labels. Its accessible name still says "Open on mu.social".

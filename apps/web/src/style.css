@@ -434,3 +434,4 @@ footer .fbk{flex-basis:100%;font-weight:700}
 .lockscreen .primary{min-width:min(260px,100%)}
 .reveal .openrow{width:100%;flex:1 1 100%}
 .reveal .openrow .mubtn,.reveal .openrow .bskybtn{flex:1 1 0;min-width:0}
+.sheet .openrow .btn,.sheet .openrow .mubtn,.sheet .openrow .bskybtn{padding-left:12px;padding-right:12px}
