@@ -16,7 +16,7 @@ const Merged = ({ children, fill, w = 5 }: { children: ReactNode; fill: string; 
   <><g stroke={D} strokeWidth={w} strokeLinejoin="round" fill={D}>{children}</g><g fill={fill}>{children}</g></>
 )
 
-const OFF: Record<MoodId, [number, number]> = { sol: [0, -1], tarta: [0, 4], corazon: [0, -2.5], llama: [0, .5], nube: [-1.5, 0], fantasma: [0, -1], taza: [-3, -8.5], arcoiris: [0, -7.5], trebol: [0, -1], gato: [0, .5], bizum: [0, 0], osito: [0, -1.3] }
+const OFF: Record<MoodId, [number, number]> = { sol: [0, -1], tarta: [0, 4], corazon: [0, -2.5], llama: [0, .5], nube: [-1.5, 0], fantasma: [0, -1], taza: [-3, -8.5], arcoiris: [0, -7.5], trebol: [0, -1], gato: [0, .5], bizum: [0, 0], osito: [0, -1.3], fatal: [0, 0], bola: [0, -1] }
 
 export function MoodArt({ id }: { id: MoodId }) {
   const gid = `mg-${id}`
@@ -77,6 +77,24 @@ export function MoodArt({ id }: { id: MoodId }) {
     <ellipse cx="32" cy="38.5" rx="3" ry="2.2" fill={D} /><path d="M32 40.5v2.4M28.6 44q3.4 2.6 6.8 0" fill="none" stroke={D} strokeWidth="1.5" strokeLinecap="round" />
     <ellipse cx="17" cy="40" rx="3.6" ry="2.2" fill="#ff8fa8" opacity=".6" /><ellipse cx="47" cy="40" rx="3.6" ry="2.2" fill="#ff8fa8" opacity=".6" />
     <path className="deco" d="M52 6c2-3 7 0 4 4l-4 4-4-4c-3-4 2-7 4-4z" fill="#ff6fa8" stroke={D} strokeWidth="1.4" strokeLinejoin="round" /></>
+  if (id === 'fatal') art = <>{grad('#f3cf9a', '#d9a366', true)}
+    <ellipse cx="12" cy="29" rx="7" ry="13" transform="rotate(14 12 29)" fill="#9a6034" stroke={D} strokeWidth="2.4" /><ellipse cx="52" cy="29" rx="7" ry="13" transform="rotate(-14 52 29)" fill="#9a6034" stroke={D} strokeWidth="2.4" />
+    <Merged fill={fill}><ellipse cx="32" cy="34" rx="20" ry="18" /></Merged>
+    <ellipse cx="32" cy="43" rx="10" ry="7.5" fill="#fbe9cf" stroke={D} strokeWidth="2" />
+    <circle cx="24" cy="31" r="2.7" fill={D} /><circle cx="40" cy="31" r="2.7" fill={D} /><circle cx="24.8" cy="30" r="1" fill="#fff" /><circle cx="40.8" cy="30" r="1" fill="#fff" />
+    <path d="M20 26q4-3 8 0M36 26q4-3 8 0" fill="none" stroke={D} strokeWidth="1.6" strokeLinecap="round" />
+    <ellipse cx="32" cy="38.6" rx="3.2" ry="2.3" fill={D} />
+    <ellipse cx="19" cy="38" rx="3.4" ry="2" fill="#ff8fa8" opacity=".7" /><ellipse cx="45" cy="38" rx="3.4" ry="2" fill="#ff8fa8" opacity=".7" />
+    <path d="M33 45L57 40" stroke={D} strokeWidth="6" strokeLinecap="round" /><path d="M33 45L57 40" stroke="#fff" strokeWidth="3.2" strokeLinecap="round" /><path d="M34 44.8L44 42.7" stroke="#ff4d5e" strokeWidth="3.2" strokeLinecap="round" /><circle cx="57" cy="40" r="1.6" fill="#9aa3b5" />
+    <path className="deco" d="M52 8c3 4 5 6 5 9a5 5 0 0 1-10 0c0-3 2-5 5-9z" fill="#8fd3ff" stroke={D} strokeWidth="1.4" strokeLinejoin="round" /></>
+  if (id === 'bola') art = <>{grad('#c9f7a6', '#6fd36a', true)}
+    <path d="M32 7c15 0 23 11 23 23 0 14-10 25-23 25S9 44 9 30C9 18 17 7 32 7z" fill={fill} stroke={D} strokeWidth="2.6" strokeLinejoin="round" />
+    <path d="M10 33a22 25 0 0 1 44 0" fill="none" stroke={D} strokeWidth="5.5" strokeLinecap="round" /><path d="M10 33a22 25 0 0 1 44 0" fill="none" stroke="#e8e0ff" strokeWidth="2.4" strokeLinecap="round" />
+    <rect x="4" y="29" width="9" height="16" rx="4.5" fill="#7c4dff" stroke={D} strokeWidth="2.4" /><rect x="51" y="29" width="9" height="16" rx="4.5" fill="#7c4dff" stroke={D} strokeWidth="2.4" />
+    <ellipse cx="23" cy="34" rx="5" ry="6.4" transform="rotate(18 23 34)" fill={D} /><ellipse cx="41" cy="34" rx="5" ry="6.4" transform="rotate(-18 41 34)" fill={D} />
+    <circle cx="24.4" cy="32" r="1.7" fill="#fff" /><circle cx="42.4" cy="32" r="1.7" fill="#fff" />
+    <path d="M28.5 45q3.5 2.6 7 0" fill="none" stroke={D} strokeWidth="1.6" strokeLinecap="round" />
+    <path className="deco" d="M54 7v9M54 7l5 1.5" fill="none" stroke={D} strokeWidth="2" strokeLinecap="round" /><circle className="deco" cx="51.8" cy="16.5" r="2.6" fill="#ff6fa8" stroke={D} strokeWidth="1.4" /></>
   return <svg className="moodart" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><g transform={`translate(${OFF[id].join(' ')})`}>{art}</g></svg>
 }
 

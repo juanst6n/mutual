@@ -536,3 +536,7 @@ footer .fbk{flex-basis:100%;font-weight:700}
 .iconact,.iconact.del,.iconact.warn{color:#3b2f63}
 .iconact svg{filter:none}
 @media (prefers-color-scheme:dark){.iconact,.iconact.del,.iconact.warn{color:#fff}.iconact:hover,.iconact.del:hover,.iconact.warn:hover{background:rgba(255,255,255,.14)}}
+.moodfoot{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.moodfoot .mutualtoggle{flex:1 1 150px;min-width:0;margin:4px 0;gap:10px;padding:6px 12px;font-size:.88rem;line-height:1.15}
+.moodfoot .ghost{flex:0 1 auto;min-height:48px;padding:6px 14px;font-size:.88rem}
+.mutilt{display:inline-block;transform:rotate(-7deg);font-style:italic;font-weight:800}

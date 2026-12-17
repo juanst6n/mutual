@@ -2,6 +2,12 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.55 (2026-12-17)
+
+- New logo mark and app icons (clover and cat). The "mu" button label leans slightly to the left.
+- Two new statuses: "I feel awful" (a dog with a thermometer) and "In my own world" (an alien with headphones).
+- Status menu: the pet toggle now reads "Show pet" and "Clear status" sits on the same line.
+
 ## 0.54 (2026-12-16)
 
 - Optional direct messages inside Mutual. A mutual's card shows an envelope when both profiles accept messages (public chat setting plus follow relations; unknown means hidden). The envelope opens a conversation window to read and send messages. Each person connects it once, voluntarily ("Connect messages"), with a browser-side OAuth public client (`@atcute/oauth-browser-client`) that asks for `transition:generic` and `transition:chat.bsky`. The session stays in that browser; Mutual's server never receives, stores or relays messages. The permission is broad (it covers chat and account changes) and can be disconnected from the same window. The content security policy now allows `connect-src https:` because each person's PDS can be any host; scripts are still limited to Mutual itself. New file `/dm-client-metadata.json`. Not verified against a real Eurosky or Bluesky session at release time.

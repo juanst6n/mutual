@@ -429,7 +429,7 @@ export function Reveal({ did, compact, verified, hobbies, common, rel, extra, mo
       {dmOpen && <DmSheet did={did} name={p?.name || did} onProfile={() => { setDmOpen(false); setOpen(true) }} onClose={() => setDmOpen(false)} />}
       {hob && !!hobbies && <HobbySheet card={{ did, profile: p || undefined, hobbies, common: common ?? [] }} onClose={() => setHob(false)} />}
       {!compact && isMood(mood) && <p className="mood" role="status"><MoodArt id={mood} /><span>{t(`mood_${mood}` as Key)}</span></p>}
-      <div className="openrow"><a className="btn mubtn" aria-label={t('openMuLabel')} href={`https://mu.social/profile/${p?.handle || did}`} target="_blank" rel="noopener noreferrer">{t('openMu')}</a><a className="btn bskybtn" aria-label={t('openBlueskyLabel')} href={`https://bsky.app/profile/${did}`} target="_blank" rel="noopener noreferrer"><BskyMark /></a>{!!dm && <button type="button" className={envelope ? 'btn dmbtn' : 'btn dmbtn off'} data-dm={envelope ? 'on' : 'off'} aria-haspopup="dialog" aria-disabled={!envelope} aria-label={envelope ? `${t('dmLabel')}: ${p?.name ?? ''}` : t('dmCant')} title={envelope ? t('dmLabel') : t('dmCant')} onClick={() => envelope && setDmOpen(true)}><svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" /><path d="m4.5 7.5 7.5 6 7.5-6" /></svg></button>}{extra}</div>
+      <div className="openrow"><a className="btn mubtn" aria-label={t('openMuLabel')} href={`https://mu.social/profile/${p?.handle || did}`} target="_blank" rel="noopener noreferrer"><span className="mutilt">{t('openMu')}</span></a><a className="btn bskybtn" aria-label={t('openBlueskyLabel')} href={`https://bsky.app/profile/${did}`} target="_blank" rel="noopener noreferrer"><BskyMark /></a>{!!dm && <button type="button" className={envelope ? 'btn dmbtn' : 'btn dmbtn off'} data-dm={envelope ? 'on' : 'off'} aria-haspopup="dialog" aria-disabled={!envelope} aria-label={envelope ? `${t('dmLabel')}: ${p?.name ?? ''}` : t('dmCant')} title={envelope ? t('dmLabel') : t('dmCant')} onClick={() => envelope && setDmOpen(true)}><svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" /><path d="m4.5 7.5 7.5 6 7.5-6" /></svg></button>}{extra}</div>
       {!!hobbies && !compact && <button type="button" className="hobbtn light" aria-haspopup="dialog" aria-label={`${hobbySummary({ hobbies, common: common ?? [] }, t)}. ${t('seeHobbies')}`} onClick={() => setHob(true)}><span>{hobbies.length ? hobbySummary({ hobbies, common: common ?? [] }, t) : t('noHobbies')}</span><Icon name="chevron" /></button>}
     </div>
   )
@@ -506,7 +506,7 @@ export function ProfileSheet({ card, onClose }: { card: any; onClose: () => void
           </div>
           <p className="muted small">{t('profilePublic')}</p>
           <div className="openrow">
-            <a className="btn mubtn" aria-label={t('openMuLabel')} href={`https://mu.social/profile/${card.profile?.handle || did}`} target="_blank" rel="noopener noreferrer">{t('openMu')}</a>
+            <a className="btn mubtn" aria-label={t('openMuLabel')} href={`https://mu.social/profile/${card.profile?.handle || did}`} target="_blank" rel="noopener noreferrer"><span className="mutilt">{t('openMu')}</span></a>
             <a className="btn bskybtn" aria-label={t('openBlueskyLabel')} href={`https://bsky.app/profile/${did}`} target="_blank" rel="noopener noreferrer"><BskyMark /></a>
           </div>
           <h3 className="ptitle">{t('profilePosts')}</h3>
@@ -1093,7 +1093,7 @@ export function Admin() {
         <Reveal did={r.did} compact />
         <p className="muted small repby">{t('reportBy')}</p>
         {r.rep ? <Reveal did={r.rep} compact /> : <p className="muted small">{t('reportByNone')}</p>}
-        <p>{t(r.reason as Key)}. <span className="muted">{fmtDate(r.at, locale)}</span> <a className="small" href={`https://mu.social/profile/${r.did}`} target="_blank" rel="noopener noreferrer">{t('openMu')}</a></p>
+        <p>{t(r.reason as Key)}. <span className="muted">{fmtDate(r.at, locale)}</span> <a className="small" href={`https://mu.social/profile/${r.did}`} target="_blank" rel="noopener noreferrer"><span className="mutilt">{t('openMu')}</span></a></p>
         {r.detail && <p className="reportbox"><strong>{t('reportDetailLabel')}:</strong> {r.detail}</p>}
         <div className="row"><button disabled={busy} onClick={() => act(async () => { await api(`admin/reports/${r.id}`, 'POST', { action: 'dismiss' }); load() })}>{t('dismiss')}</button><button disabled={busy} onClick={() => act(async () => { await api(`admin/reports/${r.id}`, 'POST', { action: 'accept' }); load() })}>{t('accept')}</button><button className="danger" disabled={busy} onClick={() => act(async () => { await api(`admin/reports/${r.id}`, 'POST', { action: 'suspend' }); load() })}>{t('suspend')}</button></div>
       </article>)}

@@ -275,8 +275,7 @@ function MoodMenu() {
         <h2>{t('moodTitle')}</h2>
         <p className="muted small">{t('moodHint', { n: MOOD_DAYS })}</p>
         <div className="moodgrid" role="radiogroup" aria-label={t('moodTitle')}>{MOOD_IDS.map(x => <button key={x} type="button" role="radio" aria-checked={cur === x} className={cur === x ? 'moodopt on' : 'moodopt'} disabled={busy} onClick={() => choose(cur === x ? null : x)}><MoodArt id={x} /><span>{t(`mood_${x}` as Key)}</span></button>)}</div>
-        <label className="mutualtoggle"><input type="checkbox" checked={pet} onChange={e => { setPet(e.target.checked); setPetEnabled(e.target.checked) }} /> {t('petToggle')}</label>
-        {cur && <button type="button" className="ghost" disabled={busy} onClick={() => choose(null)}>{t('moodClear')}</button>}
+        <div className="moodfoot"><label className="mutualtoggle"><input type="checkbox" checked={pet} onChange={e => { setPet(e.target.checked); setPetEnabled(e.target.checked) }} /> {t('petToggle')}</label>{cur && <button type="button" className="ghost" disabled={busy} onClick={() => choose(null)}>{t('moodClear')}</button>}</div>
       </div>}
     </div>
   )
