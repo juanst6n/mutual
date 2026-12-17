@@ -2,6 +2,10 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.56 (2026-12-17)
+
+- Back to the classic logo and app icons (no mascots). The 0.55 clover and cat artwork is removed.
+
 ## 0.55 (2026-12-17)
 
 - New logo mark and app icons (clover and cat). The "mu" button label leans slightly to the left.
