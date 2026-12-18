@@ -262,11 +262,22 @@ describe('idiomas', () => {
     }
     for (const l of LOCALES) { expect(hobbyName('cine', l).length).toBeGreaterThan(0); expect(hobbyName('inventada_xyz', l)).toBe(l === 'es' ? 'Otra afición' : l === 'en' ? 'Other hobby' : OTHER_HOBBY[l]) }
   })
-  it('los textos legales tienen las mismas secciones que el español', () => {
-    for (const p of ['how', 'privacy', 'conditions'] as const) for (const l of LOCALES) {
-      const a = legal('es', p, 'a@b.c'), b = legal(l, p, 'a@b.c')
-      expect(b.length, `${l}.${p}`).toBe(a.length)
-      expect(b.every(([h, t]) => h.length > 0 && t.length > 0)).toBe(true)
+  it('los textos legales solo existen en español e inglés y tienen las mismas secciones', () => {
+    for (const p of ['how', 'privacy', 'conditions'] as const) {
+      const a = legal('es', p, 'a@b.c'), en = legal('en', p, 'a@b.c')
+      expect(en.length, p).toBe(a.length)
+      for (const l of LOCALES) {
+        const b = legal(l, p, 'a@b.c')
+        expect(b.every(([h, t]) => h.length > 0 && t.length > 0)).toBe(true)
+        if (l !== 'es' && l !== 'en') { expect(b.length).toBe(en.length + 1); expect(b.slice(1)).toEqual(en) }
+      }
+    }
+  })
+  it('los textos legales mencionan el contacto y no citan servicios retirados', () => {
+    for (const l of ['es', 'en'] as const) for (const p of ['privacy', 'conditions'] as const) {
+      const txt = legal(l, p, 'hola@ejemplo.es').map(x => x.join(' ')).join(' ')
+      expect(txt).toContain('hola@ejemplo.es')
+      expect(txt).not.toMatch(/Colibri|botón de mu|mu button/)
     }
   })
   it('detecta el idioma del navegador', () => {

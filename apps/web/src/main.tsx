@@ -6,7 +6,8 @@ import { MOOD_IDS, isMood, type MoodId } from '../../../packages/core/moods.ts'
 import { shareOptions } from '../../../packages/core/moodshare.ts'
 import { ShareDialog, setPending, takePending, type SharePhase } from './moodshare.tsx'
 import type { Dest } from './share.ts'
-import { Onboarding, RenewSheet, Admin, AlertsPanel, Spaces, Shuffle, People, Deck, Landing, LegalPage, MatchOverlay, Matches, Messages, Settings, Signup } from './views.tsx'
+import { Clubs, ClubInvite } from './clubs.tsx'
+import { Onboarding, RenewSheet, Admin, AlertsPanel, Shuffle, People, Deck, Landing, LegalPage, MatchOverlay, Matches, Messages, Settings, Signup } from './views.tsx'
 import { LOCALES, LOCALE_NAMES, type Key } from '../../../packages/i18n/index.ts'
 import { newsUnread } from '../../../packages/core/news.ts'
 import type { Page } from '../../../packages/i18n/legal.ts'
@@ -139,12 +140,15 @@ function Shell() {
     if (open && storage.get('renewPrompt') !== madridYm()) { storage.set('renewPrompt', madridYm()); setRenew(true) }
   }, [me?.did, !!me?.profile, !!me?.profile?.wideAsked, hash, me?.window?.open, me?.window?.renewed])
   useEffect(() => { if (hash === '#/alerts') { history.replaceState(null, '', location.pathname + location.search + '#/'); setHash('#/'); setTimeout(() => dispatchEvent(new Event('openalerts')), 50) } }, [hash])
+  useEffect(() => { const c = storage.get('clubInvite'); if (c && me?.profile && !hash.startsWith('#/c/')) { location.hash = '#/c/' + c } }, [me?.did, !!me?.profile])
+  useEffect(() => { if (hash === '#/spaces') location.hash = '#/clubs' }, [hash])
   useEffect(() => { const p = new URLSearchParams(location.search); if (p.get('error')) history.replaceState(null, '', '/' + location.hash) }, [])
   const route = hash.replace(/^#\//, '')
   const legalPage = route.startsWith('legal/') ? (route.slice(6) as Page) : null
   let content: ReactNode
   let nav = false
   if (legalPage && ['how', 'privacy', 'conditions'].includes(legalPage)) content = <LegalPage page={legalPage} />
+  else if (route.startsWith('c/') && me !== undefined) { content = <ClubInvite code={route.slice(2)} />; nav = !!me?.profile }
   else if (me === undefined) content = <main><div className="empty"><Shuffle /></div></main>
   else if (!me) content = <Landing />
   else if (!me.profile) content = <Signup />
@@ -152,7 +156,7 @@ function Shell() {
     nav = true
     if (route === 'matches') content = <Matches reloadKey={bump} />
     else if (route === 'messages') content = <Messages />
-    else if (route === 'spaces') content = <Spaces />
+    else if (route === 'clubs' || route.startsWith('clubs/')) content = <Clubs sub={route.slice(6)} />
     else if (route === 'settings') content = <Settings />
     else if (route === 'people') content = <People onMatch={setMatch} />
     else if (route === 'admin' && me.admin) content = <Admin />
@@ -160,8 +164,8 @@ function Shell() {
   }
   const showLock = locked && !!me?.profile
   if (showLock) { content = <LockScreen onOpen={() => { hiddenAt.current = 0; setLocked(false) }} />; nav = false }
-  const tab = route === 'matches' || route === 'messages' || route === 'settings' || route === 'spaces' ? route : 'deck'
-  const tabs = [['deck', 'tabDeck', 'deck'], ['matches', 'tabMatches', 'matches'], ['messages', 'dmTitle', 'mail'], ['spaces', 'tabSpaces', 'spaces'], ['settings', 'tabSettings', 'settings']] as const
+  const tab = route === 'matches' || route === 'messages' || route === 'settings' ? route : route === 'clubs' || route.startsWith('clubs/') ? 'clubs' : 'deck'
+  const tabs = [['deck', 'tabDeck', 'deck'], ['matches', 'tabMatches', 'matches'], ['messages', 'dmTitle', 'mail'], ['clubs', 'tabClubs', 'clubs'], ['settings', 'tabSettings', 'settings']] as const
   return (
     <C.Provider value={{ t, locale, setLocale, me, reload, config, say }}>
       <header className="top">

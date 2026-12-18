@@ -1306,7 +1306,7 @@ export function Shuffle() {
 
 type AlertItem = { key: string; at: number; unread: boolean; kind: string; ref?: string | null; n?: number | null; news?: NewsItem; text?: string }
 
-function AlertRow({ a, onGo }: { a: AlertItem; onGo: () => void }) {
+function AlertRow({ a, onGo, onExpand }: { a: AlertItem; onGo: () => void; onExpand?: () => void }) {
   const { t, locale, me } = useApp()
   const [name, setName] = useState('')
   useEffect(() => { if ((a.kind === 'match' || a.kind === 'acts' || a.kind === 'crush' || a.kind === 'poke') && a.ref) publicProfile(a.ref).then(p => setName(p?.name || p?.handle || '')) }, [a.ref])
@@ -1322,10 +1322,15 @@ function AlertRow({ a, onGo }: { a: AlertItem; onGo: () => void }) {
     : a.kind === 'reportres' ? ['check', t(a.ref === 'accepted' ? 'alertReportAccepted' : 'alertReportRejected'), '#/']
     : a.kind === 'renew' ? ['check', `${t(days === 1 ? 'windowDay' : 'windowDays', { n: days })} ${t('windowText')}`, '#/renew']
     : a.kind === 'dm' ? ['mail', a.text ?? '', '#/messages']
+    : a.kind === 'clubreq' ? ['clubs', t('alertClubReq'), a.ref ? '#/clubs/' + a.ref : '#/clubs']
+    : a.kind === 'clubin' ? ['clubs', t('alertClubIn'), a.ref ? '#/clubs/' + a.ref : '#/clubs']
+    : a.kind === 'clubmod' ? ['clubs', t('alertClubMod'), a.ref ? '#/clubs/' + a.ref : '#/clubs']
+    : a.kind === 'clubnew' ? ['clubs', t('alertClubNew'), a.ref ? '#/clubs/' + a.ref : '#/clubs']
+    : a.kind === 'clubclosed' ? ['clubs', t('alertClubClosed', { name: a.ref ?? '' }), '#/clubs']
     : ['heart', a.news ? newsText(a.news, locale) : '', '#/']
-  const go = () => { if (a.kind === 'match' || a.kind === 'crush' || a.kind === 'acts' || a.kind === 'poke') { if (a.ref) storage.set('focusMatch', a.ref) } onGo() }
+  const go = (e: { preventDefault: () => void }) => { if (onExpand) { e.preventDefault(); onExpand(); return } if (a.kind === 'match' || a.kind === 'crush' || a.kind === 'acts' || a.kind === 'poke') { if (a.ref) storage.set('focusMatch', a.ref) } onGo() }
   return (
-    <a className={`arow${a.unread ? ' unread' : ''}`} href={href} onClick={go}>
+    <a className={`arow${a.unread ? ' unread' : ''}`} href={href} onClick={go} aria-expanded={onExpand ? false : undefined}>
       <span className="aico"><Icon name={icon} /></span>
       <span className="atxt"><span>{text}</span>{a.at > 0 && <span className="muted small">{fmtDate(a.at, locale)}</span>}</span>
       {a.unread && <i className="adot" role="img" aria-label={t('alertNew')} />}
@@ -1339,6 +1344,7 @@ const ALERT_GROUPS = [
   { id: 'match', title: 'grpMatch', icon: 'matches', stack: true },
   { id: 'dm', title: 'grpMsgs', icon: 'mail', stack: true },
   { id: 'poke', title: 'grpPokes', icon: 'poke', stack: true },
+  { id: 'club', title: 'grpClubs', icon: 'clubs', stack: true },
   { id: 'other', title: 'grpOther', icon: 'bell', stack: false }
 ] as const
 
@@ -1350,7 +1356,7 @@ function AlertGroup({ g, rows, onGo }: { g: (typeof ALERT_GROUPS)[number]; rows:
   return (
     <section className={`agrp g-${g.id}`} aria-label={t(g.title as Key)}>
       <h3><Icon name={g.icon} />{t(g.title as Key)}{rows.length > 1 && <span className="gcount">{rows.length}</span>}</h3>
-      <div className={stacked ? 'gstack stacked' : 'gstack'}>{shown.map(a => <AlertRow key={a.key} a={a} onGo={onGo} />)}</div>
+      <div className={stacked ? 'gstack stacked' : 'gstack'}>{shown.map(a => <AlertRow key={a.key} a={a} onGo={onGo} onExpand={stacked ? () => setOpen(true) : undefined} />)}</div>
       {g.stack && rows.length > 1 && <button type="button" className="gtoggle" aria-expanded={open} onClick={() => setOpen(o => !o)}>{open ? t('stackClose') : t('stackOpen', { n: rows.length })}</button>}
     </section>
   )
@@ -1387,13 +1393,13 @@ export function AlertsPanel({ onRead, onClose }: { onRead: () => void; onClose: 
     })()
     return () => { ok = false }
   }, [])
-  const bucket = (a: AlertItem) => a.kind === 'news' ? 'news' : a.kind === 'crush' ? 'crush' : a.kind === 'match' || a.kind === 'acts' ? 'match' : a.kind === 'dm' ? 'dm' : a.kind === 'poke' ? 'poke' : 'other'
+  const bucket = (a: AlertItem) => a.kind === 'news' ? 'news' : a.kind === 'crush' ? 'crush' : a.kind === 'match' || a.kind === 'acts' ? 'match' : a.kind === 'dm' ? 'dm' : a.kind === 'poke' ? 'poke' : a.kind.startsWith('club') ? 'club' : 'other'
   return (
     <div className="alertlist" role="group" aria-label={t('alertsTitle')}>
       <h2>{t('alertsTitle')}</h2>
       {!items && <p className="muted small">{t('loading')}</p>}
       {items && !items.length && <p className="muted small">{t('alertsEmpty')}</p>}
-      {items && ALERT_GROUPS.map(g => { const rows = items.filter(a => bucket(a) === g.id && (g.id !== 'poke' && g.id !== 'dm' || a.unread)); return rows.length ? <AlertGroup key={g.id} g={g} rows={rows} onGo={onClose} /> : null })}
+      {items && ALERT_GROUPS.map(g => { const rows = items.filter(a => bucket(a) === g.id); return rows.length ? <AlertGroup key={g.id} g={g} rows={rows} onGo={onClose} /> : null })}
     </div>
   )
 }

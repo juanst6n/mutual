@@ -134,3 +134,34 @@ export async function pdsHost(): Promise<string> {
   try { aud = (await getSession(did as any, { allowStale: true })).info.aud } catch { throw new Error('noconn') }
   return new URL(aud).host
 }
+
+export interface ChatResult<T = any> { ok: boolean; data?: T; error?: string }
+async function chat<T = any>(nsid: string, input?: Record<string, unknown>, params?: Record<string, string>): Promise<ChatResult<T>> {
+  let r: Response
+  try {
+    const q = params ? '?' + new URLSearchParams(params).toString() : ''
+    const headers: Record<string, string> = { 'atproto-proxy': PROXY }
+    if (input) headers['content-type'] = 'application/json'
+    r = await xrpc('/xrpc/' + nsid + q, { method: input ? 'POST' : 'GET', headers, body: input ? JSON.stringify(input) : undefined })
+  } catch (e) { return { ok: false, error: (e as Error).message === 'noconn' ? 'noconn' : 'network' } }
+  let d: any = null
+  try { d = await r.json() } catch {}
+  return r.ok ? { ok: true, data: d } : { ok: false, error: typeof d?.error === 'string' ? d.error : String(r.status) }
+}
+export const groupCreate = async (name: string, members: string[] = []) => { const r = await chat('chat.bsky.group.createGroup', { name: name.slice(0, 500), members }); return r.ok ? { ok: true, id: String(r.data?.convo?.id ?? '') } : { ok: false, error: r.error } }
+export const groupAdd = (convoId: string, members: string[]) => chat('chat.bsky.group.addMembers', { convoId, members })
+export const groupRemove = (convoId: string, members: string[]) => chat('chat.bsky.group.removeMembers', { convoId, members })
+export const groupLeave = (convoId: string) => chat('chat.bsky.convo.leaveConvo', { convoId })
+export const groupLock = (convoId: string) => chat('chat.bsky.convo.lockConvo', { convoId })
+export async function groupMembers(convoId: string): Promise<string[] | null> {
+  const out: string[] = []
+  let cursor: string | undefined
+  for (let i = 0; i < 10; i++) {
+    const r = await chat<{ members: { did: string }[]; cursor?: string }>('chat.bsky.convo.getConvoMembers', undefined, { convoId, limit: '100', ...(cursor ? { cursor } : {}) })
+    if (!r.ok) return null
+    for (const m of r.data?.members ?? []) if (typeof m?.did === 'string') out.push(m.did)
+    cursor = r.data?.cursor
+    if (!cursor) break
+  }
+  return out
+}

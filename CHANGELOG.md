@@ -2,6 +2,19 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.58 (2026-12-18)
+
+- Clubs. A new tab replaces Spaces. Any member can create a private club (name, hobby, in person or online, optional city, a mascot). The creator moderates it. A Bluesky group chat with no public link is created from the moderator's browser with their messaging connection (`chat.bsky.group.createGroup`).
+- Joining only through a Mutual invitation link (`/#/c/<code>`, valid 14 days). The link page explains the steps and leads to sign-in. The moderator admits each request; admitting adds the person to the chat (`addMembers`). People the moderator blocks in Mutual cannot request; Bluesky blocks are enforced by the chat service. Removed members cannot rejoin.
+- When the moderator opens a club, Mutual compares the chat members with the club members and offers to remove anyone who is not in the club.
+- Proposals inside each club (up to 80 characters, optional date) with "count me in". Deleted on the 1st of each month.
+- Succession: if the moderator leaves, deletes their profile or does not renew, the longest-standing member is offered the role for 48 hours (alert and push). Accepting creates a new group chat with the members. If nobody accepts, or the club has no members left, it closes.
+- Moderators can close a club (the chat is locked). Members can report a club; admins can suspend it.
+- New migration `0017_clubes.sql`. Club texts in eight languages (ca, gl, eu, de, fr and it need review).
+- Legal texts rewritten from scratch and kept only in Spanish and English; other languages show the English text. They now cover messages, status sharing, clubs, push, verification, usage limits and recipients, and drop outdated references (Colibri, "no messaging").
+- The status is now actually deleted from the database after one day. The data export now includes crush, activities, alerts, clubs, club requests and proposals, and reports made.
+- Consent version `2026-12-borrador-7`.
+
 ## 0.57 (2026-12-18)
 
 - Second administrator (satanejo.satan.social) through a new `admins` table (migration 0016), added to the list from the environment; admin renewal applies to both. `wrangler.jsonc` is untouched.

@@ -564,7 +564,7 @@ footer .fbk{flex-basis:100%;font-weight:700}
 @media (prefers-reduced-transparency:reduce){.alertlist{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}}
 .alertlist h2{margin:0 0 8px;font-size:1.1rem}
 .agrp{--gc:#6b7280;margin:0 0 12px}
-.agrp.g-news{--gc:#6d5bd0}.agrp.g-crush{--gc:#e0368c}.agrp.g-match{--gc:#12a36b}.agrp.g-dm{--gc:#2b7de9}.agrp.g-poke{--gc:#e6820e}
+.agrp.g-news{--gc:#6d5bd0}.agrp.g-crush{--gc:#e0368c}.agrp.g-match{--gc:#12a36b}.agrp.g-dm{--gc:#2b7de9}.agrp.g-poke{--gc:#e6820e}.agrp.g-club{--gc:#7c4dff}
 .agrp h3{display:flex;align-items:center;gap:6px;margin:0 0 6px;font-size:.82rem;font-weight:800;letter-spacing:.02em;text-transform:uppercase;color:var(--gc)}
 .agrp h3 .icon{width:16px;height:16px;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none}
 .gcount{margin-left:auto;min-width:22px;padding:1px 7px;border-radius:999px;background:var(--gc);color:#fff;font-size:.72rem;text-align:center}
@@ -622,3 +622,70 @@ footer .fbk{flex-basis:100%;font-weight:700}
 .dmpick button{flex:none;width:36px;height:36px;font-size:1.2rem;min-height:36px}
 .alertlist,.moodlist{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
 html.noscroll,html.noscroll body{overflow:hidden;overscroll-behavior:none}
+.clubs{display:flex;flex-direction:column;gap:12px;padding-bottom:calc(var(--nav) + 24px)}
+.clubs h1{margin:0}
+.clubs h2{margin:.6rem 0 0}
+.chead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.cnew{min-height:44px}
+.cback{font-weight:700;text-decoration:none;min-height:32px;display:inline-flex;align-items:center;width:max-content}
+.cnote{margin:0;padding:11px 13px;border-radius:18px;font-size:.84rem;line-height:1.4;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.cnote p{margin:0}
+.cnote.info{background:#ede6ff;color:#3d2490}
+.cnote.warn{background:#fff8e8;color:#6d4500;border:1px solid #f1d9a3}
+.cnote.ok{background:#e3f6ec;color:#0f5c3a}
+.ccard{display:flex;gap:14px;align-items:center;padding:12px 14px;border-radius:24px;background:var(--panel);border:1px solid var(--line);box-shadow:0 10px 28px rgba(150,30,110,.12);text-decoration:none;color:var(--ink)}
+.cmasc{flex:none;width:60px;height:60px;border-radius:50%;background:#fff1f9;border:2px solid var(--bg2);display:grid;place-items:center;overflow:hidden}
+.cmasc svg,.cmasc img{width:84%;height:84%}
+.cmasc.big{width:84px;height:84px;border:3px solid #fff;box-shadow:0 8px 22px rgba(150,30,110,.2)}
+.cbody{display:flex;flex-direction:column;gap:5px;min-width:0}
+.cbody b{font-size:1.05rem;line-height:1.15;overflow-wrap:anywhere}
+.ctags{display:flex;gap:6px;flex-wrap:wrap}
+.ctag{padding:3px 9px;border-radius:999px;font-size:.75rem;font-weight:700;background:var(--bg2);color:var(--pink-d)}
+.ctag.virtual{background:#ede6ff;color:#5a32c9}
+.ctag.presencial{background:#fff0e6;color:#a8461c}
+.ctag.priv{background:var(--ink);color:var(--bg)}
+.chero{display:flex;gap:14px;align-items:center}
+.chero>div{display:flex;flex-direction:column;gap:6px;min-width:0}
+.chero h1{font-size:clamp(1.4rem,6vw,1.8rem);line-height:1.08;overflow-wrap:anywhere}
+.crow{display:flex;gap:10px;flex-wrap:wrap}
+.crow>*{flex:1 1 140px;min-width:0}
+.crow .btn,.crow button{min-height:48px;justify-content:center}
+.cform{display:flex;flex-direction:column;gap:12px}
+.cform label{display:flex;flex-direction:column;gap:6px;font-weight:700;font-size:.85rem}
+.cform input,.cform select,.cform textarea{min-height:48px;border-radius:16px;border:1.5px solid var(--line);background:var(--panel);padding:0 14px;font:inherit;color:var(--ink)}
+.cform textarea{padding:10px 14px}
+.cform fieldset{border:0;padding:0;margin:0;display:flex;flex-direction:column;gap:6px}
+.cform legend{font-weight:700;font-size:.85rem;margin-bottom:6px}
+.cseg{display:flex;gap:8px}
+.cseg button{flex:1;min-height:44px}
+.cseg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.cmascots{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:8px}
+.cmascots button{width:100%;aspect-ratio:1;min-height:52px;padding:4px;border-radius:50%;background:#fff1f9;border:2px solid var(--line)}
+.cmascots button svg{width:100%;height:100%}
+.cmascots button.on{border:3px solid var(--pink)}
+.coffer{display:flex;flex-direction:column;gap:10px;padding:16px;border-radius:24px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow)}
+.coffer h2{margin:0}
+.coffer p{margin:0}
+.cpill{align-self:flex-start;padding:7px 14px;border-radius:999px;background:#fff0e6;color:#a8461c;font-weight:800;font-size:.85rem}
+.creqs{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:20px;background:#fff8e8;border:1px solid #f1d9a3}
+.creqs h2{margin:0;font-size:1rem;color:#6d4500}
+.creq{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.creq>span{flex:1 1 140px;display:flex;flex-direction:column;min-width:0;overflow-wrap:anywhere}
+.creq button{min-height:44px}
+.cprop{display:flex;flex-direction:column;gap:6px;padding:14px;border-radius:22px;background:var(--panel);border:1px solid var(--line);margin-top:8px}
+.cprop b{overflow-wrap:anywhere}
+.cday{font-size:.78rem;font-weight:700;color:var(--pink-d)}
+.cmembers{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.cmembers li{display:flex;align-items:center;gap:8px;flex-wrap:wrap;overflow-wrap:anywhere}
+.cmembers li>span:first-child{font-weight:700}
+.cmodtag{padding:3px 9px;border-radius:999px;background:var(--ink);color:var(--bg);font-size:.72rem;font-weight:700}
+.cmembers button{margin-left:auto;min-height:40px}
+.clinks{display:flex;gap:18px;flex-wrap:wrap}
+.linkbtn{background:none;border:0;padding:0;min-height:44px;font:inherit;font-weight:700;font-size:.85rem;color:var(--muted);text-decoration:underline;cursor:pointer}
+.linkbtn.danger{color:var(--bad)}
+.cinvite{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:22px 16px;border-radius:28px;background:var(--panel);border:1px solid var(--line);box-shadow:var(--shadow)}
+.cinvite h1{font-size:clamp(1.5rem,7vw,1.9rem);line-height:1.08;overflow-wrap:anywhere}
+.cinvite .ctags{justify-content:center}
+.csteps{margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:8px}
+.invite{padding-top:8px}
+.crow .btn,.crow button{white-space:nowrap;padding-left:14px;padding-right:14px}
