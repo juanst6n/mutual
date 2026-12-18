@@ -586,14 +586,15 @@ route('GET', '/api/export', async ({ env, me, now }) => {
     alerts: await all(env.DB, 'SELECT kind, ref, n, created_at, read_at FROM alerts WHERE did=?', me.did),
     clubs: await all(env.DB, 'SELECT c.id, c.name, m.role, m.joined_at, m.invited_by FROM club_members m JOIN clubs c ON c.id=m.club_id WHERE m.did=?', me.did),
     clubRequests: await all(env.DB, 'SELECT club_id, invited_by, created_at FROM club_requests WHERE did=?', me.did),
+    clubInvitations: await all(env.DB, 'SELECT club_id, invited_by, created_at FROM club_invitations WHERE did=?', me.did),
     clubProposals: await all(env.DB, 'SELECT club_id, title, day, created_at FROM club_props WHERE did=?', me.did),
     reportsMade: await all(env.DB, 'SELECT reason, created_at, status, outcome FROM reports WHERE reporter_did=?', me.did)
   }
   return json({ ...ex, exportedAt: now, did: me.did, profile: p && { ...p, hobbies: JSON.parse(p.hobbies), pref_countries: readCodes(p.pref_countries, 'country'), langs: readCodes(p.langs, 'lang') }, matches: m, pokes: pk, rightSwipes: s.n, blocks: bl.n, note: 'Swipes y bloqueos se guardan como huellas HMAC y no se pueden listar en claro.' })
 }, 'user')
 
-interface ClubRow { id: string; name: string; hobby: string; mode: string; city: string | null; mascot: string; mod_did: string; convo_id: string | null; status: string; created_at: number }
-const clubView = (c: ClubRow) => ({ id: c.id, name: c.name, hobby: c.hobby, mode: c.mode, city: c.city, mascot: c.mascot, mod: c.mod_did, convoId: c.convo_id, status: c.status, createdAt: c.created_at })
+interface ClubRow { id: string; name: string; hobby: string; mode: string; city: string | null; mascot: string; mod_did: string; convo_id: string | null; status: string; created_at: number; open: number }
+const clubView = (c: ClubRow) => ({ id: c.id, name: c.name, hobby: c.hobby, mode: c.mode, city: c.city, mascot: c.mascot, mod: c.mod_did, convoId: c.convo_id, status: c.status, createdAt: c.created_at, open: !!c.open })
 
 async function clubOf(env: Env, id: string) {
   const c = await first<ClubRow>(env.DB, "SELECT * FROM clubs WHERE id=? AND status!='closed'", id)
@@ -624,6 +625,7 @@ async function clubClose(env: Env, id: string, now: number, name: string, skip: 
     stmt(env.DB, 'DELETE FROM club_props WHERE club_id=?', id), stmt(env.DB, 'DELETE FROM club_members WHERE club_id=?', id),
     stmt(env.DB, 'DELETE FROM club_requests WHERE club_id=?', id), stmt(env.DB, 'DELETE FROM club_invites WHERE club_id=?', id),
     stmt(env.DB, 'DELETE FROM club_kicks WHERE club_id=?', id), stmt(env.DB, 'DELETE FROM club_succession WHERE club_id=?', id),
+    stmt(env.DB, 'DELETE FROM club_declined WHERE club_id=?', id), stmt(env.DB, 'DELETE FROM club_invitations WHERE club_id=?', id),
     stmt(env.DB, 'DELETE FROM clubs WHERE id=?', id)
   ])
 }
@@ -639,7 +641,9 @@ route('GET', '/api/clubs', async ({ env, me, now }) => {
   const clubs = await all<ClubRow & { role: string; n: number }>(env.DB, "SELECT c.*, m.role, (SELECT COUNT(*) FROM club_members x WHERE x.club_id=c.id) n FROM clubs c JOIN club_members m ON m.club_id=c.id AND m.did=? WHERE c.status!='closed' ORDER BY m.joined_at", me.did)
   const requests = await all<ClubRow & { at: number }>(env.DB, "SELECT c.*, r.created_at at FROM club_requests r JOIN clubs c ON c.id=r.club_id WHERE r.did=? AND c.status!='closed'", me.did)
   const offers = await all<ClubRow & { expires_at: number }>(env.DB, 'SELECT c.*, s.expires_at FROM club_succession s JOIN clubs c ON c.id=s.club_id WHERE s.candidate=? AND s.expires_at>?', me.did, now)
-  return json({ clubs: clubs.map(c => ({ ...clubView(c), role: c.role, members: c.n })), requests: requests.map(c => ({ ...clubView(c), at: c.at })), offers: offers.map(c => ({ ...clubView(c), expiresAt: c.expires_at })) })
+  const invitations = await all<ClubRow & { invited_by: string }>(env.DB, "SELECT c.*, i.invited_by FROM club_invitations i JOIN clubs c ON c.id=i.club_id WHERE i.did=? AND c.status='active' ORDER BY i.created_at", me.did)
+  const open = await all<ClubRow & { n: number }>(env.DB, "SELECT c.*, (SELECT COUNT(*) FROM club_members x WHERE x.club_id=c.id) n FROM clubs c WHERE c.open=1 AND c.status='active' AND NOT EXISTS (SELECT 1 FROM club_members m WHERE m.club_id=c.id AND m.did=?1) AND NOT EXISTS (SELECT 1 FROM club_declined d WHERE d.club_id=c.id AND d.did=?1) AND NOT EXISTS (SELECT 1 FROM club_kicks k WHERE k.club_id=c.id AND k.did=?1) AND (SELECT COUNT(*) FROM club_members x WHERE x.club_id=c.id)<?2 ORDER BY c.created_at", me.did, CLUB_MAX_MEMBERS)
+  return json({ clubs: clubs.map(c => ({ ...clubView(c), role: c.role, members: c.n })), requests: requests.map(c => ({ ...clubView(c), at: c.at })), offers: offers.map(c => ({ ...clubView(c), expiresAt: c.expires_at })), invitations: invitations.map(c => ({ ...clubView(c), invitedBy: c.invited_by })), open: open.map(c => ({ ...clubView(c), members: c.n })) })
 })
 
 route('POST', '/api/clubs', async ({ env, req, me, now }) => {
@@ -719,6 +723,86 @@ route('POST', '/api/clubs/:id/requests', async ({ env, req, me, p, now }) => {
   await addAlert(env, did, 'clubin', now, c.id)
   await notifyMatch(env, did, now)
   return ok()
+})
+
+async function clubEnter(env: Env, c: ClubRow, did: string, now: number, invitedBy: string | null) {
+  if (await clubRole(env, c.id, did)) return
+  if (await first(env.DB, 'SELECT 1 x FROM club_kicks WHERE club_id=? AND did=?', c.id, did)) fail(403, 'not_allowed')
+  if (await first(env.DB, 'SELECT 1 x FROM blocks WHERE owner_did=? AND huella=?', c.mod_did, await hmac(env.HMAC_SECRET, 'blk', c.mod_did, did))) fail(403, 'not_allowed')
+  const n = await first<{ n: number }>(env.DB, 'SELECT COUNT(*) n FROM club_members WHERE club_id=?', c.id)
+  if ((n?.n ?? 0) >= CLUB_MAX_MEMBERS) fail(409, 'club_full')
+  if (!(await activeProfile(env, did, now))) fail(409, 'no_profile')
+  await env.DB.batch([
+    stmt(env.DB, 'INSERT OR IGNORE INTO club_members(club_id,did,role,joined_at,invited_by) VALUES(?,?,?,?,?)', c.id, did, 'member', now, invitedBy),
+    stmt(env.DB, 'DELETE FROM club_requests WHERE club_id=? AND did=?', c.id, did),
+    stmt(env.DB, 'DELETE FROM club_invitations WHERE club_id=? AND did=?', c.id, did),
+    stmt(env.DB, 'DELETE FROM club_declined WHERE club_id=? AND did=?', c.id, did)
+  ])
+}
+
+route('POST', '/api/clubs/:id/join', async ({ env, me, p, now }) => {
+  const c = await clubOf(env, p[0])
+  if (!c.open || c.status !== 'active') fail(404, 'not_found')
+  await limit(env, 'clubjoin:' + me.did, 20, DAY)
+  await clubEnter(env, c, me.did, now, null)
+  return json({ ok: true, id: c.id })
+})
+
+route('POST', '/api/clubs/:id/decline', async ({ env, me, p, now }) => {
+  const c = await clubOf(env, p[0])
+  await env.DB.batch([
+    stmt(env.DB, 'INSERT OR REPLACE INTO club_declined(club_id,did,at) VALUES(?,?,?)', c.id, me.did, now),
+    stmt(env.DB, 'DELETE FROM club_invitations WHERE club_id=? AND did=?', c.id, me.did)
+  ])
+  return ok()
+})
+
+route('POST', '/api/clubs/:id/open', async ({ env, req, me, p, now }) => {
+  const { c } = await clubMod(env, p[0], me.did)
+  const b = await body(req)
+  if (typeof b.open !== 'boolean') fail(400, 'bad_request')
+  await run(env.DB, 'UPDATE clubs SET open=?,updated_at=? WHERE id=?', b.open ? 1 : 0, now, c.id)
+  return ok()
+})
+
+route('POST', '/api/clubs/:id/invite-to', async ({ env, req, me, p, now }) => {
+  const { c } = await clubMember(env, p[0], me.did)
+  if (c.status !== 'active') fail(409, 'club_inactive')
+  const did = (await body(req)).did
+  if (typeof did !== 'string' || did === me.did) fail(400, 'bad_request')
+  if (!(await first(env.DB, 'SELECT 1 x FROM matches WHERE (did_a=?1 AND did_b=?2) OR (did_a=?2 AND did_b=?1)', me.did, did))) fail(403, 'not_allowed')
+  if (await clubRole(env, c.id, did)) return ok()
+  if (await first(env.DB, 'SELECT 1 x FROM club_kicks WHERE club_id=? AND did=?', c.id, did)) fail(403, 'not_allowed')
+  if (await first(env.DB, 'SELECT 1 x FROM blocks WHERE owner_did=? AND huella=?', c.mod_did, await hmac(env.HMAC_SECRET, 'blk', c.mod_did, did))) fail(403, 'not_allowed')
+  if (!(await activeProfile(env, did, now))) fail(409, 'no_profile')
+  const n = await first<{ n: number }>(env.DB, 'SELECT COUNT(*) n FROM club_members WHERE club_id=?', c.id)
+  if ((n?.n ?? 0) >= CLUB_MAX_MEMBERS) fail(409, 'club_full')
+  await limit(env, 'clubinvto:' + me.did, 30, DAY)
+  if (await first(env.DB, 'SELECT 1 x FROM club_invitations WHERE club_id=? AND did=?', c.id, did)) return ok()
+  await run(env.DB, 'INSERT INTO club_invitations(club_id,did,invited_by,created_at) VALUES(?,?,?,?)', c.id, did, me.did, now)
+  await addAlert(env, did, 'clubinv', now, c.id)
+  await notifyMatch(env, did, now)
+  return ok()
+})
+
+route('POST', '/api/clubs/:id/invitation', async ({ env, req, me, p, now }) => {
+  const c = await clubOf(env, p[0])
+  const inv = await first<{ invited_by: string }>(env.DB, 'SELECT invited_by FROM club_invitations WHERE club_id=? AND did=?', c.id, me.did)
+  const action = (await body(req)).action
+  if (!inv || !['accept', 'decline'].includes(action)) fail(404, 'not_found')
+  if (action === 'decline') { await run(env.DB, 'DELETE FROM club_invitations WHERE club_id=? AND did=?', c.id, me.did); return ok() }
+  if (c.status !== 'active') fail(409, 'club_inactive')
+  if (c.open || inv!.invited_by === c.mod_did) { await clubEnter(env, c, me.did, now, inv!.invited_by); return json({ ok: true, member: true, id: c.id }) }
+  if (await first(env.DB, 'SELECT 1 x FROM club_kicks WHERE club_id=? AND did=?', c.id, me.did)) fail(403, 'not_allowed')
+  const n = await first<{ n: number }>(env.DB, 'SELECT COUNT(*) n FROM club_members WHERE club_id=?', c.id)
+  if ((n?.n ?? 0) >= CLUB_MAX_MEMBERS) fail(409, 'club_full')
+  await env.DB.batch([
+    stmt(env.DB, 'INSERT OR IGNORE INTO club_requests(club_id,did,invited_by,created_at) VALUES(?,?,?,?)', c.id, me.did, inv!.invited_by, now),
+    stmt(env.DB, 'DELETE FROM club_invitations WHERE club_id=? AND did=?', c.id, me.did)
+  ])
+  await addAlert(env, c.mod_did, 'clubreq', now, c.id)
+  await notifyMatch(env, c.mod_did, now)
+  return json({ ok: true, member: false, id: c.id })
 })
 
 route('POST', '/api/clubs/:id/kick', async ({ env, req, me, p, now }) => {
@@ -850,6 +934,7 @@ async function erase(env: Env, did: string) {
     stmt(env.DB, 'DELETE FROM blocks WHERE owner_did=?', did), stmt(env.DB, 'DELETE FROM matches WHERE did_a=?1 OR did_b=?1', did),
     stmt(env.DB, 'DELETE FROM sessions WHERE did=?', did), stmt(env.DB, 'UPDATE reports SET reporter_did=NULL WHERE reporter_did=?', did),
     stmt(env.DB, 'DELETE FROM club_rsvps WHERE did=?', did), stmt(env.DB, 'DELETE FROM club_props WHERE did=?', did), stmt(env.DB, 'DELETE FROM club_requests WHERE did=?', did),
+    stmt(env.DB, 'DELETE FROM club_declined WHERE did=?', did), stmt(env.DB, 'DELETE FROM club_invitations WHERE did=?1 OR invited_by=?1', did),
     stmt(env.DB, 'DELETE FROM club_invites WHERE created_by=?', did), stmt(env.DB, 'DELETE FROM club_members WHERE did=?', did)
   ])
   await clubPass(env, now)
@@ -936,6 +1021,8 @@ export async function purgePass(env: Env, now: number) {
     stmt(env.DB, 'DELETE FROM club_rsvps WHERE did NOT IN (SELECT did FROM profiles)'),
     stmt(env.DB, 'DELETE FROM club_props WHERE did NOT IN (SELECT did FROM profiles)'),
     stmt(env.DB, 'DELETE FROM club_requests WHERE did NOT IN (SELECT did FROM profiles) OR created_at<?', now - 30 * DAY),
+    stmt(env.DB, 'DELETE FROM club_declined WHERE did NOT IN (SELECT did FROM profiles)'),
+    stmt(env.DB, 'DELETE FROM club_invitations WHERE did NOT IN (SELECT did FROM profiles) OR invited_by NOT IN (SELECT did FROM profiles) OR created_at<?', now - 30 * DAY),
     stmt(env.DB, 'DELETE FROM club_invites WHERE expires_at<=? OR created_by NOT IN (SELECT did FROM profiles)', now),
     stmt(env.DB, 'DELETE FROM club_members WHERE did NOT IN (SELECT did FROM profiles)')
   ])

@@ -703,3 +703,12 @@ html.noscroll,html.noscroll body{overflow:hidden;overscroll-behavior:none}
 .dmfrom{display:block;margin:6px 0 2px 4px;font-size:.74rem;font-weight:800;color:var(--muted)}
 .convlist .avatar.grp{display:inline-flex;align-items:center;justify-content:center;background:color-mix(in srgb,#7c4dff 18%,var(--panel));color:#7c4dff}
 .convlist .avatar.grp .icon{width:22px;height:22px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+
+.cdecide{display:flex;flex-direction:column;gap:.4rem;margin-bottom:.75rem}
+.cdecide .crow{justify-content:flex-end}
+.copen{display:flex;align-items:flex-start;gap:.55rem;margin:.5rem 0;font-size:.92rem;line-height:1.35}
+.copen input{width:1.25rem;height:1.25rem;flex:none;margin-top:.1rem}
+.agrp.g-clubperm,.achip.g-clubperm{--gc:#b45309}
+.achip.g-clubperm{background:#b45309;border-color:#b45309;color:#fff}
+.agrp.g-clubperm .arow{background:#fff3dc;border-left-color:#b45309}
+.cdecide+.cdecide,.creq+.creq{margin-top:.35rem}

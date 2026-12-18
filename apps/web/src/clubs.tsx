@@ -8,7 +8,7 @@ import { hobbyName, type Key } from '../../../packages/i18n/index.ts'
 import * as dm from './dm.ts'
 import { DmSheet } from './views.tsx'
 
-interface Club { id: string; name: string; hobby: string; mode: 'presencial' | 'virtual'; city: string | null; mascot: MoodId; mod: string; convoId: string | null; status: string; role?: string; members?: number; expiresAt?: number }
+interface Club { id: string; name: string; hobby: string; mode: 'presencial' | 'virtual'; city: string | null; mascot: MoodId; mod: string; convoId: string | null; status: string; open?: boolean; role?: string; members?: number; expiresAt?: number; invitedBy?: string }
 interface Detail { club: Club; mod: boolean; members: { did: string; role: string; joinedAt: number }[]; props: { id: string; did: string; title: string; day: string | null; going: number; mine: boolean }[]; requests: { did: string; invitedBy: string | null; at: number }[]; offer: { expiresAt: number } | null }
 const REASONS = ['acoso', 'amenazas', 'sexual', 'suplantacion', 'spam', 'menor', 'datos_personales', 'discriminacion', 'fraude', 'otro']
 
@@ -38,23 +38,50 @@ export function Clubs({ sub }: { sub: string }) {
 }
 
 function ClubList() {
-  const { t, locale } = useApp()
-  const [data, setData] = useState<{ clubs: Club[]; requests: Club[]; offers: Club[] } | null>(null)
+  const { t, locale, me } = useApp()
+  const [data, setData] = useState<{ clubs: Club[]; requests: Club[]; offers: Club[]; invitations: Club[]; open: Club[] } | null>(null)
   const [err, setErr] = useState('')
-  useEffect(() => { api('clubs').then(setData).catch(() => setErr(t('clubErr'))) }, [])
+  const [busy, setBusy] = useState(false)
+  const [names, setNames] = useState<Map<string, Profile>>(new Map())
+  const load = () => api<any>('clubs').then((x: any) => { setData(x); const dids = [...new Set((x.invitations as Club[]).map(c => c.invitedBy ?? '').filter(Boolean))]; if (dids.length) profilesFor(dids).then(setNames).catch(() => {}) }).catch(() => setErr(t('clubErr')))
+  useEffect(() => { void load(); void syncClubChats(me.did) }, [])
+  const act = async (f: () => Promise<void>) => { if (busy) return; setBusy(true); setErr(''); try { await f() } catch (e) { setErr(t(apiErr(e))) } finally { setBusy(false) } }
+  const join = (c: Club) => act(async () => { await api(`clubs/${c.id}/join`, 'POST'); location.hash = '#/clubs/' + c.id })
+  const skip = (c: Club) => act(async () => { await api(`clubs/${c.id}/decline`, 'POST'); await load() })
+  const accept = (c: Club) => act(async () => { const r = await api<{ member: boolean }>(`clubs/${c.id}/invitation`, 'POST', { action: 'accept' }); if (r.member) location.hash = '#/clubs/' + c.id; else await load() })
+  const refuse = (c: Club) => act(async () => { await api(`clubs/${c.id}/invitation`, 'POST', { action: 'decline' }); await load() })
   return (
     <main className="clubs">
       <div className="chead"><h1>{t('tabClubs')}</h1><a className="btn primary cnew" href="#/clubs/new"><Icon name="plus" />{t('clubNew')}</a></div>
       <p className="muted">{t('clubsIntro')}</p>
       {data && !data.clubs.some(c => c.status === 'active') && <p className="cnote info">{t('clubsReq')}</p>}
       {err && <p className="error notice" role="alert">{err}</p>}
+      {!!data?.invitations.length && <><h2>{t('clubsInvites')}</h2>{data.invitations.map(c => <div key={c.id} className="cdecide"><ClubCard c={c} plain extra={t('clubInvitedYou', { who: who(names, c.invitedBy) })} /><div className="crow"><button type="button" className="ghost" disabled={busy} onClick={() => refuse(c)}>{t('clubDecline')}</button><button type="button" className="primary" disabled={busy} onClick={() => accept(c)}>{t('clubAccept')}</button></div></div>)}</>}
       {!!data?.offers.length && <><h2>{t('clubsOffers')}</h2>{data.offers.map(c => <ClubCard key={c.id} c={c} extra={t('clubOfferTime', { date: fmtDate(c.expiresAt ?? 0, locale) })} />)}</>}
       <h2>{t('clubsMine')}</h2>
       {data && !data.clubs.length && <p className="muted">{t('clubsNone')}</p>}
       {data?.clubs.map(c => <ClubCard key={c.id} c={c} />)}
       {!!data?.requests.length && <><h2>{t('clubsPending')}</h2>{data.requests.map(c => <ClubCard key={c.id} c={c} plain />)}</>}
+      {!!data?.open.length && <><h2>{t('clubsOpen')}</h2><p className="muted small">{t('clubsOpenIntro')}</p>{data.open.map(c => <div key={c.id} className="cdecide"><ClubCard c={c} plain /><div className="crow"><button type="button" className="ghost" disabled={busy} onClick={() => skip(c)}>{t('clubDecline')}</button><button type="button" className="primary" disabled={busy} onClick={() => join(c)}>{t('clubOpenJoin')}</button></div></div>)}</>}
     </main>
   )
+}
+
+export async function syncClubChats(meDid: string) {
+  try {
+    if (!dm.isConnected(meDid)) return
+    const list = await api<{ clubs: Club[] }>('clubs')
+    for (const c of list.clubs) {
+      if (c.role !== 'mod' || !c.convoId || c.status !== 'active') continue
+      const d = await api<Detail>('clubs/' + c.id)
+      const inChat = await dm.groupMembers(c.convoId)
+      if (!inChat) continue
+      const missing = d.members.map(m => m.did).filter(x => x !== meDid && !inChat.includes(x)).slice(0, 10)
+      if (!missing.length) continue
+      const r = await dm.groupAdd(c.convoId, missing)
+      if (!r.ok) for (const x of missing) await dm.groupAdd(c.convoId, [x])
+    }
+  } catch {}
 }
 
 function ClubCard({ c, extra, plain }: { c: Club; extra?: string; plain?: boolean }) {
@@ -115,6 +142,8 @@ function ClubDetail({ id }: { id: string }) {
   const [prop, setProp] = useState<{ title: string; day: string } | null>(null)
   const [rep, setRep] = useState<{ reason: string; detail: string } | null>(null)
   const [chat, setChat] = useState(false)
+  const [mut, setMut] = useState<{ did: string }[] | null>(null)
+  const [sent, setSent] = useState<string[]>([])
   const conn = dm.isConnected(me.did)
   const load = async () => {
     try {
@@ -124,7 +153,11 @@ function ClubDetail({ id }: { id: string }) {
       profilesFor(dids).then(setNames).catch(() => {})
       if (x.mod && x.club.convoId && dm.isConnected(me.did)) {
         const inChat = await dm.groupMembers(x.club.convoId)
-        if (inChat) setExtra(inChat.filter(did => did !== me.did && !x.members.some(m => m.did === did)))
+        if (inChat) {
+          setExtra(inChat.filter(did => did !== me.did && !x.members.some(m => m.did === did)))
+          const missing = x.members.map(m => m.did).filter(did => did !== me.did && !inChat.includes(did)).slice(0, 10)
+          if (missing.length) { const r = await dm.groupAdd(x.club.convoId, missing); if (!r.ok) for (const did of missing) await dm.groupAdd(x.club.convoId, [did]) }
+        }
       }
     } catch { setErr(t('clubErr')) }
   }
@@ -162,6 +195,9 @@ function ClubDetail({ id }: { id: string }) {
   const decline = () => run(async () => { await api(`clubs/${c.id}/succession`, 'POST', { action: 'reject' }); location.hash = '#/clubs' })
   const addProp = (e: FormEvent) => { e.preventDefault(); if (!prop) return; void run(async () => { await api(`clubs/${c.id}/props`, 'POST', { title: prop.title.trim(), day: prop.day || null }); setProp(null); await load() }) }
   const propAct = (pid: string, action: 'go' | 'nogo' | 'delete') => run(async () => { await api(`clubs/${c.id}/props/${pid}`, 'POST', { action }); await load() })
+  const toggleOpen = () => run(async () => { await api(`clubs/${c.id}/open`, 'POST', { open: !c.open }); await load() })
+  const showMutuals = () => run(async () => { const l = await api<{ did: string }[]>('matches'); const dids = l.map(m => String(m.did)).filter(did => !d.members.some(x => x.did === did)); setMut(dids.map(did => ({ did }))); profilesFor(dids).then(p => setNames(prev => new Map([...prev, ...p]))).catch(() => {}) })
+  const inviteMutual = (did: string) => run(async () => { await api(`clubs/${c.id}/invite-to`, 'POST', { did }); setSent(x => [...x, did]); setMsg(t('clubInviteSent')) })
   const report = () => run(async () => { if (!rep) return; await api(`clubs/${c.id}/report`, 'POST', rep.reason === 'otro' ? rep : { reason: rep.reason }); setRep(null); setMsg(t('reported')) })
   return (
     <main className="clubs">
@@ -188,7 +224,8 @@ function ClubDetail({ id }: { id: string }) {
         {c.convoId && <button type="button" className="btn bskybtn" aria-haspopup="dialog" onClick={() => setChat(true)}><Icon name="mail" />{t('clubChat')}</button>}
       </div>}
       {chat && c.convoId && <DmSheet did="" name={c.name} group={c.convoId} onClose={() => setChat(false)} />}
-      <p className="muted small">{t('clubNote')}</p>
+      <p className="muted small">{t(c.open ? 'clubNoteOpen' : 'clubNote')}</p>
+      {d.mod && <label className="copen"><input type="checkbox" checked={!!c.open} disabled={busy} onChange={toggleOpen} /> {t('clubOpenToggle')}</label>}
       {msg && <p className="cnote ok" role="status">{msg}</p>}
       {err && <p className="error notice" role="alert">{err}</p>}
       {d.mod && !conn && <NeedDm />}
@@ -226,6 +263,11 @@ function ClubDetail({ id }: { id: string }) {
         ))}
         <p className="muted small">{t('clubPropsNote')}</p>
       </section>
+      {active && <section aria-labelledby="cinvm">
+        <div className="chead"><h2 id="cinvm">{t('clubInviteMutual')}</h2>{!mut && <button type="button" className="ghost" disabled={busy} onClick={showMutuals}>{t('clubInviteMutualShow')}</button>}</div>
+        {mut && !mut.length && <p className="muted">{t('clubInviteMutualNone')}</p>}
+        {mut?.map(m => <div key={m.did} className="creq"><span><b>{who(names, m.did)}</b></span><button type="button" className={sent.includes(m.did) ? 'ghost' : 'primary'} disabled={busy || sent.includes(m.did)} onClick={() => inviteMutual(m.did)}>{sent.includes(m.did) ? t('clubInvited') : t('clubInvite')}</button></div>)}
+      </section>}
       <section aria-labelledby="cmem">
         <h2 id="cmem">{t('clubMembers')}</h2>
         <ul className="cmembers">{d.members.map(m => (

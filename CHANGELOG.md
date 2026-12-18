@@ -2,6 +2,14 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.59 (2026-12-18)
+
+- Open clubs. A club moderator can mark a club as open (checkbox inside the club). Open clubs are listed to every Mutual user at the bottom of the Clubs tab, each with "Join" and "Decline". Joining needs no approval. Declined clubs stop being listed to that person. Private clubs work as before. Removed members and people the moderator blocks cannot join.
+- Invite a mutual from inside the app. Any club member can pick a mutual and send an invitation; the person gets an alert (and the usual discreet push) and accepts or declines it under Clubs. In a private club an accepted invitation still goes to the moderator for approval, unless the moderator sent it. Invitations expire after 30 days.
+- The moderator's browser adds to the Bluesky group chat the members who are not in it yet (on opening Mutual, every ten minutes and when opening Clubs or a club). People who joined an open club get the chat invitation once the moderator opens Mutual.
+- Alerts: club permission alerts (join requests, invitations and moderation offers) now form their own group, second in the list, right under reports.
+- New migration `0018_clubes_abiertos.sql`: `clubs.open`, `club_declined`, `club_invitations`.
+
 ## 0.58 (2026-12-18)
 
 - Clubs. A new tab replaces Spaces. Any member can create a private club (name, hobby, in person or online, optional city, a mascot). The creator moderates it. A Bluesky group chat with no public link is created from the moderator's browser with their messaging connection (`chat.bsky.group.createGroup`).

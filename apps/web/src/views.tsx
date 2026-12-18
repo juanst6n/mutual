@@ -1332,6 +1332,7 @@ function AlertRow({ a, onGo, onExpand }: { a: AlertItem; onGo: () => void; onExp
     : a.kind === 'renew' ? ['check', `${t(days === 1 ? 'windowDay' : 'windowDays', { n: days })} ${t('windowText')}`, '#/renew']
     : a.kind === 'dm' ? ['mail', a.text ?? '', '#/messages']
     : a.kind === 'clubreq' ? ['clubs', t('alertClubReq'), a.ref ? '#/clubs/' + a.ref : '#/clubs']
+    : a.kind === 'clubinv' ? ['clubs', t('alertClubInv'), '#/clubs']
     : a.kind === 'clubin' ? ['clubs', t('alertClubIn'), a.ref ? '#/clubs/' + a.ref : '#/clubs']
     : a.kind === 'clubmod' ? ['clubs', t('alertClubMod'), a.ref ? '#/clubs/' + a.ref : '#/clubs']
     : a.kind === 'clubnew' ? ['clubs', t('alertClubNew'), a.ref ? '#/clubs/' + a.ref : '#/clubs']
@@ -1349,6 +1350,7 @@ function AlertRow({ a, onGo, onExpand }: { a: AlertItem; onGo: () => void; onExp
 
 const ALERT_GROUPS = [
   { id: 'report', title: 'grpReports', icon: 'bell', stack: false },
+  { id: 'clubperm', title: 'grpClubPerm', icon: 'clubs', stack: false },
   { id: 'news', title: 'grpNews', icon: 'heart', stack: false },
   { id: 'crush', title: 'grpCrush', icon: 'heart', stack: false },
   { id: 'match', title: 'grpMatch', icon: 'matches', stack: true },
@@ -1404,7 +1406,7 @@ export function AlertsPanel({ onRead, onClose }: { onRead: () => void; onClose: 
     })()
     return () => { ok = false }
   }, [])
-  const bucket = (a: AlertItem) => a.kind === 'report' ? 'report' : a.kind === 'reportdone' ? 'reportdone' : a.kind === 'news' ? 'news' : a.kind === 'crush' ? 'crush' : a.kind === 'match' || a.kind === 'acts' ? 'match' : a.kind === 'dm' ? 'dm' : a.kind === 'poke' ? 'poke' : a.kind.startsWith('club') ? 'club' : 'other'
+  const bucket = (a: AlertItem) => a.kind === 'report' ? 'report' : a.kind === 'reportdone' ? 'reportdone' : a.kind === 'news' ? 'news' : a.kind === 'crush' ? 'crush' : a.kind === 'match' || a.kind === 'acts' ? 'match' : a.kind === 'dm' ? 'dm' : a.kind === 'poke' ? 'poke' : a.kind === 'clubreq' || a.kind === 'clubinv' || a.kind === 'clubmod' ? 'clubperm' : a.kind.startsWith('club') ? 'club' : 'other'
   return (
     <div className="alertlist" role="group" aria-label={t('alertsTitle')}>
       <h2>{t('alertsTitle')}</h2>

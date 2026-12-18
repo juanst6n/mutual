@@ -6,7 +6,7 @@ import { MOOD_IDS, isMood, type MoodId } from '../../../packages/core/moods.ts'
 import { shareOptions } from '../../../packages/core/moodshare.ts'
 import { ShareDialog, setPending, takePending, type SharePhase } from './moodshare.tsx'
 import type { Dest } from './share.ts'
-import { Clubs, ClubInvite } from './clubs.tsx'
+import { Clubs, ClubInvite, syncClubChats } from './clubs.tsx'
 import { Onboarding, RenewSheet, Admin, AlertsPanel, Shuffle, People, Deck, Landing, LegalPage, MatchOverlay, Matches, Messages, Settings, Signup } from './views.tsx'
 import { LOCALES, LOCALE_NAMES, type Key } from '../../../packages/i18n/index.ts'
 import { newsUnread } from '../../../packages/core/news.ts'
@@ -81,7 +81,10 @@ function Shell() {
     }
     void pull()
     const iv = setInterval(pull, 60000)
-    return () => { alive = false; clearInterval(iv) }
+    const sync = () => { if (me && !document.hidden && localStorage.getItem('dmdid') === me.did) void syncClubChats(me.did) }
+    const t0 = setTimeout(sync, 4000)
+    const iv2 = setInterval(sync, 600000)
+    return () => { alive = false; clearInterval(iv); clearInterval(iv2); clearTimeout(t0) }
   }, [me?.did])
   const prevUnread = useRef<number | null>(null)
   useEffect(() => { initSound() }, [])
