@@ -1,6 +1,6 @@
 import { Component, StrictMode, useEffect, useRef, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { api, ApiError, appviewRef, C, Icon, Logo, madridYm, pickedKey, storage, translator, useApp, useLocale } from './app.tsx'
+import { api, ApiError, appviewRef, C, Icon, Logo, madridYm, pickedKey, storage, translator, useApp, useLocale, clubConvos } from './app.tsx'
 import { MoodArt, MoodPlaceholder, Pet, petEnabled, setPetEnabled } from './moods.tsx'
 import { MOOD_IDS, isMood, type MoodId } from '../../../packages/core/moods.ts'
 import { shareOptions } from '../../../packages/core/moodshare.ts'
@@ -75,7 +75,7 @@ function Shell() {
         if (localStorage.getItem('dmdid') !== me?.did || document.hidden) return
         const dm = await import('./dm.ts')
         const ms = await api<any[]>('matches')
-        const l = await dm.convos(me!.did, new Set(ms.map(m => String(m.did))))
+        const l = await dm.convos(me!.did, new Set(ms.map(m => String(m.did))), await clubConvos())
         if (alive) setDmUnread(l.filter(c => c.unread > 0).length)
       } catch {}
     }

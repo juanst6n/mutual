@@ -3,7 +3,7 @@ import { SwipeRow } from './swipe.tsx'
 import { COUNTRIES, LANGS, MAX_LANGS, MAX_PREF_COUNTRIES, displayName } from '../../../packages/core/geo.ts'
 import { NEWS, NEWS_DEFAULT_SEEN, type NewsItem } from '../../../packages/core/news.ts'
 import { canMessage } from '../../../packages/core/chat.ts'
-import { api, ApiError, myChat, fetchPosts, type PostsResult, enablePush, feedbackLinks, FEEDBACK_HANDLE, testPush, fmtDate, followsPage, searchPeople, pickedKey, type Person, BskyMark, Icon, loadGraph, relFor, type Rel, Logo, madridYm, profilesFor, publicProfile, reducedMotion, storage, useAction, useApp } from './app.tsx'
+import { api, ApiError, myChat, clubConvos, fetchPosts, type PostsResult, enablePush, feedbackLinks, FEEDBACK_HANDLE, testPush, fmtDate, followsPage, searchPeople, pickedKey, type Person, BskyMark, Icon, loadGraph, relFor, type Rel, Logo, madridYm, profilesFor, publicProfile, reducedMotion, storage, useAction, useApp } from './app.tsx'
 import { HOBBIES } from '../../../packages/core/hobbies.ts'
 import { isMood } from '../../../packages/core/moods.ts'
 import { MoodArt } from './moods.tsx'
@@ -287,7 +287,7 @@ export function RelTag({ rel }: { rel: Rel | null }) {
 }
 
 
-function DmSheet({ did, name, onProfile, onClose }: { did: string; name: string; onProfile?: () => void; onClose: () => void }) {
+export function DmSheet({ did, name, group, onProfile, onClose }: { did: string; name: string; group?: string; onProfile?: () => void; onClose: () => void }) {
   const { t, me } = useApp()
   const [dm, setDm] = useState<typeof import('./dm.ts') | null>(null)
   const [conn, setConn] = useState(false)
@@ -298,6 +298,7 @@ function DmSheet({ did, name, onProfile, onClose }: { did: string; name: string;
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(false)
+  const [who, setWho] = useState<Map<string, string>>(new Map())
   const ref = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
   useEffect(() => { import('./dm.ts').then(m => { setDm(m); setConn(m.isConnected(me.did)) }).catch(() => setErr(true)) }, [me.did])
@@ -307,7 +308,8 @@ function DmSheet({ did, name, onProfile, onClose }: { did: string; name: string;
     let alive = true, id: string | null = null
     const pull = async (first: boolean) => {
       try {
-        if (first) { const o = await dm.open(did); if (!alive) return; setCan(o.can); id = o.convo; setConvo(o.convo); if (!o.convo) { setMsgs([]); return } }
+        if (first && group) { await dm.acceptConvo(group); if (!alive) return; setCan(true); id = group; setConvo(group) }
+        else if (first) { const o = await dm.open(did); if (!alive) return; setCan(o.can); id = o.convo; setConvo(o.convo); if (!o.convo) { setMsgs([]); return } }
         if (!id) return
         const m = await dm.messages(id, me.did); if (!alive) return
         setMsgs(m); setErr(false); void dm.markRead(id)
@@ -316,14 +318,19 @@ function DmSheet({ did, name, onProfile, onClose }: { did: string; name: string;
     void pull(true)
     const iv = setInterval(() => { if (!document.hidden) void pull(false) }, 8000)
     return () => { alive = false; clearInterval(iv) }
-  }, [dm, conn, did, me.did])
+  }, [dm, conn, did, group, me.did])
+  useEffect(() => {
+    if (!group || !msgs) return
+    const need = [...new Set(msgs.filter(m => !m.mine && m.from && !who.has(m.from)).map(m => m.from))]
+    if (need.length) profilesFor(need).then(ps => setWho(w => { const n = new Map(w); for (const d of need) n.set(d, ps.get(d)?.name || ps.get(d)?.handle || d.slice(0, 18) + '…'); return n }))
+  }, [group, msgs])
   useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight }) }, [msgs?.length])
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     const v = text.trim()
     if (!dm || !v || busy) return
     setBusy(true); setErr(false)
-    try { const id = await dm.send(did, convo, v); setConvo(id); setText(''); setMsgs(await dm.messages(id, me.did)) } catch { setErr(true) }
+    try { const id = group ? (await dm.sendTo(group, v), group) : await dm.send(did, convo, v); setConvo(id); setText(''); setMsgs(await dm.messages(id, me.did)) } catch { setErr(true) }
     setBusy(false)
   }
   const react = async (m: import('./dm.ts').Msg, v: string) => {
@@ -338,7 +345,7 @@ function DmSheet({ did, name, onProfile, onClose }: { did: string; name: string;
     <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="dm-title" ref={ref}>
       <div className="sheet dmsheet">
         <div className="sheet-body">
-          <div className="dmhead"><h2 id="dm-title" className="dmname"><svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" /><path d="m4.5 7.5 7.5 6 7.5-6" /></svg><span className="sr">{t('dmTitle')} · </span>{name}</h2><button type="button" className="ghost" onClick={onClose}>{t('close')}</button></div>
+          <div className="dmhead"><h2 id="dm-title" className="dmname"><svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" /><path d="m4.5 7.5 7.5 6 7.5-6" /></svg><span className="sr">{group ? t('clubChat') : t('dmTitle')} · </span>{name}</h2><button type="button" className="ghost" onClick={onClose}>{t('close')}</button></div>
           {!conn && <>
             <p className="muted">{t('dmConnectText')}</p>
             <button type="button" className="primary big" disabled={!dm} onClick={connect}>{t('dmConnect')}</button>
@@ -347,7 +354,8 @@ function DmSheet({ did, name, onProfile, onClose }: { did: string; name: string;
             <div className="dmlist" ref={list} role="log" aria-live="polite" aria-label={t('dmTitle')}>
               {msgs === null && <p className="muted small">{t('loading')}</p>}
               {msgs?.length === 0 && <p className="muted small">{t('dmEmpty')}</p>}
-              {msgs?.map(m => <div key={m.id} className={(m.mine ? 'dmrow me' : 'dmrow') + (pick === m.id ? ' picking' : '')}>
+              {msgs?.map((m, i) => <div key={m.id} className={(m.mine ? 'dmrow me' : 'dmrow') + (pick === m.id ? ' picking' : '')}>
+                {!!group && !m.mine && m.from !== msgs[i - 1]?.from && <span className="dmfrom">{who.get(m.from) ?? ''}</span>}
                 <button type="button" className={m.mine ? 'dmmsg me' : 'dmmsg'} aria-haspopup="true" aria-expanded={pick === m.id} aria-label={`${m.text}. ${t('dmReact')}`} onClick={() => setPick(pick === m.id ? null : m.id)}>{m.text}</button>
                 {pick === m.id && <div className="dmpick" role="group" aria-label={t('dmReact')}>{dm!.REACTIONS.map(v => <button key={v} type="button" className={m.reactions.some(r => r.mine && r.value === v) ? 'on' : ''} aria-pressed={m.reactions.some(r => r.mine && r.value === v)} onClick={() => { void react(m, v) }}>{v}</button>)}</div>}
                 {!!m.reactions.length && <div className="dmreacts">{m.reactions.map(r => <button key={r.value} type="button" className={r.mine ? 'dmreact mine' : 'dmreact'} aria-pressed={r.mine} aria-label={`${r.value} ${r.count}`} onClick={() => { void react(m, r.value) }}>{r.value}{r.count > 1 && <b>{r.count}</b>}</button>)}</div>}
@@ -374,7 +382,7 @@ export function Messages() {
   const [conn, setConn] = useState(false)
   const [list, setList] = useState<import('./dm.ts').Conv[] | null>(null)
   const [err, setErr] = useState(false)
-  const [sel, setSel] = useState<{ did: string; name: string } | null>(null)
+  const [sel, setSel] = useState<{ did: string; name: string; group?: string } | null>(null)
   useEffect(() => { import('./dm.ts').then(m => { setDm(m); setConn(m.isConnected(me.did)) }).catch(() => setErr(true)) }, [me.did])
   useEffect(() => {
     if (!dm || !conn) return
@@ -382,7 +390,7 @@ export function Messages() {
     const pull = async () => {
       try {
         const ms = await api<any[]>('matches')
-        const l = await dm.convos(me.did, new Set(ms.map(m => String(m.did))))
+        const l = await dm.convos(me.did, new Set(ms.map(m => String(m.did))), await clubConvos())
         if (alive) { setList(l); setErr(false) }
       } catch { if (alive) { setErr(true); setList(x => x ?? []) } }
     }
@@ -396,13 +404,13 @@ export function Messages() {
       {!conn && <section className="panel"><p className="muted">{t('dmConnectText')}</p><button type="button" className="primary big" disabled={!dm} onClick={() => { void dm?.startConnect(me.did).catch(() => setErr(true)) }}>{t('dmConnect')}</button></section>}
       {conn && list === null && <p className="muted">{t('loading')}</p>}
       {conn && list?.length === 0 && !err && <p className="muted">{t('dmNone')}</p>}
-      {conn && !!list?.length && <ul className="convlist">{list.map(c => <li key={c.id}><button type="button" className={c.unread > 0 ? 'conv unread' : 'conv'} onClick={() => setSel({ did: c.did, name: c.name })}>
-        {c.avatar ? <img className="avatar" src={c.avatar} alt="" /> : <span className="avatar" aria-hidden="true">{c.name[0]?.toUpperCase()}</span>}
+      {conn && !!list?.length && <ul className="convlist">{list.map(c => <li key={c.id}><button type="button" className={c.unread > 0 ? 'conv unread' : 'conv'} onClick={() => setSel({ did: c.did, name: c.name, group: c.group ? c.id : undefined })}>
+        {c.avatar ? <img className="avatar" src={c.avatar} alt="" /> : <span className={c.group ? 'avatar grp' : 'avatar'} aria-hidden="true">{c.group ? <Icon name="clubs" /> : c.name[0]?.toUpperCase()}</span>}
         <span className="convtxt"><strong>{c.name}</strong></span>
         {c.unread > 0 && <i className="cnt" role="img" aria-label={String(c.unread)}>{c.unread > 9 ? '9+' : c.unread}</i>}
       </button></li>)}</ul>}
       {conn && err && <p className="muted small" role="alert">{t('dmError')}</p>}
-      {sel && <DmSheet did={sel.did} name={sel.name} onClose={() => setSel(null)} />}
+      {sel && <DmSheet did={sel.did} name={sel.name} group={sel.group} onClose={() => setSel(null)} />}
     </main>
   )
 }
@@ -1318,6 +1326,7 @@ function AlertRow({ a, onGo, onExpand }: { a: AlertItem; onGo: () => void; onExp
     : a.kind === 'gone' ? ['person', t('alertGone'), '#/matches']
     : a.kind === 'expired' ? ['person', t(a.n === 1 ? 'alertExpired1' : 'alertExpiredN', { n: a.n ?? 0 }), '#/matches']
     : a.kind === 'report' ? ['bell', t('alertReport'), '#/admin']
+    : a.kind === 'reportdone' ? ['check', t(a.ref === 'accepted' ? 'alertReportDoneA' : a.ref === 'rejected' ? 'alertReportDoneR' : 'alertReportDone'), '#/admin']
     : a.kind === 'verifier' ? ['bell', t('alertVerifier'), '#/admin']
     : a.kind === 'reportres' ? ['check', t(a.ref === 'accepted' ? 'alertReportAccepted' : 'alertReportRejected'), '#/']
     : a.kind === 'renew' ? ['check', `${t(days === 1 ? 'windowDay' : 'windowDays', { n: days })} ${t('windowText')}`, '#/renew']
@@ -1339,13 +1348,15 @@ function AlertRow({ a, onGo, onExpand }: { a: AlertItem; onGo: () => void; onExp
 }
 
 const ALERT_GROUPS = [
+  { id: 'report', title: 'grpReports', icon: 'bell', stack: false },
   { id: 'news', title: 'grpNews', icon: 'heart', stack: false },
   { id: 'crush', title: 'grpCrush', icon: 'heart', stack: false },
   { id: 'match', title: 'grpMatch', icon: 'matches', stack: true },
   { id: 'dm', title: 'grpMsgs', icon: 'mail', stack: true },
   { id: 'poke', title: 'grpPokes', icon: 'poke', stack: true },
   { id: 'club', title: 'grpClubs', icon: 'clubs', stack: true },
-  { id: 'other', title: 'grpOther', icon: 'bell', stack: false }
+  { id: 'other', title: 'grpOther', icon: 'bell', stack: false },
+  { id: 'reportdone', title: 'grpReportsDone', icon: 'check', stack: true }
 ] as const
 
 function AlertGroup({ g, rows, onGo }: { g: (typeof ALERT_GROUPS)[number]; rows: AlertItem[]; onGo: () => void }) {
@@ -1354,7 +1365,7 @@ function AlertGroup({ g, rows, onGo }: { g: (typeof ALERT_GROUPS)[number]; rows:
   const stacked = g.stack && rows.length > 1 && !open
   const shown = stacked ? rows.slice(0, 1) : rows
   return (
-    <section className={`agrp g-${g.id}`} aria-label={t(g.title as Key)}>
+    <section id={`agrp-${g.id}`} className={`agrp g-${g.id}`} aria-label={t(g.title as Key)}>
       <h3><Icon name={g.icon} />{t(g.title as Key)}{rows.length > 1 && <span className="gcount">{rows.length}</span>}</h3>
       <div className={stacked ? 'gstack stacked' : 'gstack'}>{shown.map(a => <AlertRow key={a.key} a={a} onGo={onGo} onExpand={stacked ? () => setOpen(true) : undefined} />)}</div>
       {g.stack && rows.length > 1 && <button type="button" className="gtoggle" aria-expanded={open} onClick={() => setOpen(o => !o)}>{open ? t('stackClose') : t('stackOpen', { n: rows.length })}</button>}
@@ -1380,7 +1391,7 @@ export function AlertsPanel({ onRead, onClose }: { onRead: () => void; onClose: 
           if (localStorage.getItem('dmdid') === me.did) {
             const dm = await import('./dm.ts')
             const ms = await api<any[]>('matches')
-            for (const c of await dm.convos(me.did, new Set(ms.map(m => String(m.did))))) if (c.unread > 0) list.push({ key: 'd' + c.id, at: Date.parse(c.at) || 0, unread: true, kind: 'dm', text: c.name })
+            for (const c of await dm.convos(me.did, new Set(ms.map(m => String(m.did))), await clubConvos())) if (c.unread > 0) list.push({ key: 'd' + c.id, at: Date.parse(c.at) || 0, unread: true, kind: 'dm', text: c.name })
           }
         } catch { /* sin mensajes */ }
         list.sort((x, y) => y.at - x.at)
@@ -1393,12 +1404,13 @@ export function AlertsPanel({ onRead, onClose }: { onRead: () => void; onClose: 
     })()
     return () => { ok = false }
   }, [])
-  const bucket = (a: AlertItem) => a.kind === 'news' ? 'news' : a.kind === 'crush' ? 'crush' : a.kind === 'match' || a.kind === 'acts' ? 'match' : a.kind === 'dm' ? 'dm' : a.kind === 'poke' ? 'poke' : a.kind.startsWith('club') ? 'club' : 'other'
+  const bucket = (a: AlertItem) => a.kind === 'report' ? 'report' : a.kind === 'reportdone' ? 'reportdone' : a.kind === 'news' ? 'news' : a.kind === 'crush' ? 'crush' : a.kind === 'match' || a.kind === 'acts' ? 'match' : a.kind === 'dm' ? 'dm' : a.kind === 'poke' ? 'poke' : a.kind.startsWith('club') ? 'club' : 'other'
   return (
     <div className="alertlist" role="group" aria-label={t('alertsTitle')}>
       <h2>{t('alertsTitle')}</h2>
       {!items && <p className="muted small">{t('loading')}</p>}
       {items && !items.length && <p className="muted small">{t('alertsEmpty')}</p>}
+      {items && !!items.length && <nav className="asum" aria-label={t('alertsSummary')}>{ALERT_GROUPS.map(g => { const n = items.filter(a => bucket(a) === g.id).length; return n ? <button key={g.id} type="button" className={`achip g-${g.id}`} aria-label={`${t(g.title as Key)}: ${n}`} onClick={() => document.getElementById(`agrp-${g.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><Icon name={g.icon} /><b>{n}</b></button> : null })}</nav>}
       {items && ALERT_GROUPS.map(g => { const rows = items.filter(a => bucket(a) === g.id); return rows.length ? <AlertGroup key={g.id} g={g} rows={rows} onGo={onClose} /> : null })}
     </div>
   )

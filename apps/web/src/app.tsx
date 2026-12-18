@@ -85,6 +85,9 @@ export function myChat(did: string): Promise<ChatSetting | null> {
   if (!myChatP || myChatP.did !== did) myChatP = { did, p: publicProfile(did).then(r => r?.chat ?? null) }
   return myChatP.p.then(v => { if (v === null && myChatP?.did === did) myChatP = null; return v })
 }
+export async function clubConvos(): Promise<Map<string, string>> {
+  try { const d = await api<any>('clubs'); return new Map((Array.isArray(d?.clubs) ? d.clubs : []).filter((c: any) => typeof c?.convoId === 'string' && c.convoId && c.status !== 'suspended').map((c: any) => [String(c.convoId), String(c.name)])) } catch { return new Map() }
+}
 export const appviewRef = { url: 'https://public.api.bsky.app' }
 export async function publicProfile(did: string): Promise<{ name: string; handle: string; avatar: string; bsky: Check | null; chat: ChatSetting } | null> {
   try {

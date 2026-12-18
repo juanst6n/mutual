@@ -71,7 +71,7 @@ export async function xrpc(path: string, init: { method?: string; headers?: Reco
 }
 
 export interface Reaction { value: string; count: number; mine: boolean }
-export interface Msg { id: string; text: string; mine: boolean; at: string; reactions: Reaction[] }
+export interface Msg { id: string; text: string; mine: boolean; at: string; reactions: Reaction[]; from: string }
 export const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏']
 export function readReactions(list: unknown, me: string): Reaction[] {
   const by = new Map<string, Reaction>()
@@ -85,7 +85,7 @@ export function readReactions(list: unknown, me: string): Reaction[] {
   }
   return [...by.values()].slice(0, 12)
 }
-const clean = (m: any, me: string): Msg | null => typeof m?.text === 'string' && typeof m?.id === 'string' ? { id: m.id, text: m.text.slice(0, 3000), mine: m.sender?.did === me, at: String(m.sentAt ?? ''), reactions: readReactions(m.reactions, me) } : null
+const clean = (m: any, me: string): Msg | null => typeof m?.text === 'string' && typeof m?.id === 'string' ? { id: m.id, text: m.text.slice(0, 3000), mine: m.sender?.did === me, at: String(m.sentAt ?? ''), reactions: readReactions(m.reactions, me), from: String(m.sender?.did ?? '') } : null
 
 export async function open(them: string): Promise<{ can: boolean; convo: string | null }> {
   const j = await call(`/xrpc/chat.bsky.convo.getConvoAvailability?members=${encodeURIComponent(them)}`)
@@ -105,18 +105,25 @@ export async function send(them: string, convo: string | null, text: string): Pr
   return id
 }
 
+export async function sendTo(convo: string, text: string): Promise<void> {
+  await call('/xrpc/chat.bsky.convo.sendMessage', { convoId: convo, message: { text: text.slice(0, 1000) } })
+}
+export const acceptConvo = (convo: string) => call('/xrpc/chat.bsky.convo.acceptConvo', { convoId: convo }).catch(() => {})
+
 export const react = (convo: string, messageId: string, value: string) => call('/xrpc/chat.bsky.convo.addReaction', { convoId: convo, messageId, value })
 export const unreact = (convo: string, messageId: string, value: string) => call('/xrpc/chat.bsky.convo.removeReaction', { convoId: convo, messageId, value })
 
 export const markRead = (convo: string) => call('/xrpc/chat.bsky.convo.updateRead', { convoId: convo }).catch(() => {})
 
-export interface Conv { id: string; did: string; name: string; avatar: string; last: string; unread: number; at: string }
-export async function convos(me: string, allowed: Set<string>): Promise<Conv[]> {
+export interface Conv { id: string; did: string; name: string; avatar: string; last: string; unread: number; at: string; group?: boolean }
+export async function convos(me: string, allowed: Set<string>, groups: Map<string, string> = new Map()): Promise<Conv[]> {
   const out = new Map<string, Conv>()
   for (const st of ['accepted', 'request']) {
     let j: any
     try { j = await call(`/xrpc/chat.bsky.convo.listConvos?limit=50&status=${st}`) } catch (e) { if (st === 'accepted') throw e; continue }
     for (const c of Array.isArray(j?.convos) ? j.convos : []) {
+      const lg = c?.lastMessage
+      if (typeof c?.id === 'string' && groups.has(c.id)) { out.set(c.id, { id: c.id, did: '', name: groups.get(c.id)!.slice(0, 80), avatar: '', last: typeof lg?.text === 'string' ? lg.text.slice(0, 120) : '', unread: Number(c.unreadCount) || 0, at: String(lg?.sentAt ?? ''), group: true }); continue }
       const o = (Array.isArray(c?.members) ? c.members : []).find((m: any) => m?.did && m.did !== me)
       if (!o || typeof c?.id !== 'string' || !allowed.has(o.did) || (c.members?.length ?? 0) !== 2) continue
       const lm = c.lastMessage

@@ -391,6 +391,10 @@ route('POST', '/api/swipe', async ({ env, req, me, now, wait }) => {
 
 route('GET', '/api/alerts', async ({ env, me }) => {
   const rows = await all<any>(env.DB, 'SELECT id,kind,ref,n,created_at at,read_at FROM alerts WHERE did=? ORDER BY created_at DESC,id DESC LIMIT 50', me.did)
+  if (rows.some(r => r.kind === 'report')) {
+    const open = new Set((await all<{ id: string }>(env.DB, "SELECT id FROM reports WHERE status='open'")).map(x => x.id))
+    for (const r of rows) if (r.kind === 'report' && (r.ref ? !open.has(r.ref) : !open.size)) { r.kind = 'reportdone'; r.ref = null }
+  }
   return json(rows.map(r => ({ id: r.id, kind: r.kind, ref: r.ref, n: r.n, at: r.at, read: r.read_at !== null })))
 }, 'user')
 route('GET', '/api/alerts/count', async ({ env, me }) => json({ unread: (await first<{ n: number }>(env.DB, 'SELECT COUNT(*) n FROM alerts WHERE did=? AND read_at IS NULL', me.did))?.n ?? 0 }), 'user')
@@ -509,15 +513,16 @@ route('POST', '/api/report', async ({ env, req, me, now }) => {
     if (detail.length < 3 || detail.length > 500) fail(400, 'bad_detail')
   }
   await limit(env, 'report:' + me.did, 20, DAY)
-  await run(env.DB, 'INSERT INTO reports(id,reported_did,reason,detail,created_at,reporter_did) VALUES(?,?,?,?,?,?)', randomId(8), other, b.reason, detail, now, me.did)
-  await notifyAdmins(env, now)
+  const rid = randomId(8)
+  await run(env.DB, 'INSERT INTO reports(id,reported_did,reason,detail,created_at,reporter_did) VALUES(?,?,?,?,?,?)', rid, other, b.reason, detail, now, me.did)
+  await notifyAdmins(env, now, 'report', rid)
   return ok()
 })
 
-async function notifyAdmins(env: Env, now: number, kind: 'report' | 'verifier' = 'report') {
+async function notifyAdmins(env: Env, now: number, kind: 'report' | 'verifier' = 'report', ref: string | null = null) {
   const adm = await adminDids(env)
   if (kind === 'verifier') await run(env.DB, "INSERT OR REPLACE INTO meta VALUES('verif_watch_push',?)", String(now))
-  for (const did of adm) await addAlert(env, did, kind, now)
+  for (const did of adm) await addAlert(env, did, kind, now, ref)
   try {
     if (!pushReady(env)) return
     for (const did of adm) {
@@ -787,8 +792,9 @@ route('POST', '/api/clubs/:id/report', async ({ env, req, me, p, now }) => {
     if (detail.length < 3 || detail.length > 500) fail(400, 'bad_detail')
   }
   await limit(env, 'report:' + me.did, 20, DAY)
-  await run(env.DB, 'INSERT INTO reports(id,reported_did,reason,detail,created_at,reporter_did) VALUES(?,?,?,?,?,?)', randomId(8), 'club:' + c.id, b.reason, detail ? `[${c.name}] ${detail}` : `[${c.name}]`, now, me.did)
-  await notifyAdmins(env, now)
+  const rid = randomId(8)
+  await run(env.DB, 'INSERT INTO reports(id,reported_did,reason,detail,created_at,reporter_did) VALUES(?,?,?,?,?,?)', rid, 'club:' + c.id, b.reason, detail ? `[${c.name}] ${detail}` : `[${c.name}]`, now, me.did)
+  await notifyAdmins(env, now, 'report', rid)
   return ok()
 })
 
@@ -855,7 +861,13 @@ route('DELETE', '/api/profile', async ({ env, me }) => {
 
 const admin = (h: Handler): Handler => async c => (c.me.admin ? h(c) : fail(404, 'not_found'))
 route('GET', '/api/admin/reports', admin(async ({ env }) => json(await all(env.DB, "SELECT id,reported_did did,reporter_did rep,reason,detail,created_at at FROM reports WHERE status='open' ORDER BY created_at DESC LIMIT 100"))), 'user')
-route('POST', '/api/admin/reports/:id', admin(async ({ env, req, p, now }) => {
+async function resolveReportAlerts(env: Env, id: string, outcome: string, by: string, now: number) {
+  try {
+    await run(env.DB, "DELETE FROM alerts WHERE kind='report' AND ref=?", id)
+    for (const did of await adminDids(env)) await run(env.DB, 'INSERT INTO alerts(did,kind,ref,n,created_at,read_at) VALUES(?,?,?,?,?,?)', did, 'reportdone', outcome, null, now, did === by ? now : null)
+  } catch { console.log('alert_failed') }
+}
+route('POST', '/api/admin/reports/:id', admin(async ({ env, req, p, now, me }) => {
   const action = (await body(req)).action
   const r = await first<{ reported_did: string; reporter_did: string | null }>(env.DB, "SELECT reported_did,reporter_did FROM reports WHERE id=? AND status='open'", p[0])
   if (!r || !['dismiss', 'accept', 'suspend'].includes(action)) fail(404, 'not_found')
@@ -864,6 +876,7 @@ route('POST', '/api/admin/reports/:id', admin(async ({ env, req, p, now }) => {
   if (action === 'suspend') ops.push(r!.reported_did.startsWith('club:') ? stmt(env.DB, "UPDATE clubs SET status='suspended' WHERE id=?", r!.reported_did.slice(5)) : stmt(env.DB, 'UPDATE profiles SET suspended=1 WHERE did=?', r!.reported_did))
   await env.DB.batch(ops)
   if (r!.reporter_did) await addAlert(env, r!.reporter_did, 'reportres', now, outcome)
+  await resolveReportAlerts(env, p[0]!, outcome, me.did, now)
   return ok()
 }), 'user')
 

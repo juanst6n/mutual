@@ -10,6 +10,8 @@ Mutual uses a simple `0.N` version number that increases with each deployment. T
 - Proposals inside each club (up to 80 characters, optional date) with "count me in". Deleted on the 1st of each month.
 - Succession: if the moderator leaves, deletes their profile or does not renew, the longest-standing member is offered the role for 48 hours (alert and push). Accepting creates a new group chat with the members. If nobody accepts, or the club has no members left, it closes.
 - Moderators can close a club (the chat is locked). Members can report a club; admins can suspend it.
+- Club group chats open inside Mutual, in the same chat window as direct messages, and also appear in Messages. The notice about turning on messages hides once you are in an active club.
+- Alerts: a compact row of counters by type opens the list. Report alerts for admins are crimson and come first; once a report is resolved, both admins get a note, listed at the bottom.
 - New migration `0017_clubes.sql`. Club texts in eight languages (ca, gl, eu, de, fr and it need review).
 - Legal texts rewritten from scratch and kept only in Spanish and English; other languages show the English text. They now cover messages, status sharing, clubs, push, verification, usage limits and recipients, and drop outdated references (Colibri, "no messaging").
 - The status is now actually deleted from the database after one day. The data export now includes crush, activities, alerts, clubs, club requests and proposals, and reports made.

@@ -564,6 +564,16 @@ footer .fbk{flex-basis:100%;font-weight:700}
 @media (prefers-reduced-transparency:reduce){.alertlist{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}}
 .alertlist h2{margin:0 0 8px;font-size:1.1rem}
 .agrp{--gc:#6b7280;margin:0 0 12px}
+.agrp.g-report,.achip.g-report{--gc:#960018}.agrp.g-reportdone,.achip.g-reportdone{--gc:#6b7280}.achip.g-news{--gc:#6d5bd0}.achip.g-crush{--gc:#e0368c}.achip.g-match{--gc:#12a36b}.achip.g-dm{--gc:#2b7de9}.achip.g-poke{--gc:#e6820e}.achip.g-club{--gc:#7c4dff}.achip.g-other{--gc:#6b7280}
+.asum{display:flex;flex-wrap:nowrap;gap:4px;margin:0 0 10px;overflow-x:auto;scrollbar-width:none;padding:1px}
+.asum::-webkit-scrollbar{display:none}
+.achip{--gc:#6b7280;flex:1 1 0;min-width:34px;justify-content:center;display:inline-flex;align-items:center;gap:3px;min-height:30px;padding:3px 4px;border-radius:999px;border:1px solid color-mix(in srgb,var(--gc) 35%,transparent);background:color-mix(in srgb,var(--gc) 12%,var(--panel));color:var(--gc);font:inherit;font-size:.8rem;font-weight:800;cursor:pointer;box-shadow:none}
+.achip .icon{width:14px;height:14px;flex:0 0 auto;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none}
+.achip.g-report{background:#960018;border-color:#960018;color:#fff}
+.agrp.g-report .arow{background:#960018;border-left-color:#5c000f;color:#fff}
+.agrp.g-report .arow .muted{color:rgba(255,255,255,.85)}
+.agrp.g-report .aico{background:rgba(255,255,255,.18);color:#fff}
+.agrp.g-report .adot{background:#fff}
 .agrp.g-news{--gc:#6d5bd0}.agrp.g-crush{--gc:#e0368c}.agrp.g-match{--gc:#12a36b}.agrp.g-dm{--gc:#2b7de9}.agrp.g-poke{--gc:#e6820e}.agrp.g-club{--gc:#7c4dff}
 .agrp h3{display:flex;align-items:center;gap:6px;margin:0 0 6px;font-size:.82rem;font-weight:800;letter-spacing:.02em;text-transform:uppercase;color:var(--gc)}
 .agrp h3 .icon{width:16px;height:16px;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;fill:none}
@@ -689,3 +699,7 @@ html.noscroll,html.noscroll body{overflow:hidden;overscroll-behavior:none}
 .csteps{margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:8px}
 .invite{padding-top:8px}
 .crow .btn,.crow button{white-space:nowrap;padding-left:14px;padding-right:14px}
+
+.dmfrom{display:block;margin:6px 0 2px 4px;font-size:.74rem;font-weight:800;color:var(--muted)}
+.convlist .avatar.grp{display:inline-flex;align-items:center;justify-content:center;background:color-mix(in srgb,#7c4dff 18%,var(--panel));color:#7c4dff}
+.convlist .avatar.grp .icon{width:22px;height:22px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}

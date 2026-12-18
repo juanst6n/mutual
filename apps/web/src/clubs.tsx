@@ -6,6 +6,7 @@ import { HOBBY_IDS } from '../../../packages/core/hobbies.ts'
 import { CLUB_GENERAL } from '../../../packages/core/clubs.ts'
 import { hobbyName, type Key } from '../../../packages/i18n/index.ts'
 import * as dm from './dm.ts'
+import { DmSheet } from './views.tsx'
 
 interface Club { id: string; name: string; hobby: string; mode: 'presencial' | 'virtual'; city: string | null; mascot: MoodId; mod: string; convoId: string | null; status: string; role?: string; members?: number; expiresAt?: number }
 interface Detail { club: Club; mod: boolean; members: { did: string; role: string; joinedAt: number }[]; props: { id: string; did: string; title: string; day: string | null; going: number; mine: boolean }[]; requests: { did: string; invitedBy: string | null; at: number }[]; offer: { expiresAt: number } | null }
@@ -45,7 +46,7 @@ function ClubList() {
     <main className="clubs">
       <div className="chead"><h1>{t('tabClubs')}</h1><a className="btn primary cnew" href="#/clubs/new"><Icon name="plus" />{t('clubNew')}</a></div>
       <p className="muted">{t('clubsIntro')}</p>
-      <p className="cnote info">{t('clubsReq')}</p>
+      {data && !data.clubs.some(c => c.status === 'active') && <p className="cnote info">{t('clubsReq')}</p>}
       {err && <p className="error notice" role="alert">{err}</p>}
       {!!data?.offers.length && <><h2>{t('clubsOffers')}</h2>{data.offers.map(c => <ClubCard key={c.id} c={c} extra={t('clubOfferTime', { date: fmtDate(c.expiresAt ?? 0, locale) })} />)}</>}
       <h2>{t('clubsMine')}</h2>
@@ -113,6 +114,7 @@ function ClubDetail({ id }: { id: string }) {
   const [extra, setExtra] = useState<string[]>([])
   const [prop, setProp] = useState<{ title: string; day: string } | null>(null)
   const [rep, setRep] = useState<{ reason: string; detail: string } | null>(null)
+  const [chat, setChat] = useState(false)
   const conn = dm.isConnected(me.did)
   const load = async () => {
     try {
@@ -183,8 +185,9 @@ function ClubDetail({ id }: { id: string }) {
       )}
       {active && <div className="crow">
         <button type="button" className="primary" disabled={busy} onClick={invite}><Icon name="link" />{t('clubInvite')}</button>
-        {c.convoId && <a className="btn bskybtn" href={`https://bsky.app/messages/${encodeURIComponent(c.convoId)}`} target="_blank" rel="noopener noreferrer"><Icon name="mail" />{t('clubChat')}</a>}
+        {c.convoId && <button type="button" className="btn bskybtn" aria-haspopup="dialog" onClick={() => setChat(true)}><Icon name="mail" />{t('clubChat')}</button>}
       </div>}
+      {chat && c.convoId && <DmSheet did="" name={c.name} group={c.convoId} onClose={() => setChat(false)} />}
       <p className="muted small">{t('clubNote')}</p>
       {msg && <p className="cnote ok" role="status">{msg}</p>}
       {err && <p className="error notice" role="alert">{err}</p>}
