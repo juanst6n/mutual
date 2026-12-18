@@ -2,12 +2,15 @@ import { Component, StrictMode, useEffect, useRef, useState, type ReactNode } fr
 import { createRoot } from 'react-dom/client'
 import { api, ApiError, appviewRef, C, Icon, Logo, madridYm, pickedKey, storage, translator, useApp, useLocale } from './app.tsx'
 import { MoodArt, MoodPlaceholder, Pet, petEnabled, setPetEnabled } from './moods.tsx'
-import { MOOD_DAYS, MOOD_IDS, isMood } from '../../../packages/core/moods.ts'
-import { Onboarding, RenewSheet, Admin, Alerts, Shuffle, People, Deck, Landing, LegalPage, MatchOverlay, Matches, Messages, Settings, Signup } from './views.tsx'
+import { MOOD_IDS, isMood, type MoodId } from '../../../packages/core/moods.ts'
+import { shareOptions } from '../../../packages/core/moodshare.ts'
+import { ShareDialog, setPending, takePending, type SharePhase } from './moodshare.tsx'
+import type { Dest } from './share.ts'
+import { Onboarding, RenewSheet, Admin, AlertsPanel, Spaces, Shuffle, People, Deck, Landing, LegalPage, MatchOverlay, Matches, Messages, Settings, Signup } from './views.tsx'
 import { LOCALES, LOCALE_NAMES, type Key } from '../../../packages/i18n/index.ts'
 import { newsUnread } from '../../../packages/core/news.ts'
 import type { Page } from '../../../packages/i18n/legal.ts'
-import { initSound, playSound } from './sound.ts'
+import { initSound, playMood, playSound } from './sound.ts'
 import { lockDisable, lockEnabled, lockRelockMs, lockVerify } from './lock.ts'
 import './style.css'
 
@@ -135,6 +138,7 @@ function Shell() {
     if (hash === '#/renew') { history.replaceState(null, '', location.pathname + location.search + '#/'); setHash('#/'); if (open) setRenew(true); return }
     if (open && storage.get('renewPrompt') !== madridYm()) { storage.set('renewPrompt', madridYm()); setRenew(true) }
   }, [me?.did, !!me?.profile, !!me?.profile?.wideAsked, hash, me?.window?.open, me?.window?.renewed])
+  useEffect(() => { if (hash === '#/alerts') { history.replaceState(null, '', location.pathname + location.search + '#/'); setHash('#/'); setTimeout(() => dispatchEvent(new Event('openalerts')), 50) } }, [hash])
   useEffect(() => { const p = new URLSearchParams(location.search); if (p.get('error')) history.replaceState(null, '', '/' + location.hash) }, [])
   const route = hash.replace(/^#\//, '')
   const legalPage = route.startsWith('legal/') ? (route.slice(6) as Page) : null
@@ -148,7 +152,7 @@ function Shell() {
     nav = true
     if (route === 'matches') content = <Matches reloadKey={bump} />
     else if (route === 'messages') content = <Messages />
-    else if (route === 'alerts') content = <Alerts key={bump} onRead={() => { prevUnread.current = 0; setUnread(0) }} />
+    else if (route === 'spaces') content = <Spaces />
     else if (route === 'settings') content = <Settings />
     else if (route === 'people') content = <People onMatch={setMatch} />
     else if (route === 'admin' && me.admin) content = <Admin />
@@ -156,8 +160,8 @@ function Shell() {
   }
   const showLock = locked && !!me?.profile
   if (showLock) { content = <LockScreen onOpen={() => { hiddenAt.current = 0; setLocked(false) }} />; nav = false }
-  const tab = route === 'matches' || route === 'messages' || route === 'settings' || route === 'alerts' ? route : 'deck'
-  const tabs = [['deck', 'tabDeck', 'deck'], ['matches', 'tabMatches', 'matches'], ['messages', 'dmTitle', 'mail'], ['alerts', 'tabAlerts', 'bell'], ['settings', 'tabSettings', 'settings']] as const
+  const tab = route === 'matches' || route === 'messages' || route === 'settings' || route === 'spaces' ? route : 'deck'
+  const tabs = [['deck', 'tabDeck', 'deck'], ['matches', 'tabMatches', 'matches'], ['messages', 'dmTitle', 'mail'], ['spaces', 'tabSpaces', 'spaces'], ['settings', 'tabSettings', 'settings']] as const
   return (
     <C.Provider value={{ t, locale, setLocale, me, reload, config, say }}>
       <header className="top">
@@ -165,15 +169,15 @@ function Shell() {
           <a className="brandsym" href="#/" aria-label={t('brand')}><Logo size={44} /></a>
           <div className="brandtxt">
             <a className="brandname" href="#/">{t('brand')}</a>
-            <a className="brandhandle" href="https://mu.social/profile/mutual.eurosky.social" target="_blank" rel="noopener noreferrer">@mutual.eurosky.social</a>
+            <a className="brandhandle" href="https://bsky.app/profile/mutual.app.leafplaza.eu" target="_blank" rel="noopener noreferrer">@mutual.app.leafplaza.eu</a>
           </div>
         </div>
-        <div className="topright">{me?.profile && !me.profile.suspended && <MoodMenu />}<LangMenu /></div>
+        <div className="topright">{me?.profile && !me.profile.suspended && <MoodMenu />}{me?.profile && !me.profile.suspended && <AlertsMenu unread={unread + dmUnread} onRead={() => { prevUnread.current = 0; setUnread(0); setDmUnread(0) }} />}<LangMenu /></div>
       </header>
       {error && <p className="error notice" role="alert">{t(('err_' + error) as Key)}</p>}
       {content}
       {nav && isMood(me.profile?.mood) && <Pet mood={me.profile.mood} />}
-      {nav && <nav className="tabs" aria-label={t('brand')}>{tabs.map(([r, k, icon]) => <a key={r} href={`#/${r === 'deck' ? '' : r}`} aria-current={tab === r ? 'page' : undefined}><span className="ico"><Icon name={icon} />{r === 'matches' && dot && <i className="dot" role="img" aria-label={t('newMatch')} />}{r === 'messages' && dmUnread > 0 && <i className="cnt" role="img" aria-label={t('dmNew')}>{dmUnread > 9 ? '9+' : dmUnread}</i>}{r === 'alerts' && unread > 0 && <i className="cnt" role="img" aria-label={t('alertsUnread', { n: unread })}>{unread > 9 ? '9+' : unread}</i>}</span>{t(k)}</a>)}</nav>}
+      {nav && <nav className="tabs" aria-label={t('brand')}>{tabs.map(([r, k, icon]) => <a key={r} href={`#/${r === 'deck' ? '' : r}`} aria-current={tab === r ? 'page' : undefined}><span className="ico"><Icon name={icon} />{r === 'matches' && dot && <i className="dot" role="img" aria-label={t('newMatch')} />}{r === 'messages' && dmUnread > 0 && <i className="cnt" role="img" aria-label={t('dmNew')}>{dmUnread > 9 ? '9+' : dmUnread}</i>}</span>{t(k)}</a>)}</nav>}
       {nav && me.profile && !me.profile.wideAsked && !me.profile.suspended && !match && <Onboarding onDone={on => { if (on) setDeckKey(k => k + 1) }} />}
       {replay && nav && me.profile?.wideAsked && !match && <Onboarding replay onClose={() => setReplay(false)} onDone={on => { if (on !== !!me.profile?.wide) setDeckKey(k => k + 1) }} />}
       {renew && nav && me.profile?.wideAsked && !match && <RenewSheet onClose={() => setRenew(false)} />}
@@ -247,11 +251,40 @@ function LangMenu() {
   )
 }
 
+function AlertsMenu({ unread, onRead }: { unread: number; onRead: () => void }) {
+  const { t } = useApp()
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const f = () => setOpen(true)
+    addEventListener('openalerts', f)
+    return () => removeEventListener('openalerts', f)
+  }, [])
+  useEffect(() => {
+    if (!open) return
+    document.documentElement.classList.add('noscroll')
+    const down = (e: PointerEvent) => { if (box.current && !box.current.contains(e.target as Node)) setOpen(false) }
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(false); box.current?.querySelector('button')?.focus() } }
+    document.addEventListener('pointerdown', down); document.addEventListener('keydown', key)
+    return () => { document.documentElement.classList.remove('noscroll'); document.removeEventListener('pointerdown', down); document.removeEventListener('keydown', key) }
+  }, [open])
+  return (
+    <div className="alertmenu" ref={box}>
+      <button type="button" className="alertbtn" aria-label={unread > 0 ? `${t('alertsTitle')}: ${t('alertsUnread', { n: unread })}` : t('alertsTitle')} aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+        <Icon name="bell" />
+        {unread > 0 && <i className="reddot" aria-hidden="true" />}
+      </button>
+      {open && <AlertsPanel onRead={onRead} onClose={() => setOpen(false)} />}
+    </div>
+  )
+}
+
 function MoodMenu() {
-  const { t, me, reload } = useApp()
+  const { t, me, reload, locale } = useApp()
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [pet, setPet] = useState(petEnabled())
+  const [share, setShare] = useState<{ id: MoodId; phase: SharePhase; dest?: Dest } | null>(null)
   const box = useRef<HTMLDivElement>(null)
   const cur = isMood(me.profile.mood) ? me.profile.mood : null
   useEffect(() => {
@@ -261,19 +294,49 @@ function MoodMenu() {
     document.addEventListener('pointerdown', down); document.addEventListener('keydown', key)
     return () => { document.removeEventListener('pointerdown', down); document.removeEventListener('keydown', key) }
   }, [open])
+  useEffect(() => { if (!open) setShare(null) }, [open])
+  const run = async (id: MoodId, dest: Dest) => {
+    setShare({ id, phase: 'busy', dest })
+    let s: typeof import('./share.ts')
+    try { s = await import('./share.ts') } catch { setShare({ id, phase: 'err', dest }); return }
+    try {
+      await s.publish(dest, id, { title: t(`mood_${id}` as Key), description: t('shareDesc'), locale, cta: t('shareCta') })
+      setShare({ id, phase: 'done', dest })
+    } catch (e) {
+      if (e instanceof s.ShareError && e.code === 'noconn') {
+        try { setPending(id, dest); const d = await import('./dm.ts'); await d.startConnect(me.did); return } catch { /* falls through to the error message */ }
+      }
+      setShare({ id, phase: 'err', dest })
+    }
+  }
+  const resumed = useRef(false)
+  useEffect(() => {
+    if (resumed.current) return
+    resumed.current = true
+    const p = takePending()
+    if (!p || p.id !== cur) return
+    import('./dm.ts').then(d => { if (d.isConnected(me.did)) { setOpen(true); void run(p.id, p.dest) } }).catch(() => {})
+  }, [])
   const choose = async (mood: string | null) => {
     if (busy) return
+    if (mood) playMood(mood)
     setBusy(true)
-    try { await api('mood', 'PUT', { mood }); await reload(); setOpen(false) } catch { /* the next reload shows the real state */ } finally { setBusy(false) }
+    try {
+      await api('mood', 'PUT', { mood })
+      await reload()
+      const o = shareOptions(mood)
+      if (isMood(mood) && o.bsky) setShare({ id: mood, phase: 'ask' })
+      else setOpen(false)
+    } catch { /* the next reload shows the real state */ } finally { setBusy(false) }
   }
   return (
     <div className="moodmenu" ref={box}>
       <button type="button" className={cur ? 'moodbtn set' : 'moodbtn'} aria-label={t('moodTitle')} aria-haspopup="true" aria-expanded={open} onClick={() => setOpen(o => !o)}>
         {cur ? <MoodArt id={cur} /> : <MoodPlaceholder />}
       </button>
-      {open && <div className="moodlist" role="group" aria-label={t('moodTitle')}>
-        <h2>{t('moodTitle')}</h2>
-        <p className="muted small">{t('moodHint', { n: MOOD_DAYS })}</p>
+      {open && share && <ShareDialog id={share.id} phase={share.phase} mu={false} bsky={shareOptions(share.id).bsky} onGo={d => { void run(share.id, d) }} onNo={() => setOpen(false)} onRetry={() => { if (share.dest) void run(share.id, share.dest) }} />}
+      {open && !share && <div className="moodlist" role="group" aria-label={t('moodTitle')}>
+        <p className="moodhint">{t('moodHint')}</p>
         <div className="moodgrid" role="radiogroup" aria-label={t('moodTitle')}>{MOOD_IDS.map(x => <button key={x} type="button" role="radio" aria-checked={cur === x} className={cur === x ? 'moodopt on' : 'moodopt'} disabled={busy} onClick={() => choose(cur === x ? null : x)}><MoodArt id={x} /><span>{t(`mood_${x}` as Key)}</span></button>)}</div>
         <div className="moodfoot"><label className="mutualtoggle"><input type="checkbox" checked={pet} onChange={e => { setPet(e.target.checked); setPetEnabled(e.target.checked) }} /> {t('petToggle')}</label>{cur && <button type="button" className="ghost" disabled={busy} onClick={() => choose(null)}>{t('moodClear')}</button>}</div>
       </div>}

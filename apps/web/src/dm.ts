@@ -20,6 +20,7 @@ function setup() {
 
 const read = () => { try { return localStorage.getItem(KEY) } catch { return null } }
 export const isConnected = (did: string) => read() === did
+export const sessionDid = read
 
 export async function startConnect(did: string) {
   setup()
@@ -60,8 +61,31 @@ async function call(path: string, body?: unknown): Promise<any> {
   return r.json()
 }
 
-export interface Msg { id: string; text: string; mine: boolean; at: string }
-const clean = (m: any, me: string): Msg | null => typeof m?.text === 'string' && typeof m?.id === 'string' ? { id: m.id, text: m.text.slice(0, 3000), mine: m.sender?.did === me, at: String(m.sentAt ?? '') } : null
+export async function xrpc(path: string, init: { method?: string; headers?: Record<string, string>; body?: string | Blob }): Promise<Response> {
+  const did = read()
+  if (!did) throw new Error('noconn')
+  setup()
+  let agent: OAuthUserAgent
+  try { agent = new OAuthUserAgent(await getSession(did as any, { allowStale: true })) } catch { throw new Error('noconn') }
+  return agent.handle(path, init)
+}
+
+export interface Reaction { value: string; count: number; mine: boolean }
+export interface Msg { id: string; text: string; mine: boolean; at: string; reactions: Reaction[] }
+export const REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏']
+export function readReactions(list: unknown, me: string): Reaction[] {
+  const by = new Map<string, Reaction>()
+  for (const r of Array.isArray(list) ? list : []) {
+    const v = typeof r?.value === 'string' ? r.value : ''
+    if (!v || v.length > 16) continue
+    const e = by.get(v) ?? { value: v, count: 0, mine: false }
+    e.count++
+    if (r?.sender?.did === me) e.mine = true
+    by.set(v, e)
+  }
+  return [...by.values()].slice(0, 12)
+}
+const clean = (m: any, me: string): Msg | null => typeof m?.text === 'string' && typeof m?.id === 'string' ? { id: m.id, text: m.text.slice(0, 3000), mine: m.sender?.did === me, at: String(m.sentAt ?? ''), reactions: readReactions(m.reactions, me) } : null
 
 export async function open(them: string): Promise<{ can: boolean; convo: string | null }> {
   const j = await call(`/xrpc/chat.bsky.convo.getConvoAvailability?members=${encodeURIComponent(them)}`)
@@ -81,6 +105,9 @@ export async function send(them: string, convo: string | null, text: string): Pr
   return id
 }
 
+export const react = (convo: string, messageId: string, value: string) => call('/xrpc/chat.bsky.convo.addReaction', { convoId: convo, messageId, value })
+export const unreact = (convo: string, messageId: string, value: string) => call('/xrpc/chat.bsky.convo.removeReaction', { convoId: convo, messageId, value })
+
 export const markRead = (convo: string) => call('/xrpc/chat.bsky.convo.updateRead', { convoId: convo }).catch(() => {})
 
 export interface Conv { id: string; did: string; name: string; avatar: string; last: string; unread: number; at: string }
@@ -97,4 +124,13 @@ export async function convos(me: string, allowed: Set<string>): Promise<Conv[]> 
     }
   }
   return [...out.values()].sort((a, b) => b.at.localeCompare(a.at))
+}
+
+export async function pdsHost(): Promise<string> {
+  const did = read()
+  if (!did) throw new Error('noconn')
+  setup()
+  let aud: string
+  try { aud = (await getSession(did as any, { allowStale: true })).info.aud } catch { throw new Error('noconn') }
+  return new URL(aud).host
 }

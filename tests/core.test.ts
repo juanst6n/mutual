@@ -360,3 +360,22 @@ describe('direct message envelope', () => {
   it('hides it when anything is unknown', () => { expect(canMessage(null, 'all', 'mutual')).toBe(false); expect(canMessage('all', null, 'mutual')).toBe(false); expect(canMessage('all', 'all', null)).toBe(false) })
   it('has the label in every language', () => { for (const l of LOCALES) expect(I18N[l].dmLabel).toBeTruthy() })
 })
+
+describe('0.57 rules', () => {
+  it('Spanish, Catalan, Galician, Basque, French and Italian write language names in lowercase; German and English keep the ICU form', () => {
+    expect(displayName('fr', 'language', 'es')).toBe('francés')
+    expect(displayName('en', 'language', 'es')).toBe('inglés')
+    expect(displayName('en', 'language', 'fr')).toBe('anglais')
+    expect(displayName('en', 'language', 'de')).toBe('Englisch')
+    expect(displayName('es', 'language', 'en')).toBe('Spanish')
+    expect(displayName('ES', 'region', 'es')).toBe('España')
+  })
+  it('a status lasts one day', () => {
+    expect(MOOD_DAYS).toBe(1)
+    const at = 1_000_000
+    expect(moodActive('sol', at, at + 23 * 3_600_000)).toBe(true)
+    expect(moodActive('sol', at, at + 25 * 3_600_000)).toBe(false)
+    expect(moodActive('tiritando', at, at + 1)).toBe(true)
+    expect(moodActive('tono', at, at + 1)).toBe(true)
+  })
+})

@@ -26,7 +26,8 @@ export const translator = (locale: Locale): T => (key, vars) => Object.entries(v
 
 const store = {
   get(k: string): string | null { try { return localStorage.getItem(k) } catch { return mem.get(k) ?? null } },
-  set(k: string, v: string) { try { localStorage.setItem(k, v) } catch { mem.set(k, v) } }
+  set(k: string, v: string) { try { localStorage.setItem(k, v) } catch { mem.set(k, v) } },
+  remove(k: string) { try { localStorage.removeItem(k) } catch { mem.delete(k) } }
 }
 const mem = new Map<string, string>()
 export const storage = store
@@ -66,6 +67,7 @@ const ICONS: Record<string, ReactNode> = {
   poke: <><path d="M8 11V6a1.5 1.5 0 0 1 3 0v4M11 10V4.5a1.5 1.5 0 0 1 3 0V10M14 10V6a1.5 1.5 0 0 1 3 0v6.5a6.5 6.5 0 0 1-6.5 6.5H10a5 5 0 0 1-4-2l-2-3a1.5 1.5 0 0 1 2.3-1.8L8 14" /></>,
   renew: <><path d="M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3" /><path d="M18.5 3v4h-4M5.5 21v-4h4" /></>,
   mail: <><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" /><path d="m4.5 7.5 7.5 6 7.5-6" /></>,
+  spaces: <><circle cx="8" cy="9" r="3" /><circle cx="16.5" cy="9.5" r="2.5" /><path d="M2.5 19a5.5 5.5 0 0 1 11 0M14 15.2a4.5 4.5 0 0 1 7.5 3.8" /></>,
   bell: <><path d="M6 17v-6a6 6 0 0 1 12 0v6l1.5 2h-15L6 17Z" /><path d="M10 21a2 2 0 0 0 4 0" /></>
 }
 export const Icon = ({ name, filled }: { name: keyof typeof ICONS | string; filled?: boolean }) =>
@@ -232,7 +234,7 @@ export async function testPush(): Promise<{ result: 'ok' | 'gone' | 'error'; sta
   return api('push/test', 'POST')
 }
 
-export const FEEDBACK_HANDLE = 'mutual.eurosky.social'
+export const FEEDBACK_HANDLE = 'mutual.app.leafplaza.eu'
 export const feedbackLinks = { mu: `https://mu.social/profile/${FEEDBACK_HANDLE}`, bluesky: `https://bsky.app/profile/${FEEDBACK_HANDLE}` }
 
 export interface Person { did: string; handle: string; name: string; avatar: string }

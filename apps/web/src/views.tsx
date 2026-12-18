@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { SwipeRow } from './swipe.tsx'
 import { COUNTRIES, LANGS, MAX_LANGS, MAX_PREF_COUNTRIES, displayName } from '../../../packages/core/geo.ts'
 import { NEWS, NEWS_DEFAULT_SEEN, type NewsItem } from '../../../packages/core/news.ts'
 import { canMessage } from '../../../packages/core/chat.ts'
@@ -292,7 +293,8 @@ function DmSheet({ did, name, onProfile, onClose }: { did: string; name: string;
   const [conn, setConn] = useState(false)
   const [can, setCan] = useState<boolean | null>(null)
   const [convo, setConvo] = useState<string | null>(null)
-  const [msgs, setMsgs] = useState<{ id: string; text: string; mine: boolean }[] | null>(null)
+  const [msgs, setMsgs] = useState<import('./dm.ts').Msg[] | null>(null)
+  const [pick, setPick] = useState<string | null>(null)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(false)
@@ -324,6 +326,13 @@ function DmSheet({ did, name, onProfile, onClose }: { did: string; name: string;
     try { const id = await dm.send(did, convo, v); setConvo(id); setText(''); setMsgs(await dm.messages(id, me.did)) } catch { setErr(true) }
     setBusy(false)
   }
+  const react = async (m: import('./dm.ts').Msg, v: string) => {
+    if (!dm || !convo) return
+    const same = m.reactions.some(r => r.mine && r.value === v)
+    setPick(null)
+    setMsgs(cur => cur && cur.map(x => x.id !== m.id ? x : { ...x, reactions: same ? x.reactions.map(r => r.value === v ? { ...r, count: r.count - 1, mine: false } : r).filter(r => r.count > 0) : x.reactions.some(r => r.value === v) ? x.reactions.map(r => r.value === v ? { ...r, count: r.count + 1, mine: true } : r) : [...x.reactions, { value: v, count: 1, mine: true }] }))
+    try { await (same ? dm.unreact : dm.react)(convo, m.id, v); setMsgs(await dm.messages(convo, me.did)) } catch { setErr(true) }
+  }
   const connect = () => { if (!dm) return; setErr(false); dm.startConnect(me.did).catch(() => setErr(true)) }
   return (
     <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="dm-title" ref={ref}>
@@ -338,7 +347,11 @@ function DmSheet({ did, name, onProfile, onClose }: { did: string; name: string;
             <div className="dmlist" ref={list} role="log" aria-live="polite" aria-label={t('dmTitle')}>
               {msgs === null && <p className="muted small">{t('loading')}</p>}
               {msgs?.length === 0 && <p className="muted small">{t('dmEmpty')}</p>}
-              {msgs?.map(m => <p key={m.id} className={m.mine ? 'dmmsg me' : 'dmmsg'}>{m.text}</p>)}
+              {msgs?.map(m => <div key={m.id} className={(m.mine ? 'dmrow me' : 'dmrow') + (pick === m.id ? ' picking' : '')}>
+                <button type="button" className={m.mine ? 'dmmsg me' : 'dmmsg'} aria-haspopup="true" aria-expanded={pick === m.id} aria-label={`${m.text}. ${t('dmReact')}`} onClick={() => setPick(pick === m.id ? null : m.id)}>{m.text}</button>
+                {pick === m.id && <div className="dmpick" role="group" aria-label={t('dmReact')}>{dm!.REACTIONS.map(v => <button key={v} type="button" className={m.reactions.some(r => r.mine && r.value === v) ? 'on' : ''} aria-pressed={m.reactions.some(r => r.mine && r.value === v)} onClick={() => { void react(m, v) }}>{v}</button>)}</div>}
+                {!!m.reactions.length && <div className="dmreacts">{m.reactions.map(r => <button key={r.value} type="button" className={r.mine ? 'dmreact mine' : 'dmreact'} aria-pressed={r.mine} aria-label={`${r.value} ${r.count}`} onClick={() => { void react(m, r.value) }}>{r.value}{r.count > 1 && <b>{r.count}</b>}</button>)}</div>}
+              </div>)}
             </div>
             {can === false ? <p className="muted small">{t('dmCant')}</p> : <form className="dmform" onSubmit={submit}>
               <input type="text" value={text} maxLength={1000} placeholder={t('dmPlaceholder')} aria-label={t('dmPlaceholder')} onChange={e => setText(e.target.value)} />
@@ -429,7 +442,7 @@ export function Reveal({ did, compact, verified, hobbies, common, rel, extra, mo
       {dmOpen && <DmSheet did={did} name={p?.name || did} onProfile={() => { setDmOpen(false); setOpen(true) }} onClose={() => setDmOpen(false)} />}
       {hob && !!hobbies && <HobbySheet card={{ did, profile: p || undefined, hobbies, common: common ?? [] }} onClose={() => setHob(false)} />}
       {!compact && isMood(mood) && <p className="mood" role="status"><MoodArt id={mood} /><span>{t(`mood_${mood}` as Key)}</span></p>}
-      <div className="openrow"><a className="btn mubtn" aria-label={t('openMuLabel')} href={`https://mu.social/profile/${p?.handle || did}`} target="_blank" rel="noopener noreferrer"><span className="mutilt">{t('openMu')}</span></a><a className="btn bskybtn" aria-label={t('openBlueskyLabel')} href={`https://bsky.app/profile/${did}`} target="_blank" rel="noopener noreferrer"><BskyMark /></a>{!!dm && <button type="button" className={envelope ? 'btn dmbtn' : 'btn dmbtn off'} data-dm={envelope ? 'on' : 'off'} aria-haspopup="dialog" aria-disabled={!envelope} aria-label={envelope ? `${t('dmLabel')}: ${p?.name ?? ''}` : t('dmCant')} title={envelope ? t('dmLabel') : t('dmCant')} onClick={() => envelope && setDmOpen(true)}><svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" /><path d="m4.5 7.5 7.5 6 7.5-6" /></svg></button>}{extra}</div>
+      <div className="openrow"><a className="btn bskybtn" aria-label={t('openBlueskyLabel')} href={`https://bsky.app/profile/${did}`} target="_blank" rel="noopener noreferrer"><BskyMark /></a>{!!dm && <button type="button" className={envelope ? 'btn dmbtn' : 'btn dmbtn off'} data-dm={envelope ? 'on' : 'off'} aria-haspopup="dialog" aria-disabled={!envelope} aria-label={envelope ? `${t('dmLabel')}: ${p?.name ?? ''}` : t('dmCant')} title={envelope ? t('dmLabel') : t('dmCant')} onClick={() => envelope && setDmOpen(true)}><svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" /><path d="m4.5 7.5 7.5 6 7.5-6" /></svg></button>}{extra}</div>
       {!!hobbies && !compact && <button type="button" className="hobbtn light" aria-haspopup="dialog" aria-label={`${hobbySummary({ hobbies, common: common ?? [] }, t)}. ${t('seeHobbies')}`} onClick={() => setHob(true)}><span>{hobbies.length ? hobbySummary({ hobbies, common: common ?? [] }, t) : t('noHobbies')}</span><Icon name="chevron" /></button>}
     </div>
   )
@@ -506,7 +519,6 @@ export function ProfileSheet({ card, onClose }: { card: any; onClose: () => void
           </div>
           <p className="muted small">{t('profilePublic')}</p>
           <div className="openrow">
-            <a className="btn mubtn" aria-label={t('openMuLabel')} href={`https://mu.social/profile/${card.profile?.handle || did}`} target="_blank" rel="noopener noreferrer"><span className="mutilt">{t('openMu')}</span></a>
             <a className="btn bskybtn" aria-label={t('openBlueskyLabel')} href={`https://bsky.app/profile/${did}`} target="_blank" rel="noopener noreferrer"><BskyMark /></a>
           </div>
           <h3 className="ptitle">{t('profilePosts')}</h3>
@@ -636,6 +648,40 @@ function Card({ card, top, onDecide, fling, onProfile, onHobbies, onBlock }: { c
   )
 }
 
+function MoodStrip() {
+  const { t } = useApp()
+  const [list, setList] = useState<any[]>([])
+  const [names, setNames] = useState<Record<string, { name: string; avatar?: string }>>({})
+  useEffect(() => {
+    let ok = true
+    api<any[]>('matches').then(async l => {
+      const w = l.filter(m => isMood(m.mood)).sort((a, b) => (b.moodAt || 0) - (a.moodAt || 0))
+      if (!ok) return
+      setList(w)
+      const got = await profilesFor(w.map(m => m.did))
+      if (!ok) return
+      const o: Record<string, { name: string; avatar?: string }> = {}
+      for (const m of w) { const p: any = got.get(m.did); o[m.did] = { name: p?.name || p?.handle || '', avatar: p?.avatar } }
+      setNames(o)
+    }).catch(() => {})
+    return () => { ok = false }
+  }, [])
+  if (!list.length) return null
+  return (
+    <div className="moodstrip" role="list" aria-label={t('moodStrip')}>
+      {list.map(m => {
+        const n = names[m.did]
+        return (
+          <button type="button" role="listitem" key={m.did} className="stripitem" aria-label={`${n?.name || ''}: ${t(`mood_${m.mood}` as Key)}`.replace(/^: /, '')} onClick={() => { storage.set('focusMatch', m.did); location.hash = '#/matches' }}>
+            {n?.avatar ? <img className="stripava" src={n.avatar} alt="" loading="lazy" /> : <span className="stripava ph" aria-hidden="true">{(n?.name || '?')[0]?.toUpperCase()}</span>}
+            <span className="stripmood" aria-hidden="true"><MoodArt id={m.mood} /></span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
 export function Deck({ onMatch }: { onMatch: (did: string) => void }) {
   const { t, say, me, reload, config } = useApp()
   const [cards, setCards] = useState<any[]>([])
@@ -746,6 +792,7 @@ export function Deck({ onMatch }: { onMatch: (did: string) => void }) {
         <NearToggle on={nearOnly} disabled={state === 'loading'} onChange={v => { setNearOnly(v); storage.set('nearOnly', v ? '1' : '0'); load(v) }} />
         <button type="button" className="restorebtn" disabled={state === 'loading'} onClick={() => { discards.current = new Set(); saveDiscards(); load() }}>{t('restoreCards')}</button>
       </div>
+      <MoodStrip />
       <div className="stack">
         {view.slice().reverse().map(c => <Card key={c.cid} card={c} top={c === view[0]} onDecide={decide} fling={fling} onProfile={setProf} onHobbies={setHob} onBlock={blockCard} />)}
         {state === 'loading' && !cards.length && <div className="empty"><Shuffle /><p>{t('loading')}</p></div>}
@@ -828,6 +875,16 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
   }
   const dndRef = useRef(dnd)
   dndRef.current = dnd
+  useEffect(() => {
+    const f = storage.get('focusMatch')
+    if (!f || !list || sorting) return
+    const el = document.querySelector<HTMLElement>(`[data-mdid="${CSS.escape(f)}"]`)
+    storage.remove('focusMatch')
+    if (!el) return
+    el.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' })
+    el.classList.add('focusflash')
+    setTimeout(() => el.classList.remove('focusflash'), 1800)
+  }, [list, sorting, shownNow?.length])
   const syncing = useDmSync()
   return (
     <main>
@@ -856,8 +913,10 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
         <button type="button" className="primary" onClick={() => setSorting(false)}>{t('sortDone')}</button>
       </section>}
       {list && !list.length && <div className="empty inline"><div className="orbs small" aria-hidden="true"><i className="o1" /><i className="o2" /></div><h2>{t('noMatches')}</h2><p className="muted">{t('noMatchesText')}</p></div>}
+      {!sorting && !!shownNow?.length && <p id="swhelp" className="muted small swhelp">{t('swipeMatchHelp')}</p>}
       {!sorting && shownNow?.map(m => (
-        <article className={`match${m.crushMutual ? ' crushmutual' : ''}${shake.includes(m.did) ? ' pokeshake' : ''}${m.pokeIn && Date.now() - m.pokeIn < 3 * 864e5 && m.pokeIn >= (m.pokeOut || 0) ? ' pokedin' : ''}`} key={m.did}>
+        <SwipeRow key={m.did} helpId="swhelp" leftLabel={t('unmatch')} rightLabel={t('report')} onLeft={() => { if (!busy && confirm(t('unmatchConfirm'))) act(async () => { await api('match', 'DELETE', { did: m.did }); setDone(t('unmatched')); load() }) }} onRight={() => setRep({ did: m.did, reason: 'acoso', detail: '' })}>
+        <article data-mdid={m.did} className={`match${m.crushMutual ? ' crushmutual' : ''}${shake.includes(m.did) ? ' pokeshake' : ''}${m.pokeIn && Date.now() - m.pokeIn < 3 * 864e5 && m.pokeIn >= (m.pokeOut || 0) ? ' pokedin' : ''}`}>
           {m.crushMutual && <p className="crushtag"><Icon name="pin" /><Icon name="heart" />{t('crushMutual')}</p>}
           <Reveal did={m.did} dm verified={m.verified} hobbies={m.hobbies} common={m.common} mood={m.mood} rel={rel(m.did)} extra={<>{!(list?.some(x => x.crush) && !m.crush) && <button type="button" className={m.crushMutual ? 'btn crushbtn on mutual' : m.crush ? 'btn crushbtn on' : 'btn crushbtn'} aria-pressed={!!m.crush} aria-label={t(m.crush ? 'crushOn' : 'crushSet')} title={t(m.crush ? 'crushOn' : 'crushSet')} disabled={busy} onClick={() => {
             if (m.crush) { if (confirm(t('crushRemove'))) act(async () => { await api('crush', 'DELETE'); setDone(t('crushRemoved')); load() }); return }
@@ -878,10 +937,6 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
             </div>}
           {!!m.langs?.length && <p className="muted small">{t('langsCard')}: {(m.langs as string[]).map(l => displayName(l, 'language', locale)).join(', ')}</p>}
           <p className="muted small">{isMood(m.mood) ? fmtDate(m.at, locale) : `${t('dmNote')} ${fmtDate(m.at, locale)}`}</p>
-          <div className="row iconrow">
-            <button type="button" className="iconact del" disabled={busy} aria-label={t('unmatch')} title={t('unmatch')} onClick={() => confirm(t('unmatchConfirm')) && act(async () => { await api('match', 'DELETE', { did: m.did }); setDone(t('unmatched')); load() })}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></svg></button>
-            <button type="button" className="iconact warn" aria-label={t('report')} title={t('report')} onClick={() => setRep({ did: m.did, reason: 'acoso', detail: '' })}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3.8 21 19.5H3Z" /><path d="M12 10v4.4M12 17.2h.01" /></svg></button>
-          </div>
           {rep && rep.did === m.did && <div className="panel inner">
             <label>{t('reason')}<select value={rep.reason} onChange={e => setRep({ did: m.did, reason: e.target.value, detail: rep.detail })}>{['acoso', 'amenazas', 'sexual', 'suplantacion', 'spam', 'menor', 'datos_personales', 'discriminacion', 'fraude', 'otro'].map(r => <option key={r} value={r}>{t(r as Key)}</option>)}</select></label>
             {rep.reason === 'otro' && <label>{t('reportDetail')}<textarea className="reportdetail" rows={4} maxLength={500} value={rep.detail} onChange={e => setRep({ did: m.did, reason: rep.reason, detail: e.target.value })} aria-describedby="rdh" /><span id="rdh" className="muted small">{t('reportDetailHint')} {rep.detail.length}/500</span></label>}
@@ -889,30 +944,9 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
             <div className="row"><button className="primary" disabled={busy || (rep.reason === 'otro' && rep.detail.trim().length < 3)} onClick={() => act(async () => { await api('report', 'POST', rep.reason === 'otro' ? { did: m.did, reason: rep.reason, detail: rep.detail } : { did: m.did, reason: rep.reason }); setRep(null); setDone(t('reported')) })}>{t('send')}</button><button className="ghost" onClick={() => setRep(null)}>{t('cancel')}</button></div>
           </div>}
         </article>
+        </SwipeRow>
       ))}
     </main>
-  )
-}
-
-const COLIBRI_INVITE = 'https://colibri.social/app/invite/did%3Aplc%3Aebrhc5rjmqvy42z4fipdz7ar/4zQp7uBALq'
-
-function CommunitiesPanel() {
-  const { t } = useApp()
-  const [ask, setAsk] = useState(false)
-  return (
-    <section className="panel">
-      <h2>{t('groupsTitle')}</h2>
-      <p className="muted">{t('groupsText')}</p>
-      {!ask && <div className="row"><button onClick={() => setAsk(true)}>{t('groupsGo')}</button></div>}
-      <p className="muted small">{t('groupsHost')} {t('groupsLang')}</p>
-      {ask && <div className="panel inner" role="group" aria-label={t('groupsTitle')}>
-        <p className="small">{t('groupsNotice')}</p>
-        <div className="row">
-          <a className="btn primary" href={COLIBRI_INVITE} target="_blank" rel="noopener noreferrer" onClick={() => setAsk(false)}>{t('groupsOpen')}</a>
-          <button className="ghost" onClick={() => setAsk(false)}>{t('groupsBack')}</button>
-        </div>
-      </div>}
-    </section>
   )
 }
 
@@ -1003,7 +1037,7 @@ export function Settings() {
       </section>
       <section className="panel">
         <Install />
-        <p className="followus">{t('followUs')} <a href="https://bsky.app/profile/mutual.eurosky.social" target="_blank" rel="noopener noreferrer">@mutual.eurosky.social</a></p>
+        <p className="followus">{t('followUs')} <a href="https://bsky.app/profile/mutual.app.leafplaza.eu" target="_blank" rel="noopener noreferrer">@mutual.app.leafplaza.eu</a></p>
       </section>
       <section className="panel">
         <h2>{t('hobbiesPanel')}</h2>
@@ -1043,7 +1077,6 @@ export function Settings() {
           {p.pushMode === 'grouped' && <p className="muted small">{t('pushGroupedHint')}</p>}
         </fieldset>}
       </section>
-      <CommunitiesPanel />
       <section className="panel">
         <h2>{t('feedbackTitle')}</h2>
         <p className="muted">{t('feedbackText')}</p>
@@ -1271,9 +1304,9 @@ export function Shuffle() {
   return <div className="shuffle" role="status" aria-label={t('loading')}>{[0, 1, 2, 3].map(k => <i key={k} className={`sc c${k}`} style={{ animationDelay: `${-(((4 - k) % 4) * 0.8)}s` }}><b /><u /><u /></i>)}</div>
 }
 
-type AlertItem = { key: string; at: number; unread: boolean; kind: string; ref?: string | null; n?: number | null; news?: NewsItem }
+type AlertItem = { key: string; at: number; unread: boolean; kind: string; ref?: string | null; n?: number | null; news?: NewsItem; text?: string }
 
-function AlertRow({ a }: { a: AlertItem }) {
+function AlertRow({ a, onGo }: { a: AlertItem; onGo: () => void }) {
   const { t, locale, me } = useApp()
   const [name, setName] = useState('')
   useEffect(() => { if ((a.kind === 'match' || a.kind === 'acts' || a.kind === 'crush' || a.kind === 'poke') && a.ref) publicProfile(a.ref).then(p => setName(p?.name || p?.handle || '')) }, [a.ref])
@@ -1286,19 +1319,44 @@ function AlertRow({ a }: { a: AlertItem }) {
     : a.kind === 'expired' ? ['person', t(a.n === 1 ? 'alertExpired1' : 'alertExpiredN', { n: a.n ?? 0 }), '#/matches']
     : a.kind === 'report' ? ['bell', t('alertReport'), '#/admin']
     : a.kind === 'verifier' ? ['bell', t('alertVerifier'), '#/admin']
-    : a.kind === 'reportres' ? ['check', t(a.ref === 'accepted' ? 'alertReportAccepted' : 'alertReportRejected'), '#/alerts']
+    : a.kind === 'reportres' ? ['check', t(a.ref === 'accepted' ? 'alertReportAccepted' : 'alertReportRejected'), '#/']
     : a.kind === 'renew' ? ['check', `${t(days === 1 ? 'windowDay' : 'windowDays', { n: days })} ${t('windowText')}`, '#/renew']
-    : ['heart', `${t('alertNews', { v: String(a.news?.v ?? '') })} ${a.news ? newsText(a.news, locale) : ''}`, '#/']
+    : a.kind === 'dm' ? ['mail', a.text ?? '', '#/messages']
+    : ['heart', a.news ? newsText(a.news, locale) : '', '#/']
+  const go = () => { if (a.kind === 'match' || a.kind === 'crush' || a.kind === 'acts' || a.kind === 'poke') { if (a.ref) storage.set('focusMatch', a.ref) } onGo() }
   return (
-    <a className={`arow${a.unread ? ' unread' : ''}`} href={href}>
+    <a className={`arow${a.unread ? ' unread' : ''}`} href={href} onClick={go}>
       <span className="aico"><Icon name={icon} /></span>
-      <span className="atxt"><span>{text}</span><span className="muted small">{fmtDate(a.at, locale)}</span></span>
+      <span className="atxt"><span>{text}</span>{a.at > 0 && <span className="muted small">{fmtDate(a.at, locale)}</span>}</span>
       {a.unread && <i className="adot" role="img" aria-label={t('alertNew')} />}
     </a>
   )
 }
 
-export function Alerts({ onRead }: { onRead: () => void }) {
+const ALERT_GROUPS = [
+  { id: 'news', title: 'grpNews', icon: 'heart', stack: false },
+  { id: 'crush', title: 'grpCrush', icon: 'heart', stack: false },
+  { id: 'match', title: 'grpMatch', icon: 'matches', stack: true },
+  { id: 'dm', title: 'grpMsgs', icon: 'mail', stack: true },
+  { id: 'poke', title: 'grpPokes', icon: 'poke', stack: true },
+  { id: 'other', title: 'grpOther', icon: 'bell', stack: false }
+] as const
+
+function AlertGroup({ g, rows, onGo }: { g: (typeof ALERT_GROUPS)[number]; rows: AlertItem[]; onGo: () => void }) {
+  const { t } = useApp()
+  const [open, setOpen] = useState(false)
+  const stacked = g.stack && rows.length > 1 && !open
+  const shown = stacked ? rows.slice(0, 1) : rows
+  return (
+    <section className={`agrp g-${g.id}`} aria-label={t(g.title as Key)}>
+      <h3><Icon name={g.icon} />{t(g.title as Key)}{rows.length > 1 && <span className="gcount">{rows.length}</span>}</h3>
+      <div className={stacked ? 'gstack stacked' : 'gstack'}>{shown.map(a => <AlertRow key={a.key} a={a} onGo={onGo} />)}</div>
+      {g.stack && rows.length > 1 && <button type="button" className="gtoggle" aria-expanded={open} onClick={() => setOpen(o => !o)}>{open ? t('stackClose') : t('stackOpen', { n: rows.length })}</button>}
+    </section>
+  )
+}
+
+export function AlertsPanel({ onRead, onClose }: { onRead: () => void; onClose: () => void }) {
   const { t, me, say } = useApp()
   const [items, setItems] = useState<AlertItem[] | null>(null)
   useEffect(() => {
@@ -1309,8 +1367,16 @@ export function Alerts({ onRead }: { onRead: () => void }) {
         const seen = Number(storage.get('newsSeen')) || null
         const ym = madridYm()
         const list: AlertItem[] = srv.map(x => ({ key: 's' + x.id, at: x.at, unread: !x.read, kind: x.kind, ref: x.ref, n: x.n }))
-        for (const n of NEWS) list.push({ key: 'n' + n.v, at: n.at, unread: n.v > (seen ?? NEWS_DEFAULT_SEEN), kind: 'news', news: n })
+        const latest = NEWS[0]
+        if (latest) list.push({ key: 'n' + latest.v, at: latest.at, unread: latest.v > (seen ?? NEWS_DEFAULT_SEEN), kind: 'news', news: latest })
         if (me.window.open && !me.window.renewed) list.push({ key: 'renew', at: me.now, unread: storage.get('renewSeen') !== ym, kind: 'renew' })
+        try {
+          if (localStorage.getItem('dmdid') === me.did) {
+            const dm = await import('./dm.ts')
+            const ms = await api<any[]>('matches')
+            for (const c of await dm.convos(me.did, new Set(ms.map(m => String(m.did))))) if (c.unread > 0) list.push({ key: 'd' + c.id, at: Date.parse(c.at) || 0, unread: true, kind: 'dm', text: c.name })
+          }
+        } catch { /* sin mensajes */ }
         list.sort((x, y) => y.at - x.at)
         if (!ok) return
         setItems(list)
@@ -1321,12 +1387,23 @@ export function Alerts({ onRead }: { onRead: () => void }) {
     })()
     return () => { ok = false }
   }, [])
+  const bucket = (a: AlertItem) => a.kind === 'news' ? 'news' : a.kind === 'crush' ? 'crush' : a.kind === 'match' || a.kind === 'acts' ? 'match' : a.kind === 'dm' ? 'dm' : a.kind === 'poke' ? 'poke' : 'other'
   return (
-    <main>
-      <h1>{t('alertsTitle')}</h1>
-      <p className="muted small">{t('alertsNote')}</p>
-      {!items && <div className="empty"><Shuffle /></div>}
-      {items && <div className="alist">{items.map(a => <AlertRow key={a.key} a={a} />)}</div>}
+    <div className="alertlist" role="group" aria-label={t('alertsTitle')}>
+      <h2>{t('alertsTitle')}</h2>
+      {!items && <p className="muted small">{t('loading')}</p>}
+      {items && !items.length && <p className="muted small">{t('alertsEmpty')}</p>}
+      {items && ALERT_GROUPS.map(g => { const rows = items.filter(a => bucket(a) === g.id && (g.id !== 'poke' && g.id !== 'dm' || a.unread)); return rows.length ? <AlertGroup key={g.id} g={g} rows={rows} onGo={onClose} /> : null })}
+    </div>
+  )
+}
+
+export function Spaces() {
+  const { t } = useApp()
+  return (
+    <main className="spaces">
+      <div className="spacesmascot" aria-hidden="true"><MoodArt id="sol" /></div>
+      <p className="spacesbanner" role="status">{t('spacesSoon')}</p>
     </main>
   )
 }

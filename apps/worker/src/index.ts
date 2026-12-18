@@ -1,4 +1,4 @@
-import { DAY, HttpError, appview, all, baseUrl, body, clock, count, devMode, fail, first, hmac, isLocal, json, limit, num, randomId, run, sha256, stmt, type Env } from './lib.ts'
+import { DAY, HttpError, adminDids, appview, all, baseUrl, body, clock, count, devMode, fail, first, hmac, isLocal, json, limit, num, randomId, run, sha256, stmt, type Env } from './lib.ts'
 import { createSession, currentUser, oauthClient, type Me } from './auth.ts'
 import { pushReady, sendPush, sendPushDetailed, validEndpoint } from './push.ts'
 import { relatedDids, verifyCandidates } from './graph.ts'
@@ -416,7 +416,7 @@ route('GET', '/api/matches', async ({ env, me, now, wait }) => {
   }
   const acts = new Map<string, string[]>()
   for (const r of await all<{ did: string; other: string; acts: string }>(env.DB, 'SELECT did,other,acts FROM match_acts WHERE did=?1 OR other=?1', me.did)) acts.set(r.did + '>' + r.other, JSON.parse(r.acts))
-  return json(rows.map(r => { const o = modes.get(r.o); const oh: string[] = o ? JSON.parse(o.hobbies) : []; const q = pk.get(r.o); return { pokeOut: q?.out ?? 0, pokeIn: q?.in ?? 0, pokeFresh: !!q?.fresh, pokeCan: !q || q.out <= now - POKE_GAP || q.in > q.out, crush: myCrush === r.o, crushMutual: myCrush === r.o && crushedBy.has(r.o), acts: acts.get(r.o + '>' + me.did) ?? [], myActs: acts.get(me.did + '>' + r.o) ?? [], hobbies: oh, mood: o && moodActive(o.mood, o.mood_at, now) ? o.mood : null, common: sharedHobbies(myH, oh), langs: readCodes(o?.langs, 'lang'), langCommon: sharedLangs(myL, readCodes(o?.langs, 'lang')), did: r.o, at: r.created_at, verified: vmap.get(r.o) ?? null, presencial: !!(o?.presencial && mine?.presencial), virtual: !!(o?.virtual && mine?.virtual) } }).sort((x, y) => +y.crushMutual - +x.crushMutual))
+  return json(rows.map(r => { const o = modes.get(r.o); const oh: string[] = o ? JSON.parse(o.hobbies) : []; const q = pk.get(r.o); return { pokeOut: q?.out ?? 0, pokeIn: q?.in ?? 0, pokeFresh: !!q?.fresh, pokeCan: !q || q.out <= now - POKE_GAP || q.in > q.out, crush: myCrush === r.o, crushMutual: myCrush === r.o && crushedBy.has(r.o), acts: acts.get(r.o + '>' + me.did) ?? [], myActs: acts.get(me.did + '>' + r.o) ?? [], hobbies: oh, mood: o && moodActive(o.mood, o.mood_at, now) ? o.mood : null, moodAt: o && moodActive(o.mood, o.mood_at, now) ? o.mood_at : 0, common: sharedHobbies(myH, oh), langs: readCodes(o?.langs, 'lang'), langCommon: sharedLangs(myL, readCodes(o?.langs, 'lang')), did: r.o, at: r.created_at, verified: vmap.get(r.o) ?? null, presencial: !!(o?.presencial && mine?.presencial), virtual: !!(o?.virtual && mine?.virtual) } }).sort((x, y) => +y.crushMutual - +x.crushMutual))
 })
 
 async function requireMatch(env: Env, me: string, other: unknown) {
@@ -514,7 +514,7 @@ route('POST', '/api/report', async ({ env, req, me, now }) => {
 })
 
 async function notifyAdmins(env: Env, now: number, kind: 'report' | 'verifier' = 'report') {
-  const adm = String(env.ADMIN_DIDS ?? '').split(',').map(s => s.trim()).filter(Boolean)
+  const adm = await adminDids(env)
   if (kind === 'verifier') await run(env.DB, "INSERT OR REPLACE INTO meta VALUES('verif_watch_push',?)", String(now))
   for (const did of adm) await addAlert(env, did, kind, now)
   try {
@@ -644,7 +644,7 @@ export async function purgePass(env: Env, now: number) {
   const gone = await all<{ did: string; n: number }>(env.DB, `SELECT x.stay did, COUNT(*) n FROM (SELECT did_a gone, did_b stay FROM matches UNION ALL SELECT did_b, did_a FROM matches) x JOIN profiles s ON s.did=x.stay AND s.valid_until>?1 WHERE x.gone IN (SELECT did FROM profiles WHERE valid_until<=?1) GROUP BY x.stay`, now)
   for (const g of gone) await addAlert(env, g.did, 'expired', now, null, g.n)
   await run(env.DB, 'DELETE FROM alerts WHERE created_at<?', now - 30 * DAY)
-  const adm = String(env.ADMIN_DIDS ?? '').split(',').map(s => s.trim()).filter(Boolean)
+  const adm = await adminDids(env)
   if (adm.length) { const p = madridParts(now); await env.DB.batch(adm.map(d => stmt(env.DB, 'UPDATE profiles SET valid_until=? WHERE did=? AND valid_until<?', firstOfMonth(p.y, p.m, 2), d, firstOfMonth(p.y, p.m, 2)))) }
   await env.DB.batch([
     stmt(env.DB, 'DELETE FROM sessions WHERE expires_at<?', now), stmt(env.DB, 'DELETE FROM oauth_states WHERE expires_at<?', now),

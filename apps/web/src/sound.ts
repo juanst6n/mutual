@@ -121,3 +121,10 @@ export function buzz() {
 export function playSound(kind: Exclude<Kind, 'buzz'>) {
   withAudio(a => { try { SCORES[kind](a, bus(a), a.currentTime + 0.02) } catch {} })
 }
+
+export function playMood(id: string) {
+  void import('./moodsound.ts').then(m => {
+    const f = (m.MOOD_SOUND as Record<string, (a: AudioContext) => void>)[id]
+    if (f) withAudio(a => { try { f(a) } catch {} })
+  }).catch(() => {})
+}

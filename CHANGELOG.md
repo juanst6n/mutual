@@ -2,6 +2,30 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.57 (2026-12-18)
+
+- Second administrator (satanejo.satan.social) through a new `admins` table (migration 0016), added to the list from the environment; admin renewal applies to both. `wrangler.jsonc` is untouched.
+- Every mention of Eurosky is gone from the interface, texts and documents. Eurosky remains only as data in the verification sources. The app handle is now `mutual.app.leafplaza.eu` and links to its Bluesky profile; the handle under the logo is smaller.
+- Direct messages accept emoji reactions (add and remove, through `chat.bsky.convo.addReaction` and `removeReaction`).
+- Language names on cards are lowercase in Spanish, Catalan, Galician, French, Italian and Basque.
+- Mutual cards: the close and report buttons are gone. Swipe left to delete (with confirmation) or right to report. With a keyboard, Delete removes and R reports.
+- Statuses last one day. Two new ones: "I'm shivering" (teeth chattering, also in the sound) and "I'm tipsy" (a drunk raccoon), each with its looping MP4 with audio.
+- A strip of circles under the deck shows the mutuals who changed status, newest first, with the status mascot over the photo. Tapping one opens their card in Mutuals. The deck card is shorter so the buttons are visible without scrolling.
+- Alerts moved to a round bell button in the top bar, with a red dot when something is new. They are grouped and coloured by relevance: news (latest only), new crush, new match, unread messages, unread nudges. Match, message and nudge groups can be stacked and unstacked.
+- Status panel: shorter one-line text, no title. Sharing text now adds a line with "Share yours" and a link to Mutual.
+- "Communities" removed from Settings. The old Alerts tab is now "Spaces", a placeholder with a big mascot and a "coming soon" banner.
+- The mu buttons (open profile in mu.social, share status to mu) are removed; sharing a status offers Bluesky only.
+- Sign-ups from day 25 on expire on the first of the month two months later (this rule already existed and is covered by tests).
+
+## 0.56 (2026-12-17)
+
+- Share your status. After choosing a status, a bubble asks "Do you want to share your status?" with a mu button, a Bluesky button (both the same size) and "Not this time". Pressing mu or Bluesky creates one public post in your own account straight from your browser, with the same optional connection as messages; if it is not connected yet, you are sent to your provider to authorise it and the share finishes when you come back. Nothing passes through Mutual's servers and nothing is stored about it.
+- A button only appears when the final files for that status and destination are listed in the catalogue (`packages/core/moodshare.ts`). In this version every status lists its looping MP4 with its own 16-bit sound (`/moods/<id>-v1.mp4`, served by Mutual itself), so the bubble shows both buttons. Until a status lists a public web tile record, the mu button publishes the same video post, so both buttons create an identical post.
+- Choosing a status now plays its own short 16-bit chiptune sound (the same one as its web tile), generated in the browser with the Web Audio API. It respects the existing sound setting and plays nothing when clearing a status.
+- The post text is the status label in the language of the app, followed by the hashtag #mutual (a real tag, not plain text).
+- The mu button posts a link card that carries the web tile reference (`tile` with the record's AT-URI and CID, plus an optional thumbnail). The Bluesky button posts the video: the browser asks your server for a short service token, uploads the MP4 to Bluesky's video service and embeds the processed result (an animated GIF sent as an image would show as a still frame).
+- New texts in eight languages (ca, gl, eu, de, fr and it need review by native speakers). The privacy text now says that Mutual only writes to your account when you ask it to share your status. The activity register is updated. No migration.
+
 ## 0.55 (2026-12-17)
 
 - Back to the classic logo and app icons (no mascots). The clover and cat artwork is removed.
