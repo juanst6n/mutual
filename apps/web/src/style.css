@@ -1230,3 +1230,9 @@ html.ios .ilanding{padding-bottom:calc(20px + env(safe-area-inset-bottom))}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){html.ios header.top,html.ios .tabs,.iform{background:var(--bg)}}
 @media (prefers-reduced-transparency:reduce){html.ios header.top,html.ios .tabs,.iform{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media (max-height:700px){.ilanding{gap:16px}.ihero{gap:10px}.ihero svg{width:72px;height:72px}}
+
+@media (orientation:portrait) and (max-width:600px){
+.g2048.fs{--b:min(calc(100vw - 76px),calc(100dvh - 300px),620px)}
+.g2048.fs .g-row{flex-direction:column;align-items:center;gap:8px}
+.g2048.fs .g-side{flex:none;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:10px;padding-top:0}
+}

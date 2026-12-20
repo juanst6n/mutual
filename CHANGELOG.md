@@ -2,6 +2,10 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.72 (2026-12-20)
+
+Los juegos a pantalla completa ocultan la barra de estado de la app de iPhone y la vuelven a mostrar al salir. En vertical, Tapiz a pantalla completa pone los botones bajo el tablero, que así crece y no deja un hueco vacío arriba.
+
 ## 0.71 (2026-12-20)
 
 Corrige la 0.70: las tarjetas del Mazo perdían el color en el iPhone (la regla de cristal de la cabecera también afectaba a la tarjeta superior). Sin tarjetas, los juegos se abren solos; el aviso «Por hoy no hay más tarjetas» sale sin animación y solo cuando el mazo está realmente vacío: un fallo al cargar ya no se presenta como mazo vacío.

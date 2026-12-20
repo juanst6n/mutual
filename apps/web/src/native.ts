@@ -4,6 +4,7 @@ type Bridge = {
   haptic?: (kind: HapticKind) => unknown
   setBadge?: (n: number) => unknown
   share?: (o: { text?: string; url?: string }) => unknown
+  setStatusBarHidden?: (hidden: boolean) => unknown
 }
 
 const bridge = (): Bridge | undefined => (window as unknown as { MutualNative?: Bridge }).MutualNative
@@ -30,6 +31,10 @@ export function setBadge(n: number) {
     lastBadge = v
     bridge()?.setBadge?.(v)
   } catch {}
+}
+
+export function setStatusBarHidden(hidden: boolean) {
+  try { bridge()?.setStatusBarHidden?.(hidden) } catch {}
 }
 
 let shell: boolean | null = null
