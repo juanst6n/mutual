@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { inApp } from './native.ts'
+import { inApp, iosShell } from './native.ts'
 import { createPortal } from 'react-dom'
 import { SwipeRow } from './swipe.tsx'
 import { COUNTRIES, LANGS, MAX_LANGS, MAX_PREF_COUNTRIES, displayName } from '../../../packages/core/geo.ts'
@@ -21,6 +21,25 @@ import type { Page } from '../../../packages/i18n/legal.ts'
 export const Pill = ({ on, children, onClick, label }: { on: boolean; children: ReactNode; onClick: () => void; label?: string }) =>
   <button type="button" role="checkbox" aria-checked={on} aria-label={label} className={on ? 'chip on' : 'chip'} onClick={onClick}>{on && <Icon name="check" />}{children}</button>
 
+export function ISheet({ title, onClose, children, full }: { title: string; onClose: () => void; children: ReactNode; full?: boolean }) {
+  const { t } = useApp()
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    addEventListener('keydown', k)
+    const h = document.documentElement; h.classList.add('sheetopen')
+    box.current?.focus()
+    return () => { removeEventListener('keydown', k); h.classList.remove('sheetopen') }
+  }, [])
+  return createPortal(
+    <div className="isheet-wrap" onClick={e => { if (e.target === e.currentTarget) onClose() }}>
+      <div ref={box} tabIndex={-1} className={'isheet' + (full ? ' full' : '')} role="dialog" aria-modal="true" aria-label={title}>
+        <div className="isheet-head"><i className="grab" aria-hidden="true" /><h2>{title}</h2><button type="button" className="iclose" aria-label={t('close')} title={t('close')} onClick={onClose}><Icon name="x" /></button></div>
+        <div className="isheet-body">{children}</div>
+      </div>
+    </div>, document.body)
+}
+
 export function Landing() {
   const { t, config, reload } = useApp()
   const [handle, setHandle] = useState('')
@@ -29,6 +48,35 @@ export function Landing() {
   const [lerr, setLerr] = useState('')
   const lref = useRef<HTMLParagraphElement>(null)
   useEffect(() => { if (lerr) lref.current?.scrollIntoView({ block: 'center', behavior: 'auto' }) }, [lerr])
+  const [info, setInfo] = useState(false)
+  const submit = (e: React.FormEvent) => { e.preventDefault(); setLerr(''); act(async () => { try { location.href = (await api('auth/start', 'POST', { handle })).url } catch (x) { setLerr(x instanceof ApiError ? (x.code === 'offline' ? 'server' : x.code) : 'server') } }) }
+  if (iosShell()) return (
+    <main className="landing ilanding">
+      <div className="orbs" aria-hidden="true"><i className="o1" /><i className="o2" /><i className="o3" /></div>
+      <div className="ihero"><Logo size={92} /><h1>{t('tagline')}</h1></div>
+      <form className="iform" onSubmit={submit}>
+        <label className="sr" htmlFor="ihandle">{t('handle')}</label>
+        <input id="ihandle" autoCapitalize="none" autoCorrect="off" autoComplete="username" spellCheck={false} required placeholder={t('handlePlaceholder')} aria-describedby="ihint" value={handle} onChange={e => setHandle(e.target.value)} />
+        <p id="ihint" className="sr">{t('handleHint')}</p>
+        <button className="primary big" disabled={busy}>{t('login')}</button>
+        {lerr && <p className="error" role="alert" ref={lref}>{t(('err_' + lerr) as Key)}</p>}
+      </form>
+      {config.dev && <form className="iform dev" onSubmit={e => { e.preventDefault(); act(async () => { await api('dev/login', 'POST', { did: 'did:dev:' + dev }); await reload() }) }}>
+        <input aria-label="DID" value={dev} onChange={e => setDev(e.target.value.replace(/[^a-z0-9-]/g, ''))} />
+        <button className="glassbtn" disabled={busy}>{t('devLogin')}</button>
+      </form>}
+      <nav className="ilinks" aria-label={t('before')}>
+        <button type="button" className="glassbtn" onClick={() => setInfo(true)}>{t('before')}</button>
+        <a href="#/legal/privacy">{t('privacy')}</a><a href="#/legal/conditions">{t('conditions')}</a>
+      </nav>
+      {info && <ISheet title={t('before')} onClose={() => setInfo(false)}>
+        <ol className="steps">{(['how1', 'how2', 'how3', 'how4'] as Key[]).map((k, i) => <li key={k}><b>{i + 1}</b><span>{t(k)}</span></li>)}</ol>
+        <ul className="facts">{(['reads', 'writes', 'server', 'graphInfo', 'revealInfo', 'outside', 'adults'] as Key[]).map(k => <li key={k}>{t(k)}</li>)}</ul>
+        <p className="muted small">{t('independent')}</p>
+        <LegalLinks />
+      </ISheet>}
+    </main>
+  )
   return (
     <main className="landing">
       <div className="orbs" aria-hidden="true"><i className="o1" /><i className="o2" /><i className="o3" /></div>
@@ -879,7 +927,7 @@ function Games() {
     })
     return () => { ok = false }
   }, [])
-  const pick = (v: 'tapiz' | 'parchis' | 'topo') => { setTab(v); storage.set('gameTab', v); setTimeout(() => { const b = box.current; if (b) scrollTo({ top: b.getBoundingClientRect().top + scrollY - 8, behavior: reducedMotion() ? 'auto' : 'smooth' }) }, 80) }
+  const pick = (v: 'tapiz' | 'parchis' | 'topo') => { setTab(v); storage.set('gameTab', v); setTimeout(() => { const b = box.current; if (b && iosShell()) { b.scrollIntoView({ block: 'start', behavior: reducedMotion() ? 'auto' : 'smooth' }); return } if (b) scrollTo({ top: b.getBoundingClientRect().top + scrollY - 8, behavior: reducedMotion() ? 'auto' : 'smooth' }) }, 80) }
   return <>
     <div ref={box} className="g-bar">
       <div className="g-tabs" role="tablist" aria-label={t('gamesLabel')}>
@@ -899,6 +947,9 @@ export function Deck({ onMatch }: { onMatch: (did: string) => void }) {
   const [cards, setCards] = useState<any[]>([])
   const [state, setState] = useState<'loading' | 'ready' | 'empty' | 'limit' | 'offline' | 'failed'>('loading')
   const [gamesOpen, setGamesOpen] = useState(false)
+  const ios = iosShell()
+  const [gSheet, setGSheet] = useState(false)
+  useEffect(() => { if (!ios) return; const h = document.documentElement; h.classList.add('home'); return () => h.classList.remove('home') }, [])
   const busyRef = useRef(false)
   const fling = useRef<Fling['current']>(null) as Fling
   const ym = madridYm()
@@ -1000,16 +1051,17 @@ export function Deck({ onMatch }: { onMatch: (did: string) => void }) {
       {prof && <ProfileSheet card={prof} onClose={() => setProf(null)} />}
       {hob && <HobbySheet card={hob} onClose={() => setHob(null)} />}
       {pushAsk && !me.profile.push && !!config.vapid && 'PushManager' in window && <div className="pushask"><span>{t('pushAsk')}</span><button className="primary" onClick={async () => { storage.set('pushAsked', '1'); setPushAsk(false); try { await enablePush(config.vapid); await reload() } catch (e) { say(e) } }}>{t('pushOn')}</button><button className="ghost" onClick={() => { storage.set('pushAsked', '1'); setPushAsk(false) }}>{t('later')}</button></div>}
-      {!storage.get('peopleSeen') && <a className="btn ghost addhob" href="#/people">{t('peopleCta')}</a>}
       {!me.profile.hobbies.length && <a className="btn ghost addhob" href="#/settings">{t('addHobbies')}</a>}
       <div className="deckbar">
         <NearToggle on={nearOnly} disabled={state === 'loading'} onChange={v => { setNearOnly(v); storage.set('nearOnly', v ? '1' : '0'); load(v) }} />
         <button type="button" className="restorebtn deckbtn" aria-label={t('deckRefresh')} title={t('deckRefresh')} disabled={state === 'loading'} onClick={() => load()}><Icon name="renew" /><span>{t('tabDeck')}</span></button>
         <button type="button" className="restorebtn" aria-label={t('restoreCards')} title={t('restoreCards')} disabled={state === 'loading'} onClick={() => { discards.current = new Set(); saveDiscards(); load() }}><Icon name="back" /><span>{t('restoreShort')}</span></button>
       </div>
-      <MoodStrip gamesOpen={idle || gamesOpen} onGames={() => { if (idle) { document.querySelector('.g-bar')?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' }) } else { setGamesOpen(o => !o); if (!gamesOpen) setTimeout(() => document.querySelector('.g-bar')?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' }), 80) } }} />
-      {(idle || gamesOpen) && <Games />}
-      {!idle && <div className="stack">
+      <MoodStrip gamesOpen={ios ? gSheet : idle || gamesOpen} onGames={() => { if (ios) { setGSheet(true); return } if (idle) { document.querySelector('.g-bar')?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' }) } else { setGamesOpen(o => !o); if (!gamesOpen) setTimeout(() => document.querySelector('.g-bar')?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' }), 80) } }} />
+      {!ios && (idle || gamesOpen) && <Games />}
+      {ios && gSheet && <ISheet full title={t('gamesLabel')} onClose={() => setGSheet(false)}><Games /></ISheet>}
+      {(!idle || ios) && <div className="stack">
+        {ios && idle && <div className="empty iempty"><Shuffle /><h2>{t('deckEmpty')}</h2><button type="button" className="primary" onClick={() => setGSheet(true)}>{t('gamesLabel')}</button></div>}
         {view.slice().reverse().map(c => <Card key={c.cid} card={c} top={c === view[0]} onDecide={decide} fling={fling} onProfile={setProf} onHobbies={setHob} onBlock={blockCard} />)}
         {state === 'loading' && !cards.length && <div className="empty"><Shuffle /><p>{t('loading')}</p></div>}
         {state === 'limit' && <div className="empty"><h2>{t('dailyLimit')}</h2></div>}
@@ -1489,7 +1541,7 @@ export function Install() {
   const [can, setCan] = useState(!!installEvent)
   useEffect(() => { const f = () => setCan(true); window.addEventListener('beforeinstallprompt', f); return () => window.removeEventListener('beforeinstallprompt', f) }, [])
   const standalone = typeof window !== 'undefined' && (window.matchMedia('(display-mode: standalone)').matches || (navigator as any).standalone === true)
-  if (standalone) return null
+  if (standalone || inApp()) return null
   return (
     <details className="install">
       <summary>{t('installTitle')}</summary>

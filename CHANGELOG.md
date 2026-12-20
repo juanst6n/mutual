@@ -2,6 +2,10 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.70 (2026-12-20)
+
+Interfaz de iPhone (app y PWA instalada en iOS): cabecera y barra inferior de cristal más compactas, interruptores de estilo iOS, textos de apoyo más ligeros y hojas inferiores con asa. El Mazo no se desplaza: los juegos se abren en una hoja con el botón JUEGOS y, sin tarjetas, el mazo muestra un aviso con acceso a los juegos. Nueva pantalla de entrada: logo, lema y formulario; los pasos y la información previa pasan a una hoja «Antes de entrar». Se quita el botón «Elegir a quién conocer» del Mazo. En Safari normal la web no cambia.
+
 ## 0.69 (2026-12-20)
 
 Bloqueo biométrico conectado al Face ID nativo de la app de iPhone: dentro de la app el bloqueo usa el puente nativo (Face ID o código del iPhone) en lugar de WebAuthn, que allí no funciona. En el navegador sigue igual. La web avisa a la app de si el bloqueo está activo, y al volver tras 30 s o más se pinta el bloqueo de inmediato, sin destello del contenido.

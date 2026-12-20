@@ -2,6 +2,7 @@ import { Component, lazy, StrictMode, Suspense, useEffect, useRef, useState, typ
 import { Xmas, isXmas } from './xmas.tsx'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
+import { iosShell } from './native.ts'
 import { api, ApiError, appviewRef, C, Icon, Logo, madridYm, pickedKey, storage, translator, useApp, useLocale, clubConvos } from './app.tsx'
 import { MoodArt, MoodPlaceholder, Pet, petEnabled, setPetEnabled } from './moods.tsx'
 import { MOOD_IDS, isMood, type MoodId } from '../../../packages/core/moods.ts'
@@ -209,6 +210,7 @@ function Shell() {
   )
 }
 
+try { if (iosShell()) document.documentElement.classList.add('ios') } catch {}
 const es = (navigator.language || '').toLowerCase().startsWith('es')
 async function repair() {
   try { const rs = await navigator.serviceWorker?.getRegistrations(); await Promise.all((rs ?? []).map(r => r.unregister())) } catch {}

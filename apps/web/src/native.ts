@@ -31,3 +31,15 @@ export function setBadge(n: number) {
     bridge()?.setBadge?.(v)
   } catch {}
 }
+
+let shell: boolean | null = null
+export function iosShell(): boolean {
+  if (shell !== null) return shell
+  try {
+    if (localStorage.getItem('forceIos') === '1') return (shell = true)
+    const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone === true
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+    shell = inApp() || (standalone && ios)
+  } catch { shell = inApp() }
+  return shell
+}

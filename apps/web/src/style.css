@@ -1141,3 +1141,92 @@ html.fsgame{overflow:hidden}html.fsgame .tabbar,html.fsgame header.top{visibilit
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.glassbtn{background:#fff1f9}@media (prefers-color-scheme:dark){.glassbtn{background:#2a1650}}}
 @media (prefers-reduced-transparency:reduce){.glassbtn{background:#fff1f9;-webkit-backdrop-filter:none;backdrop-filter:none}@media (prefers-color-scheme:dark){.glassbtn{background:#2a1650}}}
 @media (max-width:359px){.pch-solo{gap:6px}.pch-solo>*{padding:0 4px;font-size:12.5px;white-space:normal;line-height:1.1}}
+html.ios{--nav:56px;--glassbg:color-mix(in srgb,var(--bg) 74%,transparent);--glassedge:rgba(255,255,255,.7)}
+@media (prefers-color-scheme:dark){html.ios{--glassedge:rgba(255,241,249,.14)}}
+html.ios body{font-size:15.5px;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
+html.ios .top{padding:calc(4px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 6px max(14px,env(safe-area-inset-left));background:var(--glassbg);-webkit-backdrop-filter:blur(22px) saturate(1.8);backdrop-filter:blur(22px) saturate(1.8);border-bottom:.5px solid var(--line)}
+html.ios .brand{--bh:32px;gap:8px;align-items:center}
+html.ios .brandtxt{height:auto;padding:0;justify-content:center}
+html.ios .brandname{font-size:1.12rem}
+html.ios .brandhandle{display:none}
+html.ios .topright{gap:6px}
+html.ios .moodbtn,html.ios .alertbtn{width:38px;height:38px;min-height:38px;border-width:1.5px}
+html.ios .moodbtn .moodart{width:28px;height:28px}
+html.ios .alertbtn .icon{width:20px;height:20px}
+html.ios .langbtn{min-width:38px;min-height:38px;height:38px;padding:0 10px;font-size:.85rem;gap:4px}
+html.ios .langbtn .icon{width:18px;height:18px}
+html.ios.xmas .top::after{height:3px;bottom:-1px}
+html.ios.xmas .brandsym::after{transform:scale(.72);transform-origin:50% 100%;top:-12px}
+html.ios .tabs{padding:5px max(6px,env(safe-area-inset-right)) calc(2px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));background:var(--glassbg);-webkit-backdrop-filter:blur(24px) saturate(1.8);backdrop-filter:blur(24px) saturate(1.8);border-top:.5px solid var(--line)}
+html.ios .tabs a{min-height:48px;gap:3px;font-size:.66rem;font-weight:700;border-radius:14px;letter-spacing:.01em}
+html.ios .tabs a[aria-current=page]{background:none;color:var(--pink);box-shadow:none}
+html.ios .tabs .icon{width:25px;height:25px}
+html.ios.xmas .tabs::before{top:-9px;height:10px;opacity:.85}
+html.ios main{padding-top:6px}
+html.ios h1{font-size:2rem;line-height:1.08;margin:.35rem 0 .6rem}
+html.ios main>p.muted,html.ios .panel>p.muted,html.ios .swhelp{font-size:.88rem;line-height:1.38}
+html.ios .panel{border-radius:22px;padding:16px;margin:12px 0;border-color:var(--glassedge);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 6px 22px rgba(120,40,110,.08)}
+html.ios button,html.ios .btn{min-height:44px}
+html.ios .primary.big{min-height:52px;font-size:1.05rem}
+html.ios .check{flex-direction:row-reverse;justify-content:space-between;align-items:center;gap:14px;min-height:44px;padding:6px 0}
+html.ios .check input[type=checkbox]{appearance:none;-webkit-appearance:none;width:51px;height:31px;flex:none;border-radius:999px;background:rgba(120,40,110,.18);border:0;position:relative;cursor:pointer;transition:background .2s}
+html.ios .check input[type=checkbox]::before{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.22);transition:transform .2s cubic-bezier(.3,1.3,.5,1)}
+html.ios .check input[type=checkbox]:checked{background:var(--pink)}
+html.ios .check input[type=checkbox]:checked::before{transform:translateX(20px)}
+html.ios .check input[type=checkbox]:disabled{opacity:.45}
+html.ios .check input[type=checkbox]:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+html.ios .mutualtoggle input[type=checkbox]{width:44px;height:26px;border:0;background:rgba(120,40,110,.18)}
+html.ios .mutualtoggle input[type=checkbox]::before{top:2px;left:2px;width:22px;height:22px;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.2)}
+html.ios .mutualtoggle input[type=checkbox]:checked::before{transform:translateX(18px)}
+html.ios.home,html.ios.home body{height:100%;overflow:hidden;overscroll-behavior:none}
+html.ios.home main.deckpage{padding-bottom:0}
+html.ios .deck{gap:10px}
+html.ios .deck .help{display:none}
+html.ios .deckbar{margin:2px 0 0;gap:6px}
+html.ios .deckbar .mutualtoggle{min-height:44px;border-radius:999px;padding:4px 12px;border-color:var(--glassedge);background:var(--glassbg)}
+html.ios .deckbar .restorebtn{flex:none;width:44px;min-width:44px;min-height:44px;padding:0;border-color:var(--glassedge);background:var(--glassbg)}
+html.ios .deckbar .restorebtn span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+html.ios .moodstrip{gap:8px;padding:2px 2px 2px}
+html.ios .stripitem{width:44px;height:44px}
+html.ios .stripmood{width:22px;height:22px;right:-4px;bottom:-4px}
+html.ios .stripmood .moodart{width:20px;height:20px}
+html.ios .stripgames{height:44px;min-width:76px;padding:0 14px;font-size:12px}
+html.ios .iempty{border-radius:32px;background:var(--glassbg);border:1px solid var(--glassedge);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 10px 30px rgba(120,40,110,.12)}
+html.ios .iempty h2{margin:4px 0 6px;font-size:1.25rem}
+html.ios .iempty .primary{min-width:180px}
+html.ios .addhob{min-height:40px;font-size:.85rem}
+html.ios .actions-bar .round{width:58px;height:58px}
+html.ios .actions-bar .round.big{width:68px;height:68px}
+html.ios.sheetopen,html.ios.sheetopen body{overflow:hidden}
+.isheet-wrap{position:fixed;inset:0;z-index:60;display:flex;align-items:flex-end;justify-content:center;background:rgba(30,6,40,.4);animation:ifade .22s ease-out}
+.isheet{position:relative;width:100%;max-width:640px;max-height:calc(100dvh - env(safe-area-inset-top) - 18px);display:flex;flex-direction:column;background:var(--bg);border-radius:28px 28px 0 0;border:1px solid var(--glassedge,var(--line));border-bottom:0;box-shadow:0 -12px 40px rgba(23,10,46,.28);outline:none;animation:iup .3s cubic-bezier(.2,.9,.3,1)}
+.isheet.full{height:calc(100dvh - env(safe-area-inset-top) - 10px)}
+.isheet:has(.fs){animation:none}
+.isheet-head{position:relative;display:flex;align-items:center;justify-content:center;min-height:54px;padding:16px 60px 6px;flex:none}
+.isheet-head h2{margin:0;font-size:1.05rem;font-weight:800;text-align:center}
+.isheet .grab{position:absolute;top:7px;left:50%;width:38px;height:5px;margin-left:-19px;border-radius:3px;background:var(--line)}
+.isheet .iclose{position:absolute;right:12px;top:12px;width:34px;height:34px;min-height:34px;padding:0;border:0;border-radius:50%;background:rgba(120,40,110,.12);color:var(--ink)}
+.isheet .iclose .icon{width:16px;height:16px}
+.isheet-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:4px max(16px,env(safe-area-inset-right)) calc(22px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.isheet-body .g-bar{margin-top:2px}
+@keyframes iup{from{transform:translateY(100%)}}
+@keyframes ifade{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.isheet,.isheet-wrap{animation:none}}
+html.ios:has(.ilanding) .top .brand{visibility:hidden}
+.ilanding{min-height:calc(100dvh - 60px - env(safe-area-inset-top));display:flex;flex-direction:column;justify-content:center;gap:22px;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+html.ios .ilanding{padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+.ihero{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:16px}
+.ihero h1{margin:0;font-size:clamp(1.75rem,7.6vw,2.35rem);max-width:13ch;line-height:1.06}
+.iform{position:relative;display:flex;flex-direction:column;gap:12px;padding:16px;border-radius:26px;background:var(--glassbg,var(--panel));-webkit-backdrop-filter:blur(18px) saturate(1.6);backdrop-filter:blur(18px) saturate(1.6);border:1px solid var(--glassedge,var(--line));box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 14px 34px rgba(120,40,110,.14)}
+.iform input{width:100%;box-sizing:border-box;min-height:54px;padding:0 18px;border-radius:16px;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 70%,#fff);font-size:17px;color:var(--ink)}
+.iform input:focus-visible{outline:3px solid var(--pink);outline-offset:1px}
+.iform.dev{flex-direction:row;padding:10px}.iform.dev input{min-height:44px;font-size:15px}
+.iform .error{margin:0}
+.ilinks{position:relative;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px 20px;font-size:.9rem}
+.ilinks a{color:var(--muted);font-weight:600}
+.ilinks .glassbtn{min-height:40px;padding:0 18px;font-size:.9rem}
+.isheet .steps{margin:8px 0 18px}
+.isheet .facts{margin:0 0 12px}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){html.ios .top,html.ios .tabs,.iform{background:var(--bg)}}
+@media (prefers-reduced-transparency:reduce){html.ios .top,html.ios .tabs,.iform{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@media (max-height:700px){.ilanding{gap:16px}.ihero{gap:10px}.ihero svg{width:72px;height:72px}}
