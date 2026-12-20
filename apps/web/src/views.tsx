@@ -113,7 +113,22 @@ export const MutualToggle = ({ on, disabled, onChange }: { on: boolean; disabled
 
 export const NearToggle = ({ on, disabled, onChange }: { on: boolean; disabled?: boolean; onChange: (v: boolean) => void }) => {
   const { t } = useApp()
-  return <label className="mutualtoggle"><input type="checkbox" role="switch" checked={on} disabled={disabled} onChange={e => onChange(e.target.checked)} /><span>{t('nearOnly')}</span></label>
+  const box = useRef<HTMLLabelElement>(null)
+  useLayoutEffect(() => {
+    const el = box.current
+    if (!el) return
+    const fit = () => {
+      el.removeAttribute('data-short')
+      const tx = el.querySelector('span')
+      if (tx && tx.scrollWidth > tx.clientWidth + 1) el.setAttribute('data-short', '1')
+    }
+    fit()
+    const ro = new ResizeObserver(fit)
+    ro.observe(el)
+    void document.fonts?.ready.then(fit)
+    return () => ro.disconnect()
+  }, [])
+  return <label ref={box} className="mutualtoggle"><input type="checkbox" role="switch" aria-label={t('nearOnly')} checked={on} disabled={disabled} onChange={e => onChange(e.target.checked)} /><span>{t('nearOnly')}</span></label>
 }
 
 export function CodePicker({ title, hint, options, value, max, kind, onChange }: { title: string; hint: string; options: string[]; value: string[]; max: number; kind: 'region' | 'language'; onChange: (v: string[]) => void }) {

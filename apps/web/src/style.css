@@ -1256,3 +1256,6 @@ html.ios .deckbar .mutualtoggle input[type=checkbox]:checked::before{transform:t
 html.ios .deckbar .restorebtn{width:38px;min-width:38px;flex:none}
 html.ios .deckbar .stripgames{padding:0 7px;font-size:10px}
 }
+
+.deckbar .mutualtoggle span{white-space:nowrap;overflow:hidden;min-width:0;overflow-wrap:normal;hyphens:none}
+.deckbar .mutualtoggle[data-short] span{display:none}

@@ -4,7 +4,7 @@ Mutual uses a simple `0.N` version number that increases with each deployment. T
 
 ## 0.74 (2026-12-20)
 
-El botón JUEGOS pasa a la fila de «Mi entorno», el último por la derecha. «Mi entorno» ya no ocupa tanto: la franja de mutuals solo aparece si hay estados, y en pantallas estrechas los controles de la fila se compactan.
+El botón JUEGOS pasa a la fila de «Mi entorno», el último por la derecha. «Mi entorno» ya no ocupa tanto: la franja de mutuals solo aparece si hay estados, y en pantallas estrechas los controles de la fila se compactan. Criterio general: si un texto no cabe, desaparece (el interruptor se queda sin etiqueta) en lugar de partirse en varias líneas.
 
 ## 0.73 (2026-12-20)
 
