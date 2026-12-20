@@ -1,4 +1,5 @@
 import { reducedMotion, storage } from './app.tsx'
+import { haptic, type HapticKind } from './native.ts'
 
 type Kind = 'mutual' | 'bell' | 'deck' | 'buzz'
 
@@ -117,7 +118,7 @@ export function nudge(a: AudioContext, o: AudioNode, t: number) {
 }
 
 export function buzz() {
-  try { if (unlocked && !reducedMotion() && 'vibrate' in navigator) navigator.vibrate([70, 45, 70, 45, 70]) } catch {}
+  if (unlocked && !reducedMotion()) haptic('warning')
   withAudio(a => { try { nudge(a, bus(a), a.currentTime) } catch {} })
 }
 
@@ -133,8 +134,13 @@ export function playMood(id: string) {
 }
 
 const PENTA = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.7, 1318.5, 1568, 1760, 2093, 2349.3]
+const feel = (k: HapticKind) => { if (!reducedMotion()) haptic(k) }
+const GAME_FEEL: Partial<Record<GameSound, HapticKind>> = { merge: 'light', win: 'success', best: 'success', over: 'error', magic: 'medium' }
+const PCH_FEEL: Partial<Record<PchSound, HapticKind>> = { roll: 'light', exit: 'medium', capture: 'heavy', home: 'medium', goal: 'success', bonus: 'medium', six: 'medium', penalty: 'warning', pick: 'selection', nomove: 'warning', win: 'success', lose: 'error' }
+const TOPO_FEEL: Partial<Record<TopoSound, HapticKind>> = { ask: 'light', yes: 'selection', no: 'selection', flip: 'light', pick: 'selection', right: 'success', wrong: 'warning', win: 'success', lose: 'error', draw: 'medium', ryes: 'light', rno: 'light', rright: 'medium' }
 export type GameSound = 'slide' | 'merge' | 'win' | 'over' | 'best' | 'undo' | 'new' | 'magic'
 export function playGame(kind: GameSound, level = 0) {
+  const hk = GAME_FEEL[kind]; if (hk) feel(kind === 'merge' && level >= 4 ? 'medium' : hk)
   withAudio(a => {
     try {
       const o = bus(a), t = a.currentTime + 0.01
@@ -167,6 +173,7 @@ const noise = (a: AudioContext, o: AudioNode, at: number, dur: number, f: number
   n.connect(bp); bp.connect(g); g.connect(o); n.start(at)
 }
 export function playParchis(kind: PchSound, who = 0, n = 0) {
+  const hk = PCH_FEEL[kind]; if (hk && (who === 0 || kind === 'capture' || kind === 'win' || kind === 'lose')) feel(hk)
   withAudio(a => {
     try {
       const o = bus(a), t = a.currentTime + 0.01
@@ -202,6 +209,7 @@ export function playParchis(kind: PchSound, who = 0, n = 0) {
 export type TopoSound = 'ask' | 'yes' | 'no' | 'flip' | 'pick' | 'right' | 'wrong' | 'win' | 'lose' | 'draw' | 'ryes' | 'rno' | 'rright' | 'rwrong' | 'rmiss'
 const rivalBell = (a: AudioContext, o: AudioNode, t: number) => { tone(a, o, 'sine', 1174.66, 1174.66, t, 0.22, 0.07); tone(a, o, 'sine', 880, 880, t + 0.1, 0.3, 0.07) }
 export function playTopo(kind: TopoSound, n = 0) {
+  const hk = TOPO_FEEL[kind]; if (hk) feel(hk)
   withAudio(a => {
     try {
       const o = bus(a), t = a.currentTime + 0.01

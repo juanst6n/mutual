@@ -32,6 +32,7 @@ export const gl: Record<Key, string> = {
   pchMascot: "A túa mascota",
   pchMascotDef: "Ficha de equipo",
   pchAuto: "Xogar en automático",
+  pushInApp: "Dentro da app, os avisos vense como un número na icona. As notificacións fóra da app chegarán nunha versión posterior.",
   openInMutual: "Abrir en Mutual",
   dmPinned: "Mensaxe fixada",
   dmPin: "Fixar",

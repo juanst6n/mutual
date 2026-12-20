@@ -2,6 +2,10 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.63 (2026-12-20)
+
+Puente con la app de iOS: háptica en Parchís, Topo y 2048 (con `window.MutualNative` en la app y `navigator.vibrate` en la web, respetando el movimiento reducido), contador de avisos en el icono de la app y, dentro de la app, el ajuste de avisos explica que las notificaciones fuera de la app llegarán más adelante en lugar de ofrecer el Web Push, que no funciona allí.
+
 ## 0.62 (2026-12-20)
 
 - Full-screen button in Parchís, Topo and 2048. Parchís: with doubles only one piece of a barrier may move; pieces keep their look while moving; softer camera; more board space; pick your mascot among all moods; monospace numbers on piece choices; online, a seat idle for 20 seconds plays on automatic until its owner turns the auto icon off. Cards: mood button at the top right, connection type next to the name, proposals on one line, scroll no longer over the rounded corners. Messages show active links (new window); group admins can pin a message (kept in Mutual); optional notice to the «Juega con mutuals» group or by Bluesky before a game; pending games listed under Games; accepting an invitation sends a push that opens the game.

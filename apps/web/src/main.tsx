@@ -15,6 +15,7 @@ import { LOCALES, LOCALE_NAMES, type Key } from '../../../packages/i18n/index.ts
 import { newsUnread } from '../../../packages/core/news.ts'
 import type { Page } from '../../../packages/i18n/legal.ts'
 import { initSound, playMood, playSound } from './sound.ts'
+import { setBadge } from './native.ts'
 import { lockDisable, lockEnabled, lockRelockMs, lockVerify } from './lock.ts'
 import './style.css'
 
@@ -121,8 +122,8 @@ function Shell() {
     return () => removeEventListener('hashchange', f)
   }, [])
   useEffect(() => {
-    if (!me?.profile) { setUnread(0); return }
-    api<{ unread: number }>('alerts/count').then(r => { const n = r.unread + newsUnread(Number(storage.get('newsSeen')) || null) + (me.window.open && !me.window.renewed && storage.get('renewSeen') !== madridYm() ? 1 : 0); if (prevUnread.current !== null && n > prevUnread.current) playSound('bell'); prevUnread.current = n; setUnread(n) }).catch(() => {})
+    if (!me?.profile) { setUnread(0); setBadge(0); return }
+    api<{ unread: number }>('alerts/count').then(r => { const n = r.unread + newsUnread(Number(storage.get('newsSeen')) || null) + (me.window.open && !me.window.renewed && storage.get('renewSeen') !== madridYm() ? 1 : 0); if (prevUnread.current !== null && n > prevUnread.current) playSound('bell'); prevUnread.current = n; setBadge(n); setUnread(n) }).catch(() => {})
   }, [me?.did, !!me?.profile, hash, bump, me?.window?.open, me?.window?.renewed])
   useEffect(() => {
     if (!me?.profile) { setDot(false); return }

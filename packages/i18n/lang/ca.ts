@@ -32,6 +32,7 @@ export const ca: Record<Key, string> = {
   pchMascot: "La teva mascota",
   pchMascotDef: "Fitxa d'equip",
   pchAuto: "Jugar en automàtic",
+  pushInApp: "Dins l'app, els avisos es veuen com un número a la icona. Les notificacions fora de l'app arribaran en una versió posterior.",
   openInMutual: "Obrir a Mutual",
   dmPinned: "Missatge fixat",
   dmPin: "Fixar",

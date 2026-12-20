@@ -32,6 +32,7 @@ export const de: Record<Key, string> = {
   pchMascot: "Dein Maskottchen",
   pchMascotDef: "Teamfigur",
   pchAuto: "Automatisch spielen",
+  pushInApp: "In der App erscheinen Hinweise als Zahl am Symbol. Benachrichtigungen außerhalb der App folgen in einer späteren Version.",
   openInMutual: "In Mutual öffnen",
   dmPinned: "Angeheftete Nachricht",
   dmPin: "Anheften",

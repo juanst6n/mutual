@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { inApp } from './native.ts'
 import { createPortal } from 'react-dom'
 import { SwipeRow } from './swipe.tsx'
 import { COUNTRIES, LANGS, MAX_LANGS, MAX_PREF_COUNTRIES, displayName } from '../../../packages/core/geo.ts'
@@ -1292,13 +1293,13 @@ export function Settings() {
       <section className="panel">
         <h2>{t('push')}</h2>
         <p className="muted">{t('pushText')}</p>
-        <div className="row">
+        {inApp() ? <p className="muted">{t('pushInApp')}</p> : <div className="row">
           <button disabled={busy || (!p.push && !config.vapid)} onClick={() => togglePush(!p.push)}>{p.push ? t('pushOff') : t('pushOn')}</button>
           {p.push && <button className="ghost" disabled={busy} onClick={() => act(async () => {
             setMsg(t('pushTesting'))
             try { const r = await testPush(); setMsg(r.result === 'ok' ? t('pushTestOk') : r.result === 'gone' ? t('pushTestGone') : t('pushTestFail', { status: r.status || '-', service: r.service })); if (r.result === 'gone') await reload() } catch (e) { setMsg(''); throw e }
           })}>{t('pushTest')}</button>}
-        </div>
+        </div>}
         {p.push && <fieldset className="pushmode"><legend>{t('pushMode')}</legend>
           {(['instant', 'grouped'] as const).map(m => <label className="check" key={m}><input type="radio" name="pushmode" disabled={busy} checked={p.pushMode === m} onChange={() => act(async () => { await api('push/mode', 'PUT', { mode: m }); await reload(); setMsg(t('pushModeSaved')) })} /><span>{m === 'instant' ? t('pushInstant') : t('pushGrouped')}</span></label>)}
           {p.pushMode === 'grouped' && <p className="muted small">{t('pushGroupedHint')}</p>}
