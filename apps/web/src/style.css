@@ -1144,7 +1144,7 @@ html.fsgame{overflow:hidden}html.fsgame .tabbar,html.fsgame header.top{visibilit
 html.ios{--nav:56px;--glassbg:color-mix(in srgb,var(--bg) 74%,transparent);--glassedge:rgba(255,255,255,.7)}
 @media (prefers-color-scheme:dark){html.ios{--glassedge:rgba(255,241,249,.14)}}
 html.ios body{font-size:15.5px;-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
-html.ios .top{padding:calc(4px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 6px max(14px,env(safe-area-inset-left));background:var(--glassbg);-webkit-backdrop-filter:blur(22px) saturate(1.8);backdrop-filter:blur(22px) saturate(1.8);border-bottom:.5px solid var(--line)}
+html.ios header.top{padding:calc(4px + env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) 6px max(14px,env(safe-area-inset-left));background:var(--glassbg);-webkit-backdrop-filter:blur(22px) saturate(1.8);backdrop-filter:blur(22px) saturate(1.8);border-bottom:.5px solid var(--line)}
 html.ios .brand{--bh:32px;gap:8px;align-items:center}
 html.ios .brandtxt{height:auto;padding:0;justify-content:center}
 html.ios .brandname{font-size:1.12rem}
@@ -1155,7 +1155,7 @@ html.ios .moodbtn .moodart{width:28px;height:28px}
 html.ios .alertbtn .icon{width:20px;height:20px}
 html.ios .langbtn{min-width:38px;min-height:38px;height:38px;padding:0 10px;font-size:.85rem;gap:4px}
 html.ios .langbtn .icon{width:18px;height:18px}
-html.ios.xmas .top::after{height:3px;bottom:-1px}
+html.ios.xmas header.top::after{height:3px;bottom:-1px}
 html.ios.xmas .brandsym::after{transform:scale(.72);transform-origin:50% 100%;top:-12px}
 html.ios .tabs{padding:5px max(6px,env(safe-area-inset-right)) calc(2px + env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left));background:var(--glassbg);-webkit-backdrop-filter:blur(24px) saturate(1.8);backdrop-filter:blur(24px) saturate(1.8);border-top:.5px solid var(--line)}
 html.ios .tabs a{min-height:48px;gap:3px;font-size:.66rem;font-weight:700;border-radius:14px;letter-spacing:.01em}
@@ -1212,7 +1212,7 @@ html.ios.sheetopen,html.ios.sheetopen body{overflow:hidden}
 @keyframes iup{from{transform:translateY(100%)}}
 @keyframes ifade{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){.isheet,.isheet-wrap{animation:none}}
-html.ios:has(.ilanding) .top .brand{visibility:hidden}
+html.ios:has(.ilanding) header.top .brand{visibility:hidden}
 .ilanding{min-height:calc(100dvh - 60px - env(safe-area-inset-top));display:flex;flex-direction:column;justify-content:center;gap:22px;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
 html.ios .ilanding{padding-bottom:calc(20px + env(safe-area-inset-bottom))}
 .ihero{position:relative;display:flex;flex-direction:column;align-items:center;text-align:center;gap:16px}
@@ -1227,6 +1227,6 @@ html.ios .ilanding{padding-bottom:calc(20px + env(safe-area-inset-bottom))}
 .ilinks .glassbtn{min-height:40px;padding:0 18px;font-size:.9rem}
 .isheet .steps{margin:8px 0 18px}
 .isheet .facts{margin:0 0 12px}
-@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){html.ios .top,html.ios .tabs,.iform{background:var(--bg)}}
-@media (prefers-reduced-transparency:reduce){html.ios .top,html.ios .tabs,.iform{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){html.ios header.top,html.ios .tabs,.iform{background:var(--bg)}}
+@media (prefers-reduced-transparency:reduce){html.ios header.top,html.ios .tabs,.iform{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media (max-height:700px){.ilanding{gap:16px}.ihero{gap:10px}.ihero svg{width:72px;height:72px}}

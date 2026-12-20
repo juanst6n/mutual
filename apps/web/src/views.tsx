@@ -978,7 +978,7 @@ export function Deck({ onMatch }: { onMatch: (did: string) => void }) {
     } catch (e) {
       if (e instanceof ApiError && e.code === 'offline') setState('offline')
       else if (e instanceof ApiError && e.code === 'graph_unavailable') setState('failed')
-      else { say(e); setState('empty') }
+      else { say(e); setState('failed') }
     } finally { busyRef.current = false }
   }
   useEffect(() => { load() }, [])
@@ -1008,6 +1008,8 @@ export function Deck({ onMatch }: { onMatch: (did: string) => void }) {
   }, [])
   const view = useMemo(() => cards.slice(0, 2), [cards])
   const idle = state === 'empty' && !cards.length
+  const autoG = useRef(false)
+  useEffect(() => { if (ios && idle && !autoG.current) { autoG.current = true; setGSheet(true) } }, [idle])
   const deckRef = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     const deck = deckRef.current
@@ -1061,7 +1063,7 @@ export function Deck({ onMatch }: { onMatch: (did: string) => void }) {
       {!ios && (idle || gamesOpen) && <Games />}
       {ios && gSheet && <ISheet full title={t('gamesLabel')} onClose={() => setGSheet(false)}><Games /></ISheet>}
       {(!idle || ios) && <div className="stack">
-        {ios && idle && <div className="empty iempty"><Shuffle /><h2>{t('deckEmpty')}</h2><button type="button" className="primary" onClick={() => setGSheet(true)}>{t('gamesLabel')}</button></div>}
+        {ios && idle && <div className="empty iempty"><h2>{t('deckEmpty')}</h2><button type="button" className="primary" onClick={() => setGSheet(true)}>{t('gamesLabel')}</button></div>}
         {view.slice().reverse().map(c => <Card key={c.cid} card={c} top={c === view[0]} onDecide={decide} fling={fling} onProfile={setProf} onHobbies={setHob} onBlock={blockCard} />)}
         {state === 'loading' && !cards.length && <div className="empty"><Shuffle /><p>{t('loading')}</p></div>}
         {state === 'limit' && <div className="empty"><h2>{t('dailyLimit')}</h2></div>}
