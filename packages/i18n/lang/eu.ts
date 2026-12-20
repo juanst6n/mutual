@@ -33,6 +33,7 @@ export const eu: Record<Key, string> = {
   pchMascotDef: "Taldeko fitxa",
   pchAuto: "Automatikoki jolastu",
   pushInApp: "Aplikazioaren barruan, abisuak ikonoan zenbaki gisa ageri dira. Aplikaziotik kanpoko jakinarazpenak geroko bertsio batean iritsiko dira.",
+  gamesBtn: "JOKOAK",
   openInMutual: "Ireki Mutualen",
   dmPinned: "Finkatutako mezua",
   dmPin: "Finkatu",

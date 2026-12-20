@@ -33,6 +33,7 @@ export const it: Record<Key, string> = {
   pchMascotDef: "Pedina di squadra",
   pchAuto: "Gioca in automatico",
   pushInApp: "Dentro l'app, gli avvisi appaiono come un numero sull'icona. Le notifiche fuori dall'app arriveranno in una versione successiva.",
+  gamesBtn: "GIOCHI",
   openInMutual: "Apri in Mutual",
   dmPinned: "Messaggio fissato",
   dmPin: "Fissa",

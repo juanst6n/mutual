@@ -815,7 +815,7 @@ function Card({ card, top, onDecide, fling, onProfile, onHobbies, onBlock }: { c
   )
 }
 
-function MoodStrip() {
+function MoodStrip({ onGames, gamesOpen }: { onGames: () => void; gamesOpen: boolean }) {
   const { t } = useApp()
   const [list, setList] = useState<any[]>([])
   const [names, setNames] = useState<Record<string, { name: string; avatar?: string }>>({})
@@ -833,10 +833,10 @@ function MoodStrip() {
     }).catch(() => {})
     return () => { ok = false }
   }, [])
-  if (!list.length) return null
   return (
     <>
     <div className="moodstrip" role="list" aria-label={t('moodStrip')}>
+      <button type="button" role="listitem" className="stripgames" aria-pressed={gamesOpen} onClick={onGames}>{t('gamesBtn')}</button>
       {list.map(m => {
         const n = names[m.did]
         return (
@@ -898,6 +898,7 @@ export function Deck({ onMatch }: { onMatch: (did: string) => void }) {
   const { t, say, me, reload, config } = useApp()
   const [cards, setCards] = useState<any[]>([])
   const [state, setState] = useState<'loading' | 'ready' | 'empty' | 'limit' | 'offline' | 'failed'>('loading')
+  const [gamesOpen, setGamesOpen] = useState(false)
   const busyRef = useRef(false)
   const fling = useRef<Fling['current']>(null) as Fling
   const ym = madridYm()
@@ -1006,10 +1007,8 @@ export function Deck({ onMatch }: { onMatch: (did: string) => void }) {
         <button type="button" className="restorebtn deckbtn" aria-label={t('deckRefresh')} title={t('deckRefresh')} disabled={state === 'loading'} onClick={() => load()}><Icon name="renew" /><span>{t('tabDeck')}</span></button>
         <button type="button" className="restorebtn" aria-label={t('restoreCards')} title={t('restoreCards')} disabled={state === 'loading'} onClick={() => { discards.current = new Set(); saveDiscards(); load() }}><Icon name="back" /><span>{t('restoreShort')}</span></button>
       </div>
-      <MoodStrip />
-      {idle && <>
-        <Games />
-      </>}
+      <MoodStrip gamesOpen={idle || gamesOpen} onGames={() => { if (idle) { document.querySelector('.g-bar')?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' }) } else { setGamesOpen(o => !o); if (!gamesOpen) setTimeout(() => document.querySelector('.g-bar')?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' }), 80) } }} />
+      {(idle || gamesOpen) && <Games />}
       {!idle && <div className="stack">
         {view.slice().reverse().map(c => <Card key={c.cid} card={c} top={c === view[0]} onDecide={decide} fling={fling} onProfile={setProf} onHobbies={setHob} onBlock={blockCard} />)}
         {state === 'loading' && !cards.length && <div className="empty"><Shuffle /><p>{t('loading')}</p></div>}

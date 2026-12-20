@@ -1127,3 +1127,11 @@ html.fsgame{overflow:hidden}html.fsgame .tabbar,html.fsgame header.top{visibilit
 .pch.tp .tp-bar{margin-top:-4px;position:relative;z-index:4}
 .pch.tp{--pb:min(calc(100vw - 28px),400px,max(240px,calc(100dvh - 520px)))}
 .pch.tp.fs{--pb:min(calc(100dvh - 170px - env(safe-area-inset-top) - env(safe-area-inset-bottom)),calc(100vw - 48px),700px)}
+.stripgames{flex:none;position:sticky;left:0;z-index:2;min-width:84px;height:48px;padding:0 16px;border:1px solid rgba(255,255,255,.8);border-radius:24px;font:800 13px/1 "Bricolage Grotesque",system-ui,sans-serif;letter-spacing:.08em;color:var(--ink);background:rgba(255,241,249,.55);-webkit-backdrop-filter:blur(10px) saturate(1.6);backdrop-filter:blur(10px) saturate(1.6);box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -2px 0 rgba(224,54,140,.14),0 4px 14px rgba(23,10,46,.16);cursor:pointer;transition:transform .14s,box-shadow .14s}
+.stripgames:active{transform:scale(.96)}
+.stripgames[aria-pressed="true"]{box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 0 0 2px var(--pink),0 4px 14px rgba(23,10,46,.16)}
+.stripgames:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+@media (prefers-color-scheme:dark){.stripgames{background:rgba(23,10,46,.5);border-color:rgba(255,241,249,.32);color:#fff1f9}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.stripgames{background:#fff1f9}@media (prefers-color-scheme:dark){.stripgames{background:#2a1650}}}
+@media (prefers-reduced-transparency:reduce){.stripgames{background:#fff1f9;-webkit-backdrop-filter:none;backdrop-filter:none}@media (prefers-color-scheme:dark){.stripgames{background:#2a1650}}}
+@media (prefers-reduced-motion:reduce){.stripgames{transition:none}}

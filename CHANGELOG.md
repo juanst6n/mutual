@@ -2,6 +2,10 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.67 (2026-12-20)
+
+Botón JUEGOS de cristal al inicio de la barra de estados, fijo a la izquierda mientras los círculos de los mutuals se deslizan. Lleva a los juegos y los abre también cuando hay cartas en el mazo. La barra se muestra siempre, aunque ningún mutual tenga estado.
+
 ## 0.66 (2026-12-20)
 
 Parchís y Topo caben enteros en el iPhone sin desplazar la página: el marcador de jugadores y los botones se solapan con los bordes del tablero, los cinco botones (con pantalla completa) van en una sola línea junto a los dados, y en Topo los iconos pasan arriba y la barra de preguntas queda libre de la barra inferior. Se elimina la franja de 16 px en pantalla completa. El gorro navideño del logo queda centrado entre los dos círculos.
