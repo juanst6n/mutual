@@ -1,4 +1,5 @@
 import { DAY, HttpError, adminDids, appview, all, baseUrl, body, clock, count, devMode, fail, first, hmac, isLocal, json, limit, num, randomId, run, sha256, stmt, type Env } from './lib.ts'
+import { offensive } from '../../../packages/core/filter.ts'
 import { createSession, currentUser, oauthClient, type Me } from './auth.ts'
 import { pushReady, sendPush, sendPushDetailed, validEndpoint } from './push.ts'
 import { relatedDids, verifyCandidates } from './graph.ts'
@@ -532,6 +533,18 @@ route('POST', '/api/report', async ({ env, req, me, now }) => {
   return ok()
 })
 
+async function autoFlag(env: Env, now: number, clubId: string, where: string, text: unknown) {
+  try {
+    if (!offensive(text)) return
+    const detail = `Aviso automático: ${where} coincide con la lista de términos ofensivos`
+    const dup = await first<{ id: string }>(env.DB, "SELECT id FROM reports WHERE reported_did=? AND detail=? AND status='open'", 'club:' + clubId, detail)
+    if (dup) return
+    const rid = randomId(8)
+    await run(env.DB, 'INSERT INTO reports(id,reported_did,reason,detail,created_at,reporter_did) VALUES(?,?,?,?,?,NULL)', rid, 'club:' + clubId, 'otro', detail, now)
+    await notifyAdmins(env, now, 'report', rid)
+  } catch { console.log('autoflag_failed') }
+}
+
 async function notifyAdmins(env: Env, now: number, kind: 'report' = 'report', ref: string | null = null) {
   const adm = await adminDids(env)
   for (const did of adm) await addAlert(env, did, kind, now, ref)
@@ -710,6 +723,7 @@ route('POST', '/api/clubs', async ({ env, req, me, now }) => {
     stmt(env.DB, 'INSERT INTO clubs(id,name,hobby,mode,city,mascot,mod_did,convo_id,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)', id, name, hobby, mode, city, mascot, me.did, convo, 'active', now, now),
     stmt(env.DB, 'INSERT INTO club_members(club_id,did,role,joined_at,invited_by) VALUES(?,?,?,?,NULL)', id, me.did, 'mod', now)
   ])
+  await autoFlag(env, now, id, 'el nombre del club', name)
   return json({ id })
 })
 
@@ -886,6 +900,7 @@ route('PUT', '/api/clubs/:id/pin', async ({ env, req, me, p, now }) => {
   if (raw !== null && raw !== undefined && typeof raw !== 'string') fail(400, 'bad_request')
   const text = typeof raw === 'string' ? raw.trim().slice(0, 500) : ''
   await run(env.DB, 'UPDATE clubs SET pin=?,updated_at=? WHERE id=?', text || null, now, c.id)
+  await autoFlag(env, now, c.id, 'el mensaje fijado', text)
   return ok()
 })
 
@@ -907,6 +922,7 @@ route('POST', '/api/clubs/:id/props', async ({ env, req, me, p, now }) => {
   await limit(env, 'clubprop:' + me.did, 20, DAY)
   const id = randomId(9)
   await env.DB.batch([stmt(env.DB, 'INSERT INTO club_props(id,club_id,did,title,day,created_at) VALUES(?,?,?,?,?,?)', id, c.id, me.did, title, day, now), stmt(env.DB, 'INSERT INTO club_rsvps(prop_id,did) VALUES(?,?)', id, me.did)])
+  await autoFlag(env, now, c.id, 'el título de una propuesta', title)
   return json({ id })
 })
 

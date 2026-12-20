@@ -2,6 +2,10 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.64 (2026-12-20)
+
+Moderación (guía 1.2 de Apple): los textos de los clubes (nombre, mensaje fijado, título de propuesta) pasan por un aviso automático a moderación cuando coinciden con una lista de términos ofensivos, sin retirar nada por sí solo, y los textos legales recogen la revisión de denuncias en 24 horas como máximo y la tolerancia cero con el contenido ofensivo. LEGAL_VERSION no cambia.
+
 ## 0.63 (2026-12-20)
 
 Puente con la app de iOS: háptica en Parchís, Topo y 2048 (con `window.MutualNative` en la app y `navigator.vibrate` en la web, respetando el movimiento reducido), contador de avisos en el icono de la app y, dentro de la app, el ajuste de avisos explica que las notificaciones fuera de la app llegarán más adelante en lugar de ofrecer el Web Push, que no funciona allí.
