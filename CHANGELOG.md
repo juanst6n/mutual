@@ -2,6 +2,10 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.66 (2026-12-20)
+
+Parchís y Topo caben enteros en el iPhone sin desplazar la página: el marcador de jugadores y los botones se solapan con los bordes del tablero, los cinco botones (con pantalla completa) van en una sola línea junto a los dados, y en Topo los iconos pasan arriba y la barra de preguntas queda libre de la barra inferior. Se elimina la franja de 16 px en pantalla completa. El gorro navideño del logo queda centrado entre los dos círculos.
+
 ## 0.65 (2026-12-20)
 
 Novedad dentro de la app que resume lo nuevo de las versiones 0.62 a 0.64 (pantalla completa, mascota y modo automático en Parchís, mensaje fijado en clubes, enlaces activos, avisos de partidas), en los ocho idiomas.
