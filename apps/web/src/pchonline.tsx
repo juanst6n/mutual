@@ -161,6 +161,7 @@ function List() {
   return (
     <main className="pchpage">
       <h1>{t('gamesMutual')}</h1>
+      <p className="pch-solo"><button type="button" className="primary" onClick={() => setPlay(true)}>{t('btnMutuals')}</button><a className="btn glassbtn" href="#/" onClick={() => { try { localStorage.setItem('gameTab', 'parchis') } catch {} }}>{t('btnMachines')}</a><a className="btn glassbtn" href="#/">{t('btnBackGames')}</a></p>
       {list === null && <p className="muted" role="status">{t('loading')}</p>}
       {list && !list.length && tpN === 0 && <p className="muted">{t('pchNone')}</p>}
       {!!list?.length && <h2 className="pch-h">{t('pchTitle')}</h2>}
@@ -169,7 +170,6 @@ function List() {
       {!!wait.length && <section><h2>{t('pchOngoing')}</h2><ul>{wait.map(g => row(g))}</ul></section>}
       {!!done.length && <section><h2>{t('pchFinished')}</h2><ul>{done.map(g => row(g))}</ul></section>}
       <Suspense fallback={null}><TopoSection /></Suspense>
-      <p className="pch-solo"><button type="button" className="primary" onClick={() => setPlay(true)}>{t('playMutuals')}</button><a className="btn ghost" href="#/" onClick={() => { try { localStorage.setItem('gameTab', 'parchis') } catch {} }}>{t('pchSolo')}</a></p>
       {play && <PlaySheet onClose={() => { setPlay(false); void load() }} />}
     </main>
   )

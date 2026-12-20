@@ -2,6 +2,10 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.68 (2026-12-20)
+
+En Partidas con mutuals, los tres botones (Con mutuals, Con máquinas, Atrás) van en una sola línea al principio de la página. Atrás vuelve a los juegos; Con máquinas y Atrás son de cristal. Traducido a los ocho idiomas.
+
 ## 0.67 (2026-12-20)
 
 Botón JUEGOS de cristal al inicio de la barra de estados, fijo a la izquierda mientras los círculos de los mutuals se deslizan. Lleva a los juegos y los abre también cuando hay cartas en el mazo. La barra se muestra siempre, aunque ningún mutual tenga estado.
