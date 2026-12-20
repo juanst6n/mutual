@@ -3,7 +3,8 @@ import { Xmas, isXmas } from './xmas.tsx'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import { iosShell } from './native.ts'
-import { api, ApiError, appviewRef, C, Icon, Logo, madridYm, pickedKey, storage, translator, useApp, useLocale, clubConvos } from './app.tsx'
+import { api, ApiError, appviewRef, C, Icon, Logo, madridYm, pickedKey, storage, translator, useApp, useLocale, clubConvos, dropNativePush, registerNativePush } from './app.tsx'
+import { canNativePush } from './native.ts'
 import { MoodArt, MoodPlaceholder, Pet, petEnabled, setPetEnabled } from './moods.tsx'
 import { MOOD_IDS, isMood, type MoodId } from '../../../packages/core/moods.ts'
 import { shareOptions } from '../../../packages/core/moodshare.ts'
@@ -51,7 +52,7 @@ function LockScreen({ onOpen }: { onOpen: () => void }) {
       <h1>{t('lockScreenTitle')}</h1>
       <button type="button" className="primary" disabled={busy} onClick={() => go()}>{t('lockUnlock')}</button>
       {fail && <p className="error" role="alert">{t('lockFail')}</p>}
-      <button type="button" className="ghost" onClick={async () => { lockDisable(); try { await api('auth/logout', 'POST') } catch {} location.hash = ''; onOpen(); await reload() }}>{t('lockEscape')}</button>
+      <button type="button" className="ghost" onClick={async () => { lockDisable(); await dropNativePush(); try { await api('auth/logout', 'POST') } catch {} location.hash = ''; onOpen(); await reload() }}>{t('lockEscape')}</button>
     </main>
   )
 }
@@ -61,7 +62,7 @@ function Shell() {
   const t = translator(locale)
   const [hash, setHash] = useState(location.hash)
   const [me, setMe] = useState<any>(undefined)
-  const [config, setConfig] = useState<{ contact: string; vapid: string; dev: boolean; maxSwipes: number; consentVersion?: string }>({ contact: '', vapid: '', dev: false, maxSwipes: 50 })
+  const [config, setConfig] = useState<{ contact: string; vapid: string; apns?: boolean; dev: boolean; maxSwipes: number; consentVersion?: string }>({ contact: '', vapid: '', dev: false, maxSwipes: 50 })
   const [error, setError] = useState(() => new URLSearchParams(location.search).get('error') ?? '')
   const [match, setMatch] = useState<string | null>(null)
   const [bump, setBump] = useState(0)
@@ -73,6 +74,12 @@ function Shell() {
   }, [])
   const [dot, setDot] = useState(false)
   const [unread, setUnread] = useState(0)
+  const pushSynced = useRef('')
+  useEffect(() => {
+    if (pushSynced.current === locale || !me?.profile?.push || !config.apns || !canNativePush()) return
+    pushSynced.current = locale
+    registerNativePush().catch(() => {})
+  }, [me?.profile?.push, config.apns, locale])
   const [dmUnread, setDmUnread] = useState(0)
   const [clubUnread, setClubUnread] = useState(0)
   useEffect(() => {

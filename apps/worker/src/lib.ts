@@ -13,6 +13,10 @@ export interface Env {
   HMAC_SECRET: string
   ATPROTO_CLIENT_PRIVATE_KEY?: string
   VAPID_PRIVATE_JWK?: string
+  APNS_KEY?: string
+  APNS_KEY_ID?: string
+  APNS_TEAM_ID?: string
+  APNS_TOPIC?: string
 }
 
 export const DAY = 86_400_000

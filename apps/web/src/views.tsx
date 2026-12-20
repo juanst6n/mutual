@@ -5,7 +5,7 @@ import { SwipeRow } from './swipe.tsx'
 import { COUNTRIES, LANGS, MAX_LANGS, MAX_PREF_COUNTRIES, displayName } from '../../../packages/core/geo.ts'
 import { NEWS, NEWS_DEFAULT_SEEN, type NewsItem } from '../../../packages/core/news.ts'
 import { canMessage } from '../../../packages/core/chat.ts'
-import { api, clubConvos, ApiError, myChat, fetchPosts, type PostsResult, enablePush, feedbackLinks, FEEDBACK_HANDLE, testPush, fmtDate, followsPage, searchPeople, pickedKey, type Person, BskyMark, Icon, loadGraph, relFor, type Rel, Logo, madridYm, profilesFor, publicProfile, reducedMotion, storage, useAction, useApp } from './app.tsx'
+import { api, clubConvos, ApiError, myChat, fetchPosts, type PostsResult, enablePush, pushSupported, dropNativePush, feedbackLinks, FEEDBACK_HANDLE, testPush, fmtDate, followsPage, searchPeople, pickedKey, type Person, BskyMark, Icon, loadGraph, relFor, type Rel, Logo, madridYm, profilesFor, publicProfile, reducedMotion, storage, useAction, useApp } from './app.tsx'
 import { HOBBIES } from '../../../packages/core/hobbies.ts'
 import { isMood, type MoodId } from '../../../packages/core/moods.ts'
 import { CLUB_GENERAL } from '../../../packages/core/clubs.ts'
@@ -1071,7 +1071,7 @@ export function Deck({ onMatch }: { onMatch: (did: string) => void }) {
     <section className="deck" ref={deckRef} aria-label={t('tabDeck')}>
       {prof && <ProfileSheet card={prof} onClose={() => setProf(null)} />}
       {hob && <HobbySheet card={hob} onClose={() => setHob(null)} />}
-      {pushAsk && !me.profile.push && !!config.vapid && 'PushManager' in window && <div className="pushask"><span>{t('pushAsk')}</span><button className="primary" onClick={async () => { storage.set('pushAsked', '1'); setPushAsk(false); try { await enablePush(config.vapid); await reload() } catch (e) { say(e) } }}>{t('pushOn')}</button><button className="ghost" onClick={() => { storage.set('pushAsked', '1'); setPushAsk(false) }}>{t('later')}</button></div>}
+      {pushAsk && !me.profile.push && pushSupported(config) && <div className="pushask"><span>{t('pushAsk')}</span><button className="primary" onClick={async () => { storage.set('pushAsked', '1'); setPushAsk(false); try { await enablePush(config.vapid, config.apns); await reload() } catch (e) { say(e) } }}>{t('pushOn')}</button><button className="ghost" onClick={() => { storage.set('pushAsked', '1'); setPushAsk(false) }}>{t('later')}</button></div>}
       {!me.profile.hobbies.length && <a className="btn ghost addhob" href="#/settings">{t('addHobbies')}</a>}
       <div className="deckbar">
         <NearToggle on={nearOnly} disabled={state === 'loading'} onChange={v => { setNearOnly(v); storage.set('nearOnly', v ? '1' : '0'); load(v) }} />
@@ -1297,7 +1297,7 @@ export function Settings() {
   const showRenew = me.window.open && !me.window.renewed
   const togglePush = (on: boolean) => act(async () => {
     if (!on) { await api('push', 'DELETE'); try { (await (await navigator.serviceWorker.ready).pushManager.getSubscription())?.unsubscribe() } catch {} await reload(); return }
-    const r = await enablePush(config.vapid)
+    const r = await enablePush(config.vapid, config.apns)
     if (r === 'denied') setMsg(t('pushDenied')); else if (r === 'unavailable') setMsg(t('pushUnavailable'))
     await reload()
   })
@@ -1365,7 +1365,7 @@ export function Settings() {
         <h2>{t('push')}</h2>
         <p className="muted">{t('pushText')}</p>
         {inApp() ? <p className="muted">{t('pushInApp')}</p> : <div className="row">
-          <button disabled={busy || (!p.push && !config.vapid)} onClick={() => togglePush(!p.push)}>{p.push ? t('pushOff') : t('pushOn')}</button>
+          <button disabled={busy || (!p.push && !pushSupported(config))} onClick={() => togglePush(!p.push)}>{p.push ? t('pushOff') : t('pushOn')}</button>
           {p.push && <button className="ghost" disabled={busy} onClick={() => act(async () => {
             setMsg(t('pushTesting'))
             try { const r = await testPush(); setMsg(r.result === 'ok' ? t('pushTestOk') : r.result === 'gone' ? t('pushTestGone') : t('pushTestFail', { status: r.status || '-', service: r.service })); if (r.result === 'gone') await reload() } catch (e) { setMsg(''); throw e }
@@ -1387,7 +1387,7 @@ export function Settings() {
       <section className="panel">
         <div className="row">
           <button disabled={busy} onClick={() => act(async () => { const d = await api('export'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' })); a.download = 'mutual-datos.json'; a.click() })}>{t('export')}</button>
-          <button onClick={() => act(async () => { await api('auth/logout', 'POST'); location.hash = ''; await reload() })}>{t('logout')}</button>
+          <button onClick={() => act(async () => { await dropNativePush(); await api('auth/logout', 'POST'); location.hash = ''; await reload() })}>{t('logout')}</button>
           <a className="btn" href="#/people">{t('peopleCta')}</a>
           {me.admin && <a className="btn" href="#/admin">{t('admin')}</a>}
         </div>

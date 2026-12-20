@@ -3,6 +3,7 @@ import { LOCALES, pickLocale, type Key, type Locale } from '../../../packages/i1
 import { dict, loadLocale, localeReady } from '../../../packages/i18n/web.ts'
 import { pickVias } from '../../../packages/core/deck.ts'
 import { chatSetting, type ChatSetting } from '../../../packages/core/chat.ts'
+import { canNativePush, nativePushToken, nativePushTokenQuiet } from './native.ts'
 
 
 export class ApiError extends Error { constructor(public code: string) { super(code) } }
@@ -16,7 +17,7 @@ export async function api<T = any>(path: string, method = 'GET', body?: unknown)
 }
 
 export type T = (key: Key, vars?: Record<string, string | number>) => string
-export interface Ctx { t: T; locale: Locale; setLocale: (l: Locale) => void; me: any; reload: () => Promise<void>; config: { contact: string; vapid: string; dev: boolean; maxSwipes: number; consentVersion?: string }; say: (e: unknown) => void }
+export interface Ctx { t: T; locale: Locale; setLocale: (l: Locale) => void; me: any; reload: () => Promise<void>; config: { contact: string; vapid: string; apns?: boolean; dev: boolean; maxSwipes: number; consentVersion?: string }; say: (e: unknown) => void }
 export const C = createContext<Ctx>(null!)
 export const useApp = () => useContext(C)
 
@@ -228,7 +229,26 @@ export async function loadGraph(did: string): Promise<Graph> {
   return graph
 }
 
-export async function enablePush(vapid: string): Promise<'on' | 'denied' | 'unavailable'> {
+export const pushSupported = (c: { vapid: string; apns?: boolean }) => (canNativePush() && !!c.apns) || (!!c.vapid && 'PushManager' in window)
+
+export async function registerNativePush(): Promise<'on' | 'denied' | 'unavailable'> {
+  const r = await nativePushToken()
+  if (!r.granted) return 'denied'
+  if (!r.token) return 'unavailable'
+  await api('push/apns', 'PUT', { token: r.token, env: 'production', lang: document.documentElement.lang })
+  return 'on'
+}
+
+export async function dropNativePush(): Promise<void> {
+  try {
+    if (!canNativePush()) return
+    const token = await nativePushTokenQuiet()
+    if (token) await api('push/apns', 'DELETE', { token })
+  } catch {}
+}
+
+export async function enablePush(vapid: string, apns = false): Promise<'on' | 'denied' | 'unavailable'> {
+  if (apns && canNativePush()) return registerNativePush()
   if (!vapid || !('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return 'unavailable'
   if ((await Notification.requestPermission()) !== 'granted') return 'denied'
   const key = Uint8Array.from(atob(vapid.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))

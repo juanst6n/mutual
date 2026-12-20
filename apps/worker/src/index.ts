@@ -1,7 +1,8 @@
 import { DAY, HttpError, adminDids, appview, all, baseUrl, body, clock, count, devMode, fail, first, hmac, isLocal, json, limit, num, randomId, run, sha256, stmt, type Env } from './lib.ts'
 import { offensive } from '../../../packages/core/filter.ts'
 import { createSession, currentUser, oauthClient, type Me } from './auth.ts'
-import { pushReady, sendPush, sendPushDetailed, validEndpoint } from './push.ts'
+import { apnsReady, pushReady, sendApns, sendPushDetailed, validApnsToken, validEndpoint, webPushReady, type ApnsEnv, type PushResult, type PushUrgency } from './push.ts'
+import { pushLang, pushMessage, type PeekInfo } from './pushtext.ts'
 import { relatedDids, verifyCandidates } from './graph.ts'
 import { atlasCity } from './atlas.ts'
 import { pchBlock, pchErase, pchPass, pchPeek, pchPurge, pchRoutes, type PchDeps } from './parchis.ts'
@@ -44,21 +45,50 @@ async function addAlert(env: Env, did: string, kind: string, now: number, ref: s
 async function notifyMatch(env: Env, did: string, now: number) {
   try {
     if (!pushReady(env)) return
-    const p = await first<{ push_endpoint: string | null; push_estado: string; push_modo: string }>(env.DB, "SELECT push_endpoint,push_estado,push_modo FROM profiles WHERE did=? AND valid_until>?", did, now)
-    if (!p?.push_endpoint || p.push_estado !== 'on') return
+    const p = await first<{ push_estado: string; push_modo: string }>(env.DB, "SELECT push_estado,push_modo FROM profiles WHERE did=? AND valid_until>?", did, now)
+    if (p?.push_estado !== 'on') return
     if (p.push_modo === 'grouped') { await run(env.DB, 'UPDATE profiles SET push_pend=push_pend+1 WHERE did=?', did); return }
-    const res = await sendPush(env, p.push_endpoint, 'high')
-    if (res === 'gone') await run(env.DB, "UPDATE profiles SET push_endpoint=NULL,push_estado='off' WHERE did=?", did)
+    await deliverPush(env, did, 'high', now)
   } catch { console.log('notify_failed') }
+}
+
+export async function deliverPushDetailed(env: Env, did: string, urgency: PushUrgency, now: number, hint?: PeekInfo): Promise<PushResult[]> {
+  const p = await first<{ push_endpoint: string | null }>(env.DB, 'SELECT push_endpoint FROM profiles WHERE did=?', did)
+  const devs = await all<{ token: string; env: ApnsEnv; lang: string }>(env.DB, 'SELECT token,env,lang FROM push_apns WHERE did=?', did)
+  const out: PushResult[] = []
+  if (p?.push_endpoint) {
+    const r = await sendPushDetailed(env, p.push_endpoint, urgency)
+    out.push(r)
+    if (r.result === 'gone') await run(env.DB, 'UPDATE profiles SET push_endpoint=NULL WHERE did=?', did)
+  }
+  if (devs.length) {
+    const info = hint ?? await peekFor(env, did, now)
+    for (const d of devs) {
+      const r = await sendApns(env, d.token, d.env === 'sandbox' ? 'sandbox' : 'production', pushMessage(info, d.lang), urgency)
+      out.push(r)
+      if (r.result === 'gone') await run(env.DB, 'DELETE FROM push_apns WHERE did=? AND token=?', did, d.token)
+      else if (r.result === 'ok' && r.env && r.env !== d.env) await run(env.DB, 'UPDATE push_apns SET env=? WHERE did=? AND token=?', r.env, did, d.token)
+    }
+  }
+  const left = await first<{ n: number }>(env.DB, "SELECT (SELECT COUNT(*) FROM push_apns WHERE did=?1)+(SELECT COUNT(*) FROM profiles WHERE did=?1 AND push_endpoint IS NOT NULL) n", did)
+  if (!left?.n) await run(env.DB, "UPDATE profiles SET push_estado='off',push_pend=0 WHERE did=?", did)
+  return out
+}
+
+export async function deliverPush(env: Env, did: string, urgency: PushUrgency, now: number, hint?: PeekInfo): Promise<'ok' | 'gone' | 'error' | 'none'> {
+  const rs = await deliverPushDetailed(env, did, urgency, now, hint)
+  if (!rs.length) return 'none'
+  if (rs.some(r => r.result === 'ok')) return 'ok'
+  return rs.every(r => r.result === 'gone') ? 'gone' : 'error'
 }
 
 export async function digestPass(env: Env, now: number) {
   if (!pushReady(env)) return 0
   let sent = 0
-  for (const r of await all<{ did: string; push_endpoint: string }>(env.DB, "SELECT did,push_endpoint FROM profiles WHERE push_estado='on' AND push_endpoint IS NOT NULL AND push_modo='grouped' AND push_pend>0 AND valid_until>? LIMIT 40", now)) {
-    const res = await sendPush(env, r.push_endpoint, 'high')
-    if (res === 'gone') await run(env.DB, "UPDATE profiles SET push_endpoint=NULL,push_estado='off',push_pend=0 WHERE did=?", r.did)
-    else if (res === 'ok') { sent++; await run(env.DB, 'UPDATE profiles SET push_pend=0 WHERE did=?', r.did) }
+  for (const r of await all<{ did: string }>(env.DB, "SELECT did FROM profiles WHERE push_estado='on' AND push_modo='grouped' AND push_pend>0 AND valid_until>? LIMIT 40", now)) {
+    const res = await deliverPush(env, r.did, 'high', now)
+    if (res === 'ok') { sent++; await run(env.DB, 'UPDATE profiles SET push_pend=0 WHERE did=?', r.did) }
+    else if (res === 'gone' || res === 'none') await run(env.DB, 'UPDATE profiles SET push_pend=0 WHERE did=?', r.did)
   }
   return sent
 }
@@ -66,7 +96,7 @@ export async function digestPass(env: Env, now: number) {
 const pair = (a: string, b: string) => (a < b ? [a, b] : [b, a]) as [string, string]
 
 route('GET', '/api/health', async ({ env }) => json({ ok: !!(await first(env.DB, 'SELECT 1 x')) }), 'public')
-route('GET', '/api/config', async ({ env }) => json({ contact: env.CONTACT_EMAIL ?? '', vapid: pushReady(env) ? env.VAPID_PUBLIC : '', dev: devMode(env), maxSwipes: num(env.MAX_SWIPES_PER_DAY, 50), consentVersion: CONSENT_VERSION, appview: appview(env) }), 'public')
+route('GET', '/api/config', async ({ env }) => json({ contact: env.CONTACT_EMAIL ?? '', vapid: webPushReady(env) ? env.VAPID_PUBLIC : '', apns: apnsReady(env), dev: devMode(env), maxSwipes: num(env.MAX_SWIPES_PER_DAY, 50), consentVersion: CONSENT_VERSION, appview: appview(env) }), 'public')
 
 route('POST', '/api/auth/start', async ({ env, req }) => {
   await limit(env, 'login:' + (await sha256(req.headers.get('cf-connecting-ip') ?? 'local')), 200, 900_000)
@@ -145,6 +175,7 @@ route('PUT', '/api/profile', async ({ env, req, me, now }) => {
   await run(env.DB, `INSERT INTO profiles(did,presencial,virtual,hobbies,consent_at,consent_version,adult_at,valid_until,created_at) VALUES(?,?,?,?,?,?,?,?,?)
     ON CONFLICT(did) DO UPDATE SET presencial=excluded.presencial,virtual=excluded.virtual,hobbies=excluded.hobbies,consent_at=excluded.consent_at,consent_version=excluded.consent_version,adult_at=excluded.adult_at,valid_until=excluded.valid_until,created_at=excluded.created_at,country=NULL,pref_countries='[]',langs='[]',city=NULL,city_name=NULL,region=NULL,push_endpoint=NULL,push_estado='off',push_pend=0,push_open_ym=NULL,push_last_ym=NULL`,
     me.did, +!!b.presencial, +!!b.virtual, hobbies, now, CONSENT_VERSION, now, signupValidUntil(now), now)
+  await run(env.DB, 'DELETE FROM push_apns WHERE did=?', me.did)
   await geo()
   return ok()
 }, 'user')
@@ -551,30 +582,32 @@ async function notifyAdmins(env: Env, now: number, kind: 'report' = 'report', re
   try {
     if (!pushReady(env)) return
     for (const did of adm) {
-      const p = await first<{ push_endpoint: string | null }>(env.DB, "SELECT push_endpoint FROM profiles WHERE did=? AND push_estado='on'", did)
-      if (p?.push_endpoint) await sendPush(env, p.push_endpoint, 'high')
+      const p = await first<{ push_estado: string }>(env.DB, 'SELECT push_estado FROM profiles WHERE did=?', did)
+      if (p?.push_estado === 'on') await deliverPush(env, did, 'high', now)
     }
   } catch { console.log('notify_admins_failed') }
 }
 
-route('GET', '/api/push/peek', async ({ env, me, now }) => {
-  const rp = await first<{ push_renew_at: number | null; valid_until: number }>(env.DB, 'SELECT push_renew_at,valid_until FROM profiles WHERE did=?', me.did)
+async function peekFor(env: Env, did: string, now: number): Promise<PeekInfo> {
+  const rp = await first<{ push_renew_at: number | null; valid_until: number }>(env.DB, 'SELECT push_renew_at,valid_until FROM profiles WHERE did=?', did)
   const rk = rp ? renewPush(now, rp.push_renew_at, rp.valid_until) : null
-  if (rk) return json({ kind: 'renew', last: rk === 'last' })
-  const pn = await first<{ n: number }>(env.DB, 'SELECT COUNT(*) n FROM pokes WHERE other=? AND seen_at IS NULL AND at>?', me.did, now - POKE_TTL)
-  if ((pn?.n ?? 0) > 0) return json({ kind: 'poke' })
-  const acc = await first<{ kind: string; ref: string | null }>(env.DB, "SELECT kind,ref FROM alerts WHERE did=? AND kind IN ('pchyes','tpyes') AND read_at IS NULL AND ref IS NOT NULL AND created_at>? ORDER BY created_at DESC LIMIT 1", me.did, now - 10 * 60_000)
-  if (acc?.ref && /^[A-Za-z0-9_-]{1,64}$/.test(acc.ref)) return json({ kind: 'acc', url: (acc.kind === 'tpyes' ? '/#/topo/' : '/#/parchis/') + acc.ref })
-  if (await pchPeek(env, me.did)) return json({ kind: 'pch' })
-  if (await tpPeek(env, me.did)) return json({ kind: 'tp' })
-  if (!me.admin) return json({})
+  if (rk) return { kind: 'renew', last: rk === 'last' }
+  const pn = await first<{ n: number }>(env.DB, 'SELECT COUNT(*) n FROM pokes WHERE other=? AND seen_at IS NULL AND at>?', did, now - POKE_TTL)
+  if ((pn?.n ?? 0) > 0) return { kind: 'poke' }
+  const acc = await first<{ kind: string; ref: string | null }>(env.DB, "SELECT kind,ref FROM alerts WHERE did=? AND kind IN ('pchyes','tpyes') AND read_at IS NULL AND ref IS NOT NULL AND created_at>? ORDER BY created_at DESC LIMIT 1", did, now - 10 * 60_000)
+  if (acc?.ref && /^[A-Za-z0-9_-]{1,64}$/.test(acc.ref)) return { kind: 'acc', url: (acc.kind === 'tpyes' ? '/#/topo/' : '/#/parchis/') + acc.ref }
+  if (await pchPeek(env, did)) return { kind: 'pch' }
+  if (await tpPeek(env, did)) return { kind: 'tp' }
+  if (!(await adminDids(env)).includes(did)) return {}
   const r = await first<{ n: number }>(env.DB, "SELECT COUNT(*) n FROM reports WHERE status='open' AND created_at>?", now - 30 * 60_000)
-  if ((r?.n ?? 0) > 0) return json({ kind: 'report' })
-  return json({})
-}, 'user')
+  if ((r?.n ?? 0) > 0) return { kind: 'report' }
+  return {}
+}
+
+route('GET', '/api/push/peek', async ({ env, me, now }) => json(await peekFor(env, me.did, now)), 'user')
 
 route('PUT', '/api/push', async ({ env, req, me, now }) => {
-  if (!pushReady(env)) fail(409, 'push_unavailable')
+  if (!webPushReady(env)) fail(409, 'push_unavailable')
   const endpoint = (await body(req)).endpoint
   if (!validEndpoint(endpoint)) fail(400, 'bad_request')
   if (!(await activeProfile(env, me.did, now))) fail(404, 'not_found')
@@ -588,18 +621,42 @@ route('PUT', '/api/push/mode', async ({ env, req, me, now }) => {
   await run(env.DB, 'UPDATE profiles SET push_modo=?,push_pend=0 WHERE did=?', mode, me.did)
   return ok()
 })
+route('PUT', '/api/push/apns', async ({ env, req, me, now }) => {
+  if (!apnsReady(env)) fail(409, 'push_unavailable')
+  const b = await body(req)
+  if (!validApnsToken(b.token)) fail(400, 'bad_request')
+  const apnsEnv: ApnsEnv = b.env === 'sandbox' ? 'sandbox' : 'production'
+  if (!(await activeProfile(env, me.did, now))) fail(404, 'not_found')
+  const token = b.token.toLowerCase()
+  await env.DB.batch([
+    stmt(env.DB, 'DELETE FROM push_apns WHERE token=? AND did<>?', token, me.did),
+    stmt(env.DB, 'INSERT INTO push_apns(did,token,env,lang,updated) VALUES(?,?,?,?,?) ON CONFLICT(did,token) DO UPDATE SET env=excluded.env,lang=excluded.lang,updated=excluded.updated', me.did, token, apnsEnv, pushLang(b.lang), now),
+    stmt(env.DB, 'DELETE FROM push_apns WHERE did=?1 AND token NOT IN (SELECT token FROM push_apns WHERE did=?1 ORDER BY updated DESC LIMIT 5)', me.did),
+    stmt(env.DB, "UPDATE profiles SET push_estado='on' WHERE did=?", me.did)
+  ])
+  return ok()
+})
+route('DELETE', '/api/push/apns', async ({ env, req, me }) => {
+  const t = (await body(req)).token
+  if (validApnsToken(t)) await run(env.DB, 'DELETE FROM push_apns WHERE did=? AND token=?', me.did, t.toLowerCase())
+  await run(env.DB, "UPDATE profiles SET push_estado='off',push_pend=0 WHERE did=? AND push_endpoint IS NULL AND NOT EXISTS (SELECT 1 FROM push_apns WHERE did=?1)", me.did)
+  return ok()
+}, 'user')
 route('POST', '/api/push/test', async ({ env, me, now }) => {
   if (!pushReady(env)) fail(409, 'push_unavailable')
   await limit(env, 'pt:' + me.did, 5, DAY)
-  const p = await first<{ push_endpoint: string | null; push_estado: string }>(env.DB, 'SELECT push_endpoint,push_estado FROM profiles WHERE did=? AND valid_until>?', me.did, now)
-  const endpoint = p?.push_estado === 'on' ? p.push_endpoint : null
-  if (!endpoint) return fail(404, 'not_found')
-  const r = await sendPushDetailed(env, endpoint, 'high')
-  if (r.result === 'gone') await run(env.DB, "UPDATE profiles SET push_endpoint=NULL,push_estado='off' WHERE did=?", me.did)
+  const p = await first<{ push_estado: string }>(env.DB, 'SELECT push_estado FROM profiles WHERE did=? AND valid_until>?', me.did, now)
+  if (p?.push_estado !== 'on') return fail(404, 'not_found')
+  const rs = await deliverPushDetailed(env, me.did, 'high', now)
+  if (!rs.length) return fail(404, 'not_found')
+  const r = rs.find(x => x.result === 'ok') ?? rs[0]!
   return json({ result: r.result, status: r.status, service: r.service })
 })
 route('DELETE', '/api/push', async ({ env, me }) => {
-  await run(env.DB, "UPDATE profiles SET push_endpoint=NULL,push_estado='off' WHERE did=?", me.did)
+  await env.DB.batch([
+    stmt(env.DB, "UPDATE profiles SET push_endpoint=NULL,push_estado='off',push_pend=0 WHERE did=?", me.did),
+    stmt(env.DB, 'DELETE FROM push_apns WHERE did=?', me.did)
+  ])
   return ok()
 }, 'user')
 
@@ -616,7 +673,8 @@ route('GET', '/api/export', async ({ env, me, now }) => {
     clubRequests: await all(env.DB, 'SELECT club_id, invited_by, created_at FROM club_requests WHERE did=?', me.did),
     clubInvitations: await all(env.DB, 'SELECT club_id, invited_by, created_at FROM club_invitations WHERE did=?', me.did),
     clubProposals: await all(env.DB, 'SELECT club_id, title, day, created_at FROM club_props WHERE did=?', me.did),
-    reportsMade: await all(env.DB, 'SELECT reason, created_at, status, outcome FROM reports WHERE reporter_did=?', me.did)
+    reportsMade: await all(env.DB, 'SELECT reason, created_at, status, outcome FROM reports WHERE reporter_did=?', me.did),
+    pushDevices: await all(env.DB, 'SELECT env, lang, updated FROM push_apns WHERE did=?', me.did)
   }
   return json({ ...ex, exportedAt: now, did: me.did, profile: p && { ...p, hobbies: JSON.parse(p.hobbies), pref_countries: readCodes(p.pref_countries, 'country'), langs: readCodes(p.langs, 'lang') }, matches: m, pokes: pk, rightSwipes: s.n, blocks: bl.n, note: 'Swipes y bloqueos se guardan como huellas HMAC y no se pueden listar en claro.' })
 }, 'user')
@@ -1006,7 +1064,7 @@ async function erase(env: Env, did: string) {
   for (const r of partners) await addAlert(env, r.p, 'gone', now)
   await env.DB.batch([
     stmt(env.DB, 'DELETE FROM alerts WHERE did=?', did), stmt(env.DB, 'DELETE FROM match_acts WHERE did=?1 OR other=?1', did), stmt(env.DB, 'DELETE FROM crush WHERE did=?1 OR other=?1', did), stmt(env.DB, 'DELETE FROM pokes WHERE did=?1 OR other=?1', did),
-    stmt(env.DB, 'DELETE FROM profiles WHERE did=?', did), stmt(env.DB, 'DELETE FROM swipes WHERE owner_did=?', did),
+    stmt(env.DB, 'DELETE FROM profiles WHERE did=?', did), stmt(env.DB, 'DELETE FROM push_apns WHERE did=?', did), stmt(env.DB, 'DELETE FROM swipes WHERE owner_did=?', did),
     stmt(env.DB, 'DELETE FROM blocks WHERE owner_did=?', did), stmt(env.DB, 'DELETE FROM matches WHERE did_a=?1 OR did_b=?1', did),
     stmt(env.DB, 'DELETE FROM sessions WHERE did=?', did), stmt(env.DB, 'UPDATE reports SET reporter_did=NULL WHERE reporter_did=?', did),
     stmt(env.DB, 'DELETE FROM club_rsvps WHERE did=?', did), stmt(env.DB, 'DELETE FROM club_props WHERE did=?', did), stmt(env.DB, 'DELETE FROM club_requests WHERE did=?', did),
@@ -1066,6 +1124,7 @@ export async function purgePass(env: Env, now: number) {
   const { reset, ym } = monthlyDecision(now, (await first<{ value: string }>(env.DB, "SELECT value FROM meta WHERE key='last_reset'"))?.value ?? null)
   await env.DB.batch([
     stmt(env.DB, 'DELETE FROM profiles WHERE valid_until<=?', now),
+    stmt(env.DB, 'DELETE FROM push_apns WHERE did NOT IN (SELECT did FROM profiles)'),
     stmt(env.DB, 'DELETE FROM blocks WHERE owner_did NOT IN (SELECT did FROM profiles)'),
     stmt(env.DB, 'DELETE FROM matches WHERE did_a NOT IN (SELECT did FROM profiles) OR did_b NOT IN (SELECT did FROM profiles)'),
     stmt(env.DB, 'DELETE FROM swipes WHERE owner_did NOT IN (SELECT did FROM profiles)'),
@@ -1095,12 +1154,11 @@ export async function pushPass(env: Env, now: number) {
   if (!pushReady(env)) return 0
   const ym = ymKey(madridParts(now))
   let sent = 0
-  for (const r of await all<Row & { push_open_ym: string | null; push_last_ym: string | null }>(env.DB, "SELECT * FROM profiles WHERE push_estado='on' AND push_endpoint IS NOT NULL AND valid_until>?", now)) {
+  for (const r of await all<Row & { push_open_ym: string | null; push_last_ym: string | null }>(env.DB, "SELECT * FROM profiles WHERE push_estado='on' AND valid_until>?", now)) {
     const due = pushDue(now, r.valid_until, r.push_open_ym, r.push_last_ym)
     if (!due) continue
-    const res = await sendPush(env, r.push_endpoint!)
-    if (res === 'gone') await run(env.DB, "UPDATE profiles SET push_endpoint=NULL,push_estado='off' WHERE did=?", r.did)
-    else if (res === 'ok') { sent++; await run(env.DB, `UPDATE profiles SET ${due === 'open' ? 'push_open_ym' : 'push_last_ym'}=?,push_renew_at=? WHERE did=?`, ym, now, r.did) }
+    const res = await deliverPush(env, r.did, 'normal', now, { kind: 'renew', last: due === 'last' })
+    if (res === 'ok') { sent++; await run(env.DB, `UPDATE profiles SET ${due === 'open' ? 'push_open_ym' : 'push_last_ym'}=?,push_renew_at=? WHERE did=?`, ym, now, r.did) }
   }
   return sent
 }

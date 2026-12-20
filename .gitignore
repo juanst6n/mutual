@@ -8,3 +8,5 @@ wrangler.jsonc
 *.zip
 *.log
 .DS_Store
+*.p8
+AuthKey_*

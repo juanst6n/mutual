@@ -43,7 +43,7 @@ This builds the client, applies the migrations to the remote database and deploy
 ./scripts/setup-secrets.sh
 ```
 
-It creates `SESSION_ENCRYPTION_KEY`, `HMAC_SECRET`, `ATPROTO_CLIENT_PRIVATE_KEY` and `VAPID_PRIVATE_JWK` as Worker secrets, and writes the public push key to `.vapid-public.txt`. Put that value in `VAPID_PUBLIC` and deploy again. Never commit the secrets, and keep a safe copy of them: if you lose `HMAC_SECRET`, existing interests and blocks cannot be matched any more.
+It creates `SESSION_ENCRYPTION_KEY`, `HMAC_SECRET`, `ATPROTO_CLIENT_PRIVATE_KEY` and `VAPID_PRIVATE_JWK` as Worker secrets, and writes the public push key to `.vapid-public.txt`. Put that value in `VAPID_PUBLIC` and deploy again. For the iPhone app's notifications, `scripts/setup-apns.sh` stores `APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID` and `APNS_TOPIC` as Worker secrets from the `.p8` key downloaded from the Apple developer portal (Keys, Apple Push Notifications service). Without them the iPhone app gets no notifications and the rest works as before. Never commit the secrets, and keep a safe copy of them: if you lose `HMAC_SECRET`, existing interests and blocks cannot be matched any more.
 
 Whether the secrets can be created before the first deploy was not verified, which is why they come after it.
 

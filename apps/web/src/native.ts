@@ -5,6 +5,8 @@ type Bridge = {
   setBadge?: (n: number) => unknown
   share?: (o: { text?: string; url?: string }) => unknown
   setStatusBarHidden?: (hidden: boolean) => unknown
+  requestPush?: () => Promise<{ granted?: boolean } | null>
+  getPushToken?: () => Promise<{ token?: string } | null>
 }
 
 const bridge = (): Bridge | undefined => (window as unknown as { MutualNative?: Bridge }).MutualNative
@@ -31,6 +33,30 @@ export function setBadge(n: number) {
     lastBadge = v
     bridge()?.setBadge?.(v)
   } catch {}
+}
+
+export const canNativePush = () => typeof bridge()?.requestPush === 'function' && typeof bridge()?.getPushToken === 'function'
+
+export async function nativePushToken(): Promise<{ granted: boolean; token: string | null }> {
+  try {
+    const b = bridge()
+    if (!b?.requestPush || !b.getPushToken) return { granted: false, token: null }
+    const r = await b.requestPush()
+    if (!r?.granted) return { granted: false, token: null }
+    for (let i = 0; i < 12; i++) {
+      const t = (await b.getPushToken())?.token
+      if (typeof t === 'string' && /^[0-9a-f]{64,200}$/i.test(t)) return { granted: true, token: t }
+      await new Promise(res => setTimeout(res, 500))
+    }
+    return { granted: true, token: null }
+  } catch { return { granted: false, token: null } }
+}
+
+export async function nativePushTokenQuiet(): Promise<string | null> {
+  try {
+    const t = (await bridge()?.getPushToken?.())?.token
+    return typeof t === 'string' && /^[0-9a-f]{64,200}$/i.test(t) ? t : null
+  } catch { return null }
 }
 
 export function setStatusBarHidden(hidden: boolean) {

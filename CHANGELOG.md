@@ -2,6 +2,10 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.78 (2026-12-21)
+
+Avisos para la app de iPhone. El servidor sabe ahora enviar avisos a la app nativa por el servicio de notificaciones de Apple (APNs), además del aviso web que ya tenía la PWA. La app registra el dispositivo al activar los avisos en Ajustes y al abrirse, y lo da de baja al cerrar sesión o al desactivar los avisos. Los textos van en los ocho idiomas, sin nombres ni datos de otras personas, y al tocar el aviso la app abre la pantalla que corresponde. El envío necesita cuatro secretos del Worker (`APNS_KEY`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_TOPIC`) y la clave de Apple; sin ellos el servidor sigue como antes y la web no ofrece el aviso nativo. Migración `0025_push_apns`: una tabla con el identificador del dispositivo (token), su entorno y el idioma. Se borra al cerrar sesión, al desactivar los avisos, al borrar el perfil o cuando este caduca, y aparece en la exportación de datos. Si Apple rechaza un token de pruebas o de producción, el servidor prueba el otro y recuerda el que funcionó. Pendiente antes de publicar la app: actualizar los textos legales para mencionar este identificador.
+
 ## 0.77 (2026-12-20)
 
 El número de versión al final de Ajustes abre la página de diagnóstico, que ahora tiene un botón «Volver a Mutual». Sirve para leer las medidas desde la PWA instalada, donde no hay barra de direcciones.
