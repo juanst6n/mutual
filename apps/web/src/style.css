@@ -1070,7 +1070,7 @@ html.xmas .tabs a[aria-current=page]{color:#d4142a;box-shadow:inset 0 -3px 0 #e8
 .g2048.fs:fullscreen{background:linear-gradient(180deg,#ffe6f3,#fff1f9)}
 .g2048.fs{--b:min(calc(100dvh - 210px),calc(100vw - 130px),620px)}
 .pch.fs{--pb:min(calc(100dvh - 230px),calc(100vw - 40px),700px);--b:var(--pb);width:calc(var(--pb) + 24px)}
-html.fsgame{overflow:hidden}html.fsgame .tabbar,html.fsgame header.top{visibility:hidden}
+html.fsgame{overflow:hidden}html.fsgame nav.tabs,html.fsgame header.top,html.fsgame .deckbar,html.fsgame .moodstrip{visibility:hidden}
 @media (prefers-color-scheme:dark){.g2048.fs,.g2048.fs:fullscreen{background:linear-gradient(180deg,#1b0f3a,#2a1560)}}
 .p-mascots{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;padding:4px;margin:0 0 8px;max-width:100%;scrollbar-width:thin}
 .p-mascots button{flex:none;width:44px;height:44px;min-width:44px;padding:3px;border:2px solid transparent;border-radius:14px;background:rgba(255,255,255,.55);cursor:pointer;display:grid;place-items:center}
@@ -1259,3 +1259,5 @@ html.ios .deckbar .stripgames{padding:0 7px;font-size:10px}
 
 .deckbar .mutualtoggle span{white-space:nowrap;overflow:hidden;min-width:0;overflow-wrap:normal;hyphens:none}
 .deckbar .mutualtoggle[data-short] span{display:none}
+
+html.ios .gamesview .pch:not(.fs){--pb:min(calc(100vw - 28px),400px,max(180px,calc(var(--gh,700px) - 300px)));--b:var(--pb)}

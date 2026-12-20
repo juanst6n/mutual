@@ -2,6 +2,10 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.75 (2026-12-20)
+
+Juegos a pantalla completa: se ocultan la barra de pestañas, la cabecera y la fila del mazo (JUEGOS ya no queda flotando). Parchís y Topo ajustan el tamaño del tablero al hueco disponible, de modo que sus botones inferiores se ven enteros sin desplazar.
+
 ## 0.74 (2026-12-20)
 
 El botón JUEGOS pasa a la fila de «Mi entorno», el último por la derecha. «Mi entorno» ya no ocupa tanto: la franja de mutuals solo aparece si hay estados, y en pantallas estrechas los controles de la fila se compactan. Criterio general: si un texto no cabe, desaparece (el interruptor se queda sin etiqueta) en lugar de partirse en varias líneas.

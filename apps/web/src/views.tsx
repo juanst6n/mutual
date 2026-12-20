@@ -1025,7 +1025,7 @@ export function Deck({ onMatch }: { onMatch: (did: string) => void }) {
   const gv = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
     if (!ios || !showGames) return
-    const fit = () => { const el = gv.current; if (!el) return; const tb = document.querySelector('nav.tabs')?.getBoundingClientRect(); const bottom = tb && tb.top > 0 ? tb.top : innerHeight; el.style.height = Math.max(240, Math.floor(bottom - el.getBoundingClientRect().top - 6)) + 'px' }
+    const fit = () => { const el = gv.current; if (!el) return; const tb = document.querySelector('nav.tabs')?.getBoundingClientRect(); const bottom = tb && tb.top > 0 ? tb.top : innerHeight; const h = Math.max(240, Math.floor(bottom - el.getBoundingClientRect().top - 6)); el.style.height = h + 'px'; el.style.setProperty('--gh', h + 'px') }
     fit(); addEventListener('resize', fit); const id = setTimeout(fit, 250)
     return () => { removeEventListener('resize', fit); clearTimeout(id) }
   }, [ios, showGames])
