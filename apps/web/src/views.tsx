@@ -1397,7 +1397,7 @@ export function Settings() {
       <p className="replayrow"><button type="button" className="ghost" onClick={() => { location.hash = '#/welcome' }}>{t('replayWelcome')}</button></p>
       <LegalLinks />
       <p className="muted small osnote">{t('openSource')} <a href="https://github.com/juanst6n/mutual/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">AGPL-3.0-or-later</a>.</p>
-      <p className="appver" aria-label={`Version ${APP_VERSION}`}>v{APP_VERSION}</p>
+      <p className="appver"><a href="/diag.html" aria-label={`Version ${APP_VERSION}. Diagnóstico`}>v{APP_VERSION}</a></p>
       <p className="appver"><a href="/diag">Diag</a></p>
     </main>
   )

@@ -27,6 +27,7 @@
       var box = document.createElement('main')
       box.style.cssText = 'font:13px/1.4 -apple-system,sans-serif;padding:16px;color:#111;background:#fff;word-break:break-word;white-space:pre-wrap'
       var h = document.createElement('div'); h.textContent = out.concat(log).join('\n'); box.appendChild(h)
+      var v = document.createElement('button'); v.textContent = 'Volver a Mutual'; v.style.cssText = 'margin:14px 10px 0 0;padding:14px 18px;font-size:16px'; v.onclick = function () { location.replace('/') }; box.appendChild(v)
       var b = document.createElement('button'); b.textContent = 'Reparar y recargar'; b.style.cssText = 'margin-top:14px;padding:14px 18px;font-size:16px'; b.onclick = repair; box.appendChild(b)
       document.body.appendChild(box)
     }
