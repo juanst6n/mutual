@@ -1,6 +1,7 @@
 import { Component, lazy, StrictMode, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Xmas, isXmas } from './xmas.tsx'
 import { createRoot } from 'react-dom/client'
+import { flushSync } from 'react-dom'
 import { api, ApiError, appviewRef, C, Icon, Logo, madridYm, pickedKey, storage, translator, useApp, useLocale, clubConvos } from './app.tsx'
 import { MoodArt, MoodPlaceholder, Pet, petEnabled, setPetEnabled } from './moods.tsx'
 import { MOOD_IDS, isMood, type MoodId } from '../../../packages/core/moods.ts'
@@ -16,7 +17,7 @@ import { newsUnread } from '../../../packages/core/news.ts'
 import type { Page } from '../../../packages/i18n/legal.ts'
 import { initSound, playMood, playSound } from './sound.ts'
 import { setBadge } from './native.ts'
-import { lockDisable, lockEnabled, lockRelockMs, lockVerify } from './lock.ts'
+import { lockDisable, lockEnabled, lockRelockMs, lockVerify, syncNativeLock } from './lock.ts'
 import './style.css'
 
 function Banner() {
@@ -38,7 +39,7 @@ function LockScreen({ onOpen }: { onOpen: () => void }) {
   const go = async (quiet?: boolean) => {
     if (busy) return
     setBusy(true); setFail(false)
-    const ok = await lockVerify()
+    const ok = await lockVerify(t('lockScreenTitle'))
     setBusy(false)
     if (ok) onOpen(); else if (!quiet) setFail(true)
   }
@@ -100,10 +101,11 @@ function Shell() {
   useEffect(() => { initSound() }, [])
   const [locked, setLocked] = useState(lockEnabled())
   const hiddenAt = useRef(0)
+  useEffect(() => { syncNativeLock() }, [])
   useEffect(() => {
     const f = () => {
       if (document.visibilityState === 'hidden') { hiddenAt.current = Date.now(); return }
-      if (lockEnabled() && hiddenAt.current && Date.now() - hiddenAt.current >= lockRelockMs) setLocked(true)
+      if (lockEnabled() && hiddenAt.current && Date.now() - hiddenAt.current >= lockRelockMs) flushSync(() => setLocked(true))
       hiddenAt.current = 0
     }
     document.addEventListener('visibilitychange', f)

@@ -1245,8 +1245,8 @@ export function Settings() {
         <label className="check"><input type="checkbox" checked={lk} disabled={lkOk !== true && !lk} onChange={async e => {
           const on = e.target.checked
           setLkMsg('')
-          if (on) { if (await lockEnable(p.name || 'Mutual')) setLk(true); else setLkMsg(t('lockEnableFail')) }
-          else if (await lockVerify()) { lockDisable(); setLk(false) }
+          if (on) { if (await lockEnable(p.name || 'Mutual', t('lockTitle'))) setLk(true); else setLkMsg(t('lockEnableFail')) }
+          else if (await lockVerify(t('lockTitle'))) { lockDisable(); setLk(false) }
           else setLkMsg(t('lockFail'))
         }} /><span>{t('lockOn')}</span></label>
         {!!lkMsg && <p className="error small" role="alert">{lkMsg}</p>}

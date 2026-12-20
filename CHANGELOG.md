@@ -2,6 +2,10 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.69 (2026-12-20)
+
+Bloqueo biométrico conectado al Face ID nativo de la app de iPhone: dentro de la app el bloqueo usa el puente nativo (Face ID o código del iPhone) en lugar de WebAuthn, que allí no funciona. En el navegador sigue igual. La web avisa a la app de si el bloqueo está activo, y al volver tras 30 s o más se pinta el bloqueo de inmediato, sin destello del contenido.
+
 ## 0.68 (2026-12-20)
 
 En Partidas con mutuals, los tres botones (Con mutuals, Con máquinas, Atrás) van en una sola línea al principio de la página. Atrás vuelve a los juegos; Con máquinas y Atrás son de cristal. Traducido a los ocho idiomas.
