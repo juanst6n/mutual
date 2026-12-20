@@ -948,7 +948,6 @@ export function Deck({ onMatch }: { onMatch: (did: string) => void }) {
   const [state, setState] = useState<'loading' | 'ready' | 'empty' | 'limit' | 'offline' | 'failed'>('loading')
   const [gamesOpen, setGamesOpen] = useState(false)
   const ios = iosShell()
-  const [gSheet, setGSheet] = useState(false)
   useEffect(() => { if (!ios) return; const h = document.documentElement; h.classList.add('home'); return () => h.classList.remove('home') }, [])
   const busyRef = useRef(false)
   const fling = useRef<Fling['current']>(null) as Fling
@@ -1008,8 +1007,14 @@ export function Deck({ onMatch }: { onMatch: (did: string) => void }) {
   }, [])
   const view = useMemo(() => cards.slice(0, 2), [cards])
   const idle = state === 'empty' && !cards.length
-  const autoG = useRef(false)
-  useEffect(() => { if (ios && idle && !autoG.current) { autoG.current = true; setGSheet(true) } }, [idle])
+  const showGames = idle || gamesOpen
+  const gv = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (!ios || !showGames) return
+    const fit = () => { const el = gv.current; if (!el) return; const tb = document.querySelector('nav.tabs')?.getBoundingClientRect(); const bottom = tb && tb.top > 0 ? tb.top : innerHeight; el.style.height = Math.max(240, Math.floor(bottom - el.getBoundingClientRect().top - 6)) + 'px' }
+    fit(); addEventListener('resize', fit); const id = setTimeout(fit, 250)
+    return () => { removeEventListener('resize', fit); clearTimeout(id) }
+  }, [ios, showGames])
   const deckRef = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     const deck = deckRef.current
@@ -1059,22 +1064,20 @@ export function Deck({ onMatch }: { onMatch: (did: string) => void }) {
         <button type="button" className="restorebtn deckbtn" aria-label={t('deckRefresh')} title={t('deckRefresh')} disabled={state === 'loading'} onClick={() => load()}><Icon name="renew" /><span>{t('tabDeck')}</span></button>
         <button type="button" className="restorebtn" aria-label={t('restoreCards')} title={t('restoreCards')} disabled={state === 'loading'} onClick={() => { discards.current = new Set(); saveDiscards(); load() }}><Icon name="back" /><span>{t('restoreShort')}</span></button>
       </div>
-      <MoodStrip gamesOpen={ios ? gSheet : idle || gamesOpen} onGames={() => { if (ios) { setGSheet(true); return } if (idle) { document.querySelector('.g-bar')?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' }) } else { setGamesOpen(o => !o); if (!gamesOpen) setTimeout(() => document.querySelector('.g-bar')?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' }), 80) } }} />
-      {!ios && (idle || gamesOpen) && <Games />}
-      {ios && gSheet && <ISheet full title={t('gamesLabel')} onClose={() => setGSheet(false)}><Games /></ISheet>}
-      {(!idle || ios) && <div className="stack">
-        {ios && idle && <div className="empty iempty"><h2>{t('deckEmpty')}</h2><button type="button" className="primary" onClick={() => setGSheet(true)}>{t('gamesLabel')}</button></div>}
+      <MoodStrip gamesOpen={showGames} onGames={() => { if (!idle) setGamesOpen(o => !o) }} />
+      {showGames && <div ref={gv} className={ios ? 'gamesview' : undefined}><Games /></div>}
+      {!showGames && <div className="stack">
         {view.slice().reverse().map(c => <Card key={c.cid} card={c} top={c === view[0]} onDecide={decide} fling={fling} onProfile={setProf} onHobbies={setHob} onBlock={blockCard} />)}
         {state === 'loading' && !cards.length && <div className="empty"><Shuffle /><p>{t('loading')}</p></div>}
         {state === 'limit' && <div className="empty"><h2>{t('dailyLimit')}</h2></div>}
         {state === 'offline' && <div className="empty"><h2>{t('offline')}</h2><button onClick={() => load()}>{t('deckRefresh')}</button></div>}
         {state === 'failed' && <div className="empty"><h2>{t('err_graph_unavailable')}</h2><button onClick={() => load()}>{t('deckRefresh')}</button></div>}
       </div>}
-      {!!cards.length && <div className="actions-bar">
+      {!showGames && !!cards.length && <div className="actions-bar">
         <button className="act pass" disabled={!cards.length} onClick={() => fling.current?.('left')}><span className="round"><Icon name="x" /></span>{t('pass')}</button>
         <button className="act like" disabled={!cards.length} onClick={() => fling.current?.('right')}><span className="round big"><Icon name="heart" filled /></span>{t('like')}</button>
       </div>}
-      {!!cards.length && <p className="muted small help">{t('swipeHelp')}</p>}
+      {!showGames && !!cards.length && <p className="muted small help">{t('swipeHelp')}</p>}
     </section>
   )
 }

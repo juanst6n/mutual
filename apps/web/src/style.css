@@ -1236,3 +1236,10 @@ html.ios .ilanding{padding-bottom:calc(20px + env(safe-area-inset-bottom))}
 .g2048.fs .g-row{flex-direction:column;align-items:center;gap:8px}
 .g2048.fs .g-side{flex:none;flex-direction:row;flex-wrap:wrap;justify-content:center;gap:10px;padding-top:0}
 }
+
+html.ios .gamesview{overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;min-height:240px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+
+.moodlist.done .mood{margin-bottom:18px}
+.moodlist.done{transition:opacity .45s ease}
+.moodlist.done.fade{opacity:0}
+@media (prefers-reduced-motion:reduce){.moodlist.done{transition:none}}

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { BskyMark, storage, useApp, Icon } from './app.tsx'
 import { MoodArt } from './moods.tsx'
 import { isMood, type MoodId } from '../../../packages/core/moods.ts'
@@ -27,9 +27,16 @@ interface Props { id: MoodId; phase: SharePhase; mu: boolean; bsky: boolean; onG
 export function ShareDialog({ id, phase, mu, bsky, onGo, onNo, onRetry }: Props) {
   const { t } = useApp()
   const box = useRef<HTMLDivElement>(null)
+  const [fade, setFade] = useState(false)
   useEffect(() => { box.current?.focus() }, [phase])
+  useEffect(() => {
+    if (phase !== 'done') { setFade(false); return }
+    const a = setTimeout(() => setFade(true), 1000)
+    const b = setTimeout(onNo, 1450)
+    return () => { clearTimeout(a); clearTimeout(b) }
+  }, [phase])
   return (
-    <div className="moodlist" role="dialog" aria-label={t('shareAsk')} tabIndex={-1} ref={box}>
+    <div className={`moodlist${phase === 'done' ? ' done' : ''}${fade ? ' fade' : ''}`} role="dialog" aria-label={t('shareAsk')} tabIndex={-1} ref={box}>
       <p className="mood"><MoodArt id={id} /><span>{t(`mood_${id}` as Key)}</span></p>
       {phase === 'ask' && <>
         <h2>{t('shareAsk')}</h2>
@@ -43,7 +50,6 @@ export function ShareDialog({ id, phase, mu, bsky, onGo, onNo, onRetry }: Props)
       {phase === 'done' && <>
         <h2>{t('shareDone')}</h2>
         <p className="muted small" role="status">{t('shareDoneHint')}</p>
-        <div className="moodfoot"><button type="button" className="ghost xbtn" onClick={onNo} aria-label={t('close')} title={t('close')}><Icon name="xsq" /></button></div>
       </>}
       {phase === 'err' && <>
         <p className="error notice" role="alert">{t('shareErr')}</p>
