@@ -2,6 +2,10 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.65 (2026-12-20)
+
+Novedad dentro de la app que resume lo nuevo de las versiones 0.62 a 0.64 (pantalla completa, mascota y modo automático en Parchís, mensaje fijado en clubes, enlaces activos, avisos de partidas), en los ocho idiomas.
+
 ## 0.64 (2026-12-20)
 
 Moderación (guía 1.2 de Apple): los textos de los clubes (nombre, mensaje fijado, título de propuesta) pasan por un aviso automático a moderación cuando coinciden con una lista de términos ofensivos, sin retirar nada por sí solo, y los textos legales recogen la revisión de denuncias en 24 horas como máximo y la tolerancia cero con el contenido ofensivo. LEGAL_VERSION no cambia.
