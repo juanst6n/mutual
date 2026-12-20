@@ -1,6 +1,6 @@
 # Mutual
 
-**Meet people around you on AT Protocol, by what you like doing.** Mutual is a swipe-style progressive web app for Bluesky, Eurosky and other AT Protocol accounts. You see people connected to you through the social graph, you say which ones you would like to meet (in person, online, or both), and only when the interest is mutual does anything get revealed.
+**Meet people around you on AT Protocol, by what you like doing.** Mutual is a swipe-style progressive web app for Bluesky and other AT Protocol accounts. You see people connected to you through the social graph, you say which ones you would like to meet (in person, online, or both), and only when the interest is mutual does anything get revealed.
 
 Live instance (beta): <https://mutual.allbut.art> · Interface and legal texts in **eight languages** (German, Catalan, Spanish, Basque, French, Galician, English, Italian; legal texts other than Spanish are courtesy translations) · [Leer en español](README.es.md)
 
@@ -79,7 +79,7 @@ Mutual was developed through **vibe coding**: the author directed the product an
 
 ## Independence
 
-Mutual is an independent project. It is not affiliated with or endorsed by Bluesky, Eurosky, mu.social or any other AT Protocol service.
+Mutual is an independent project. It is not affiliated with or endorsed by Bluesky or any other AT Protocol service.
 
 ## License and credits
 

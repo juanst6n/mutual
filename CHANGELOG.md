@@ -2,6 +2,135 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.62 (2026-12-20)
+
+- Full-screen button in Parchís, Topo and 2048. Parchís: with doubles only one piece of a barrier may move; pieces keep their look while moving; softer camera; more board space; pick your mascot among all moods; monospace numbers on piece choices; online, a seat idle for 20 seconds plays on automatic until its owner turns the auto icon off. Cards: mood button at the top right, connection type next to the name, proposals on one line, scroll no longer over the rounded corners. Messages show active links (new window); group admins can pin a message (kept in Mutual); optional notice to the «Juega con mutuals» group or by Bluesky before a game; pending games listed under Games; accepting an invitation sends a push that opens the game.
+
+## 0.61 (2026-12-19)
+
+- Topo, a new deduction game for two with 24 original pixel-art creatures. Ask about colour, glasses, freckles, tongue, hat, antennae, scarf or bow tie; answers are automatic and rule out cards with a flip; tap a creature to guess. Equal turns: if the first player guesses right, the rival gets one last turn. Play against Pipo (easy), Mika (medium) or Lola (expert), or challenge a mutual by turns, with alerts and push notifications. The rival's creature never reaches your browser before the end. Turn messages appear as glass bubbles over the board, readable in dark mode and without pushing the question bar off screen: yours at the bottom in pink, your rival's at the top in blue, one at a time. Your moves and your rival's have different sounds.
+- A Challenge button replaces the Parchís button on mutual cards, the profile sheet and private conversations, and lets you pick Parchís or Topo. The games page is now Games with mutuals and lists both.
+- Five new statuses: zombie, soaked, toasted, falling asleep and «Let's dance!», each with art, sound and a shareable video. The status picker shows three columns with names, and the Pet switch and Clear status sit at the top. «Voy a tono» is now «Voy piripi» in Spanish.
+- Shared status videos now show the pixel sky, mountains and brick ground of the Mutual promo video, with the outlined logo.
+- Parchís and Topo open with the same magic reveal as Tapiz, and Topo also fixes the board in place while a game is on.
+- Topo creatures redrawn at higher resolution, with four body shapes, varied eyes and smiles, waving arms, feet and a soft shadow. The traits you ask about look the same as before.
+- Christmas look until 7 January (Madrid time): pixel snow falling, a red ribbon under the header, a Santa hat on the logo, snow on the tab bar and a short jingle-bells tune with sleigh bells on the first tap after opening the app, if sound is on. The snow hides during games and with reduced motion.
+- The open club «Juega con mutuals», run by the service, is offered once to everyone after this update, to find people to play parchís and Topo with.
+- «Games with mutuals» has a new «Play with your mutuals» button next to «Play against the machines»: pick the game, then a mutual from a drop-down for Topo or several mutuals for parchís.
+- The summary icons at the top of the alerts sheet now count only unread alerts, and a «Mark as read» button sits next to the title.
+- In online Topo and parchís a glass card in the middle of the board says «Waiting for your opponent's move», with a small hint that you can do other things and come back later.
+- New folder `ios-app`: Capacitor iOS shell that loads mutual.allbut.art, with `PROBAR-SIMULADOR.sh` to build and run it in the iOS Simulator. Not in the store build yet.
+- Parchís and Topo have a pause button with Resume and Quit game. Against the machines, quitting ends the game; with mutuals it asks first, because a machine takes your seat in parchís and your rival wins at Topo.
+- Close buttons across the app are now an X-in-a-square icon, with the label kept for screen readers.
+- Club group chats have a members button left of Close: it lists members with their handle and opens their profile inside the app.
+- Home: the deck row now holds My circle, Deck (refresh) and Cards (restore discarded cards), each with an icon, in one line in every language; the near-only label is shorter. The game row (Tapiz, Parchís, Mutuals) is centred.
+- Tapping a mutual in the status strip opens their card in Mutuals instead of the Bluesky profile.
+- The profile sheet of a mutual shows their status as a sticker in the top-right corner; tapping it plays the mascot.
+- The messages sync note reads Updating, with a refresh icon.
+- Parchís: game buttons on the left and dice on the right; a dice-cup rattle and landing sound when rolling; the home square of the player whose turn it is blinks. Player chips fit one row on narrow phones.
+- Every trace of mu.social and Eurosky is gone from the app and the legal texts: post, profile and feedback links open Bluesky.
+- Legal texts: Juan A. Esteban Ruiz is the sole controller; new Games section; sharing covers Tapiz and parchís images; device data includes local games; you can also complain to your own data protection authority.
+- Security: a late Parchís acceptance also checks that the two people are still mutuals.
+- The refresh deck button becomes a compact Deck button with a refresh icon, and a Mutuals button leads to your Parchís games with mutuals; both sit on the same line as the Tapiz and Parchís tabs. Mutuals shows a badge when a game is waiting for your move. The tabs, the button and the whole game fit on an iPhone screen without scrolling.
+- The board turns so your colour always sits at the bottom left, as on a table: red in games against the machines.
+- Each player's name sits on a glass label over the mascot in the centre of their home square.
+- The four game buttons share one row with the dice; when a piece has to be chosen, the piece buttons take their place on the same row. The "your turn to roll" text is gone (screen readers still hear it): the dice blink and wobble instead, and only blink with reduced motion.
+- Pieces are drawn as chips with an edge, a side and a shadow, so they stand out on the board when still.
+- Doubles force you to break any pair you are part of, whether both pieces are yours or one belongs to someone else.
+- Every square of the Parchís board shows its number (1 to 68), in a small pixel font that leaves room for the exit stars and safe-square flowers.
+- A mutual invited to Parchís who has not answered when the game starts (because the host started early or 24 hours went by) is no longer dropped: a machine plays their seat until they accept, and when they accept they take the seat back and play from that point. Starting early now asks for confirmation if someone has not answered yet.
+- The clubs a mutual belongs to are grouped in a button on the same line as their hobbies, opening a sheet with the list, instead of a row of chips.
+- Tapping a mutual's status on their card plays that mascot's sound and a short jump.
+- Parchís button in the profile sheet of a mutual (for example from the status stories), on the same line as the Bluesky button and the same size.
+- Parchís button in the header of a private conversation, next to Close, opening the same challenge picker with that person already chosen.
+- Messages and clubs notice a dead connection. If your account moves to another provider or the connection expires, Mutual forgets it and shows the connect button again instead of staying silent.
+- Parchís with your mutuals. Each card in Mutuals has a Parchís button, next to Invite to club, that opens a challenge picker: choose two to four players and up to three mutuals; the empty seats go to the machines. Invitees accept or decline from the bell or the new Parchís games page; the host can start early, and after 24 hours without an answer a machine takes the seat. Games are turn based with 24 hours per move: Mutual sends a notification only when it is your turn, and when time runs out a legal move is played for you. The server rolls the dice and checks every move with the same rules engine, plays the machines' turns at once and keeps a log that each phone replays with the same zoom and effects. Only the players can see a game; it is deleted three days after it ends, after 30 days without activity, or when a player blocks another or deletes their profile. You can leave a game and a machine takes your seat. The privacy policy explains this new processing.
+- Parchís. The empty deck now offers two games in glass tabs, Tapestry and Parchís, and remembers your choice. Parchís is played with two dice on the Spanish 68-square board, with two to four players: each die moves a piece, a 5 or a total of 5 brings a piece out, doubles roll again and force you to open a barrier, three doubles send the last piece home, and any two pieces on a square make a barrier. You choose which die to use by tapping it, and a magnifier (Z key) zooms the board on your movable pieces and can be dragged: you play red against the machines Lola, Pipo and Mika (there are always at least as many women as men among them), each with its own strategy and the same rules and dice as you. The rules engine is pure, shared code with its own tests, and the dice come from the browser's cryptographic generator. The game saves itself on the device and can be paused (also with the P key).
+- Pixel art in the style of the promotional video: each colour is a character from the video (heart, cat, sun and the ball with headphones), each home shows its character, and every move zooms the camera in to follow the enlarged piece with its own motion and effects: the heart beats and leaves hearts, the cat pounces with squash and stretch and stars, the sun spins and sheds sparks, and the ball dances and plays notes. Captures, pieces sent home, three doubles and reaching the goal have their own effects.
+- Share the end of a Parchís game on Bluesky, as with statuses and the Tapestry: the end panel has a Share on Bluesky button that, after you confirm, posts directly to your account with an image of the final board (1080 × 1080, with alt text) and a link to Mutual. The text names the machines you played against but never other people.
+- 16-bit style sound effects synthesised in the browser for the dice, each character's hops, landing, leaving home, captures, bonuses, doubles, penalties, the goal, winning and losing, with the Mutual theme looping in the background.
+- Playable by touch (tap a highlighted piece or the numbered buttons) and keyboard (Space or Enter to roll, D to switch die, 1 to 4 to choose, Z for the magnifier, P to pause). With reduced motion the moves happen without zoom or animation. A Rules panel lists the rules and the Mutual house rules.
+
+## 0.60 (2026-12-19)
+
+- Tapestry. When the Mutuals deck runs out of profiles, the empty screen becomes a 2048-style number-tile game drawn as pixel art in the style of the promotional video: a sunset world (a night one in dark mode) shows through the empty cells, the tiles are the video's blocks and the cat mascot keeps the beat. It appears with a short magic reveal and starts from a glass panel with a short explanation and a Play button, so the saved game is never resumed by surprise. Merge equal tiles to reach 2048, then keep playing if you wish. It is played by swiping on touch screens and with the arrow keys (or WASD) on a keyboard, with undo for the last move, and the controls are icon-only buttons beside the board, including a pause button (also the P key) that blocks the game and fades the music out until you resume. The mascot sits next to the score and best score. The game and the best score are saved on the device. The game code is loaded only when needed.
+- Magic sounds for sliding, merging (the pitch rises with the tile), winning, losing and beating your record, all synthesised in the browser.
+- The Mutual theme, the music of the promotional video, plays as a seamless loop only once you press Play. It is synthesised with Web Audio (no audio files), starts after the first touch, pauses when the app goes to the background and fades out when you leave the game or turn the sound off.
+- The empty deck shows a "Refresh deck" glass button above the game, away from the board, and the page stops scrolling while you play so swipes only move the tiles.
+- Lighter and smoother: the six extra languages and the legal texts now load on demand, which cuts the main script by about a third (249 to 156 KB compressed); tiles move with GPU transforms; unread counts refresh as soon as you return to the app.
+- Share your score on Bluesky from the game: a share button beside the board (your best score) and in the end panel (this game's score). After you confirm, Mutual posts it straight to your account with a link card, without opening a composer. It uses the Bluesky connection of Messages; if it is not connected, the panel offers to connect.
+- Verification badges (Bluesky and the trusted verifiers such as Eurosky) are gone: no badge on cards or profiles, no daily copy of verification records, no verifier moderation for admins and no lookup on each deck or Mutuals load. A migration deletes the copied verification data. The privacy policy no longer mentions it.
+- Fixed a font ligature that turned "fi" into a different glyph in pixel-font texts.
+
+## 0.59 (2026-12-18)
+
+- Open clubs. A club moderator can mark a club as open (checkbox inside the club). Open clubs are listed to every Mutual user at the bottom of the Clubs tab, each with "Join" and "Decline". Joining needs no approval. Declined clubs stop being listed to that person. Private clubs work as before. Removed members and people the moderator blocks cannot join.
+- Invite a mutual from inside the app. Any club member can pick a mutual and send an invitation; the person gets an alert (and the usual discreet push) and accepts or declines it under Clubs. In a private club an accepted invitation still goes to the moderator for approval, unless the moderator sent it. Invitations expire after 30 days.
+- The moderator's browser adds to the Bluesky group chat the members who are not in it yet (on opening Mutual, every ten minutes and when opening Clubs or a club). People who joined an open club get the chat invitation once the moderator opens Mutual.
+- Alerts: club permission alerts (join requests, invitations and moderation offers) now form their own group, second in the list, right under reports.
+- Inviting from a club now opens one panel with three options: invite one of your mutuals inside the app, post the invitation on your Bluesky account from the app (uses the messaging connection, no extra permission), or share with other apps (copy the link when the device cannot share).
+- The group chat button shows the number of new messages and the envelope wiggles (not with reduced motion). Clubs you belong to show the same envelope and number in the list. It checks every 20 seconds while the app is visible.
+- Moderation: a reported club now shows its name, hobby, format, members and moderator, and is marked if it no longer exists.
+- The invite panel is now a single centred row of equal buttons (Bluesky butterfly, system share, Close), with the list of mutuals below. Club invitation links are now `/c/<code>` and carry a generic preview card ("CLUBS" and the Mutual logo); old `#/c/<code>` links keep working. The Bluesky post is written in the language of the app.
+- The wordmark in the header uses the pixel typeface and colours of the promo film (Pixelify Sans, SIL OFL 1.1, bundled locally).
+- The chat window is wider and uses the full screen height; its send button is now an icon instead of wrapped text.
+- Open clubs: the Clubs tab shows only the 5 best matches, ordered by mutuals already inside, then physical proximity (same city, then region, for in-person clubs), then shared language with the moderator. A "See all" button opens a search by name, hobby or city with paged results. Clubs and Messages swap places in the bottom bar.
+- Posting a club invitation on Bluesky now attaches a link card (title "CLUBS · Mutual", club name and the preview image). If the image cannot be loaded the card is still attached without it. "My clubs" are ordered by recent activity: last chat message, last proposal by another member, or when you joined.
+- In "My clubs", tapping a club opens its group chat directly (content left-aligned, envelope with count and wiggle when there are new messages). An info icon to the left of the envelope opens the club page.
+- Profiles open in an internal window from more places: member names in the club page (members, requests and invite lists) and the status circles under the deck. Sheets (profile, hobbies, chat, club invitation) are now drawn on top of everything, which fixes the glitch where the second Mutuals card showed through when opening the first card's photo.
+- Mutual cards get an "Invite to club" button next to "Propose activity"; it lists your active clubs and sends the invitation. The header wordmark and handle fit narrow phones.
+- Alerts: groups with nothing new sink below the ones with unread items, and read items go after unread ones inside each group.
+- Messages: fixed a duplicated first conversation. A club chat with only two members was listed as a direct chat with the other member. Messages now shows direct chats only (club chats live in Clubs), merges repeated direct chats with the same person, and the alerts count follows the same rule.
+- Clubs: opening a club you don't belong to no longer shows the previous club's page with an error; it says the club doesn't exist or you're not a member. Invite links to open clubs now say "Open" and let people join straight away instead of asking for approval.
+- Creating a club checks the five-club limit before making the Bluesky group chat, and leaves the chat if the club can't be saved, so no orphan chats are left behind. The city field only shows for in-person clubs.
+- Alerts: the panel is fully opaque, the summary chips are taller, club permission alerts stack like the others, and club alerts show the club's name.
+- Opening a chat now clears its unread badge at once everywhere (Messages, Clubs, the chat button and the alerts bell) instead of waiting for the next check.
+- Mutual cards show "Member of:" with the clubs the person belongs to: open clubs, and private ones only if you are also a member. Settings has a switch to hide your clubs from your card (on by default). The data export includes it. The legal text says so.
+- The club list marks clubs with news: unread chat (envelope and number), join requests waiting for the moderator, and proposals by others since you last opened the club (a "News" tag).
+- Club group chats no longer appear in Messages, nor in the Messages counter or the alerts bell; they live under Clubs, whose tab now shows how many club chats have new messages.
+- If you are in a club but not yet in its Bluesky chat, the chat window shows "Waiting to be added to the chat" instead of a message box that would fail.
+- A new club's chat opens with a welcome message carrying the club name (also after a moderation handover). The moderator's browser sends it to existing club chats that are still empty.
+- New migration `0018_clubes_abiertos.sql`: `clubs.open`, `club_declined`, `club_invitations`. New migration `0019_ficha_clubes.sql`: `profiles.show_clubs`.
+
+## 0.58 (2026-12-18)
+
+- Clubs. A new tab replaces Spaces. Any member can create a private club (name, hobby, in person or online, optional city, a mascot). The creator moderates it. A Bluesky group chat with no public link is created from the moderator's browser with their messaging connection (`chat.bsky.group.createGroup`).
+- Joining only through a Mutual invitation link (`/#/c/<code>`, valid 14 days). The link page explains the steps and leads to sign-in. The moderator admits each request; admitting adds the person to the chat (`addMembers`). People the moderator blocks in Mutual cannot request; Bluesky blocks are enforced by the chat service. Removed members cannot rejoin.
+- When the moderator opens a club, Mutual compares the chat members with the club members and offers to remove anyone who is not in the club.
+- Proposals inside each club (up to 80 characters, optional date) with "count me in". Deleted on the 1st of each month.
+- Succession: if the moderator leaves, deletes their profile or does not renew, the longest-standing member is offered the role for 48 hours (alert and push). Accepting creates a new group chat with the members. If nobody accepts, or the club has no members left, it closes.
+- Moderators can close a club (the chat is locked). Members can report a club; admins can suspend it.
+- Club group chats open inside Mutual, in the same chat window as direct messages, and also appear in Messages. The notice about turning on messages hides once you are in an active club.
+- Alerts: a compact row of counters by type opens the list. Report alerts for admins are crimson and come first; once a report is resolved, both admins get a note, listed at the bottom.
+- New migration `0017_clubes.sql`. Club texts in eight languages (ca, gl, eu, de, fr and it need review).
+- Legal texts rewritten from scratch and kept only in Spanish and English; other languages show the English text. They now cover messages, status sharing, clubs, push, verification, usage limits and recipients, and drop outdated references (Colibri, "no messaging").
+- The status is now actually deleted from the database after one day. The data export now includes crush, activities, alerts, clubs, club requests and proposals, and reports made.
+- Consent version `2026-12-borrador-7`.
+
+## 0.57 (2026-12-18)
+
+- Second administrator (satanejo.satan.social) through a new `admins` table (migration 0016), added to the list from the environment; admin renewal applies to both. `wrangler.jsonc` is untouched.
+- Every mention of Eurosky is gone from the interface, texts and documents. Eurosky remains only as data in the verification sources. The app handle is now `mutual.app.leafplaza.eu` and links to its Bluesky profile; the handle under the logo is smaller.
+- Direct messages accept emoji reactions (add and remove, through `chat.bsky.convo.addReaction` and `removeReaction`).
+- Language names on cards are lowercase in Spanish, Catalan, Galician, French, Italian and Basque.
+- Mutual cards: the close and report buttons are gone. Swipe left to delete (with confirmation) or right to report. With a keyboard, Delete removes and R reports.
+- Statuses last one day. Two new ones: "I'm shivering" (teeth chattering, also in the sound) and "I'm tipsy" (a drunk raccoon), each with its looping MP4 with audio.
+- A strip of circles under the deck shows the mutuals who changed status, newest first, with the status mascot over the photo. Tapping one opens their card in Mutuals. The deck card is shorter so the buttons are visible without scrolling.
+- Alerts moved to a round bell button in the top bar, with a red dot when something is new. They are grouped and coloured by relevance: news (latest only), new crush, new match, unread messages, unread nudges. Match, message and nudge groups can be stacked and unstacked.
+- Status panel: shorter one-line text, no title. Sharing text now adds a line with "Share yours" and a link to Mutual.
+- "Communities" removed from Settings. The old Alerts tab is now "Spaces", a placeholder with a big mascot and a "coming soon" banner.
+- The mu buttons (open profile in mu.social, share status to mu) are removed; sharing a status offers Bluesky only.
+- Sign-ups from day 25 on expire on the first of the month two months later (this rule already existed and is covered by tests).
+
+## 0.56 (2026-12-17)
+
+- Share your status. After choosing a status, a bubble asks "Do you want to share your status?" with a mu button, a Bluesky button (both the same size) and "Not this time". Pressing mu or Bluesky creates one public post in your own account straight from your browser, with the same optional connection as messages; if it is not connected yet, you are sent to your provider to authorise it and the share finishes when you come back. Nothing passes through Mutual's servers and nothing is stored about it.
+- A button only appears when the final files for that status and destination are listed in the catalogue (`packages/core/moodshare.ts`). In this version every status lists its looping MP4 with its own 16-bit sound (`/moods/<id>-v1.mp4`, served by Mutual itself), so the bubble shows both buttons. Until a status lists a public web tile record, the mu button publishes the same video post, so both buttons create an identical post.
+- Choosing a status now plays its own short 16-bit chiptune sound (the same one as its web tile), generated in the browser with the Web Audio API. It respects the existing sound setting and plays nothing when clearing a status.
+- The post text is the status label in the language of the app, followed by the hashtag #mutual (a real tag, not plain text).
+- The mu button posts a link card that carries the web tile reference (`tile` with the record's AT-URI and CID, plus an optional thumbnail). The Bluesky button posts the video: the browser asks your server for a short service token, uploads the MP4 to Bluesky's video service and embeds the processed result (an animated GIF sent as an image would show as a still frame).
+- New texts in eight languages (ca, gl, eu, de, fr and it need review by native speakers). The privacy text now says that Mutual only writes to your account when you ask it to share your status. The activity register is updated. No migration.
+
 ## 0.55 (2026-12-17)
 
 - Back to the classic logo and app icons (no mascots). The clover and cat artwork is removed.

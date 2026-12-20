@@ -1,21 +1,20 @@
 # Legal notes / Notas jurídicas
 
-The legal texts shown in the app (`packages/i18n/legal.ts`, Spanish original; English and six more as courtesy translations in `packages/i18n/lang`) are **drafts pending legal review**, written for the author's own instance in Spain. They are not legal advice. Anyone running an instance is responsible for adapting them to their situation.
+The legal texts shown in the app (`packages/i18n/legal.ts`) exist only in Spanish (original) and English. Other interface languages show the English text with a note that the Spanish version prevails. They are **drafts written without professional legal review**, for the author's own instance in Spain. They are not legal advice. Anyone running an instance is responsible for adapting them.
 
-Los textos legales de la aplicación son **borradores pendientes de revisión jurídica**, escritos para la instancia del autor en España. No son asesoramiento jurídico. Quien ejecute una instancia es responsable de adaptarlos a su caso.
+Los textos legales de la aplicación existen solo en español (original) e inglés. Los demás idiomas de la interfaz muestran el inglés con una nota de que prevalece el español. Son **borradores sin revisión jurídica profesional**, escritos para la instancia del autor en España.
 
 ## Pending items / Pendiente de revisión
 
-- Whether the Spanish LSSI-CE applies to a free, non-profit service and which provider details must be shown.
-- Whether the Cloudflare data processing agreement applies to the free plan and how the processor relationship is documented.
-- Real retention of D1 backups (Time Travel keeps restore points for a limited period on the free plan; confirm).
-- Legal basis and duties regarding minors who falsely declare to be adults.
-- Data protection impact assessment (GDPR art. 35) and record of processing activities.
-- International transfers (Cloudflare, and Bluesky when identities are resolved in the browser).
-- Whether the HMAC fingerprints count as pseudonymisation and not anonymity. The text says pseudonymised personal data; confirm.
-- Legal basis per purpose, information for people who do not use Mutual if any processing about them remained, and age verification.
-- The consent for the sign-up is bundled with the terms. Review whether it must be separate.
+- LSSI-CE, article 10: whether it applies to a free, non-profit personal service and whether a postal address and tax ID must be published. The texts give name, country and email only.
+- Digital Services Act: whether Mutual is an information society service under Directive (EU) 2015/1535. The terms follow articles 11 to 17 as good practice (point of contact, moderation information, reasons and review).
+- Cloudflare: whether its data processing addendum applies to the free plan in practice, and current status of its Data Privacy Framework certification.
+- Bluesky as an independent controller for messages, group chats and posts made from the browser.
+- Special categories (article 9 GDPR) that a club name could reveal, and whether the prohibition in the terms is a sufficient measure.
+- D1 backup retention (Time Travel).
+- Consent bundled with the terms at sign-up (version `2026-12-borrador-7`); there is no re-consent flow for existing users.
+- Age verification and duties regarding minors who falsely declare to be adults.
 
 ## Scope
 
-Mutual only records a declaration of interest and tells people about a match. It does not organise meetings, offer chat, verify identities or mediate. What happens afterwards happens outside the app and is each person's responsibility.
+Mutual records statements of interest, tells people about matches and hosts the list and proposals of private clubs. It does not arrange meetings, verify identities or read messages. Messages and group chats happen on Bluesky.

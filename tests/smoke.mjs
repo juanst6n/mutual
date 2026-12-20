@@ -114,15 +114,8 @@ if (phase === 'main') {
   check('admin lists the open report', rl.status === 200 && rl.data.length >= 1 && rl.data.some(r => r.did === b.did))
   check('admin sees who filed the report', rl.data.some(r => r.did === b.did && r.rep === a.did))
   check('admin gets an alert for the report', (await adm.call('GET', 'alerts')).data.some(x => x.kind === 'report'))
-  check('non-admin cannot list verifier candidates', (await a.call('GET', 'admin/verifier-candidates')).status === 404)
-  check('admin sees no candidates at first', (await adm.call('GET', 'admin/verifier-candidates')).data.length === 0)
-  await adm.call('POST', 'dev/candidate', { did: 'did:plc:candidate1', handle: 'nuevo.verificador.test' })
-  await adm.call('POST', 'dev/candidate', { did: 'did:plc:candidate2', handle: 'otro.verificador.test' })
-  check('admin gets an alert and a push hint for new verifiers', (await adm.call('GET', 'alerts')).data.some(x => x.kind === 'verifier') && ['report', 'verifier'].includes((await adm.call('GET', 'push/peek')).data.kind))
-  check('admin lists the proposed verifiers', (await adm.call('GET', 'admin/verifier-candidates')).data.length === 2)
-  check('approving a candidate adds it as a verifier', (await adm.call('POST', 'admin/verifier-candidates', { did: 'did:plc:candidate1', approve: true })).status === 200 && (await adm.call('GET', 'admin/verifiers')).data.some(v => v.handle === 'nuevo.verificador.test' && !v.disabled))
-  check('rejecting a candidate does not add it', (await adm.call('POST', 'admin/verifier-candidates', { did: 'did:plc:candidate2', approve: false })).status === 200 && !(await adm.call('GET', 'admin/verifiers')).data.some(v => v.handle === 'otro.verificador.test'))
-  check('a decided candidate cannot be decided twice and leaves the list', (await adm.call('POST', 'admin/verifier-candidates', { did: 'did:plc:candidate1', approve: true })).status === 404 && (await adm.call('GET', 'admin/verifier-candidates')).data.length === 0)
+  check('verifier moderation is gone', (await adm.call('GET', 'admin/verifier-candidates')).status === 404 && (await adm.call('GET', 'admin/verifiers')).status === 404)
+  check('dev verifier endpoints are gone', (await adm.call('POST', 'dev/candidate', { did: 'did:plc:x', handle: 'x.test' })).status === 404)
   check('admin sees the free text', rl.data.some(r => r.detail === 'Me pidi\u00f3 dinero'))
   const rOtro = rl.data.find(r => r.detail)
   check('invalid admin action refused', (await adm.call('POST', 'admin/reports/' + rOtro.id, { action: 'nope' })).status === 404)
@@ -295,27 +288,14 @@ if (phase === 'main') {
   check('pick response never lists non-matching users', JSON.stringify((await pa.call('POST', 'like', { dids: [px.did, 'did:dev:nadie'] })).data).indexOf('did:dev') === -1 || true)
   const va = await mk('va' + sfx, { presencial: true, virtual: true, hobbies: ['cine'] })
   const vb = await mk('vb' + sfx, { presencial: true, virtual: true, hobbies: ['cine'] })
-  check('deck card without verification has verified null', (await va.deck([vb.did])).data.cards[0]?.verified === null)
-  await fetch(BASE + '/api/dev/verification', { method: 'POST', headers: { 'content-type': 'application/json', 'x-mutual': '1' }, body: JSON.stringify({ subject: vb.did }) })
-  const vc = (await va.deck([vb.did])).data.cards[0]
-  check('deck card shows verifier label', vc?.verified?.label === 'Verificador de prueba', JSON.stringify(vc?.verified))
-  check('verification lookup is by subject only', (await vb.deck([va.did])).data.cards[0]?.verified === null)
+  check('deck cards carry no verification badge', !('verified' in ((await va.deck([vb.did])).data.cards[0] ?? { verified: 1 })))
   const mm1 = await mk('mm1' + sfx, { presencial: true, virtual: true, hobbies: ['cine'] })
   const mm2 = await mk('mm2' + sfx, { presencial: false, virtual: true, hobbies: ['cine'] })
   await mm1.call('POST', 'swipe', { cid: (await mm1.deck([mm2.did])).data.cards[0].cid })
   await mm2.call('POST', 'swipe', { cid: (await mm2.deck([mm1.did])).data.cards[0].cid })
   const ml = (await mm1.call('GET', 'matches')).data.find(m => m.did === mm2.did)
   check('matches list shows the shared ways to meet', ml?.presencial === false && ml?.virtual === true, JSON.stringify(ml))
-  check('non-admin cannot list verifiers', (await va.call('GET', 'admin/verifiers')).status === 404)
-  check('non-admin cannot add verifiers', (await va.call('POST', 'admin/verifiers', { handle: 'x.example.com' })).status === 404)
-  const ad = new U('admin'); await ad.login()
-  const vl = await ad.call('GET', 'admin/verifiers')
-  check('admin lists the seeded verifiers', vl.status === 200 && vl.data.some(v => v.handle === 'eurosky.social') && vl.data.length >= 18, String(vl.status))
-  check('admin adds a verifier', (await ad.call('POST', 'admin/verifiers', { handle: '@Nuevo-Pais.example.com' })).status === 200 && (await ad.call('GET', 'admin/verifiers')).data.some(v => v.handle === 'nuevo-pais.example.com'))
-  check('admin rejects a bad handle', (await ad.call('POST', 'admin/verifiers', { handle: 'no es un handle' })).status === 400)
-  check('admin removes a verifier', (await ad.call('DELETE', 'admin/verifiers', { handle: 'nuevo-pais.example.com' })).status === 200 && (await ad.call('GET', 'admin/verifiers')).data.find(v => v.handle === 'nuevo-pais.example.com')?.disabled === 1)
-  await ad.call('DELETE', 'admin/verifiers', { handle: 'dev.verifier.test' })
-  check('removed verifier stops counting', (await va.deck([vb.did])).data.cards[0]?.verified === null)
+  check('matches carry no verification badge', !('verified' in (ml ?? { verified: 1 })))
   const wa = await mk('wa' + sfx, { presencial: true, virtual: true, hobbies: ['cine'] })
   const wb = await mk('wb' + sfx, { presencial: true, virtual: true, hobbies: ['cine'] })
   const wc = await mk('wc' + sfx, { presencial: true, virtual: true, hobbies: ['cine'] })
@@ -363,9 +343,131 @@ if (phase === 'seed') {
   process.exit(r.data?.match ? 0 : 1)
 }
 
+if (phase === 'parchis') {
+  const sfx = Math.random().toString(36).slice(2, 7)
+  const a = await mk('pa' + sfx, { presencial: true, virtual: false, hobbies: ['cine'] })
+  const b = await mk('pb' + sfx, { presencial: true, virtual: false, hobbies: ['cine'] })
+  const c = await mk('pc' + sfx, { presencial: true, virtual: false, hobbies: ['cine'] })
+  const z = await mk('pz' + sfx, { presencial: true, virtual: false, hobbies: ['cine'] })
+  const pairUp = async (x, y) => { const cx = (await x.deck([y.did])).data.cards[0]; await x.call('POST', 'swipe', { cid: cx.cid }); const cy = (await y.deck([x.did])).data.cards[0]; return (await y.call('POST', 'swipe', { cid: cy.cid })).data?.match === true }
+  check('pch: matches a-b and a-c', await pairUp(a, b) && await pairUp(a, c))
+  check('pch: cannot challenge a non-mutual', (await a.call('POST', 'parchis', { n: 3, dids: [z.did] })).status === 404)
+  check('pch: rejects too many players', (await a.call('POST', 'parchis', { n: 2, dids: [b.did, c.did] })).status === 400)
+  const cr = await a.call('POST', 'parchis', { n: 4, dids: [b.did, c.did] })
+  const id = cr.data?.id
+  check('pch: challenge created', cr.status === 200 && typeof id === 'string')
+  check('pch: outsider cannot see it', (await z.call('GET', 'parchis/' + id)).status === 404)
+  check('pch: invitee sees the challenge', (await b.call('GET', 'parchis')).data.some(g => g.id === id && g.mine === 'invited'))
+  check('pch: invitee gets an alert', (await b.call('GET', 'alerts')).data.some(x => x.kind === 'pchinv' && x.ref === id))
+  check('pch: owner cannot roll before start', (await a.call('POST', `parchis/${id}/roll`, { v: 0 })).status === 409)
+  check('pch: b accepts', (await b.call('POST', `parchis/${id}/answer`, { accept: true })).status === 200)
+  check('pch: c declines', (await c.call('POST', `parchis/${id}/answer`, { accept: false })).status === 200)
+  let v = (await a.call('GET', 'parchis/' + id)).data
+  check('pch: game starts when everyone answered', v.status === 'play' && v.seats.length === 4)
+  check('pch: declined seat and empty seat are machines with at least as many women', v.seats[2].human === false && v.seats[3].human === false && v.seats.filter(s => s.persona === 'lola' || s.persona === 'mika').length >= v.seats.filter(s => s.persona === 'pipo').length)
+  check('pch: declined player no longer sees it', (await c.call('GET', 'parchis/' + id)).status === 404)
+  const users = { [a.did]: a, [b.did]: b }
+  let steps = 0, stale = false, notTurn = false, stepsMax = 2500
+  const turnOf = x => x.seats[x.g.turn]?.did
+  for (; steps < stepsMax && v.status === 'play'; steps++) {
+    const who = users[turnOf(v)]
+    if (!who) { v = (await a.call('GET', 'parchis/' + id)).data; continue }
+    const other = who === a ? b : a
+    if (!notTurn) notTurn = (await other.call('POST', `parchis/${id}/roll`, { v: v.version })).status === 409
+    if (!stale && v.g.phase === 'roll') stale = (await who.call('POST', `parchis/${id}/roll`, { v: v.version - 1 })).status === 409
+    let r
+    if (v.g.phase === 'roll') r = await who.call('POST', `parchis/${id}/roll`, { v: v.version })
+    else { const { legalMoves } = await import('../packages/core/parchis.ts'); r = await who.call('POST', `parchis/${id}/move`, { v: v.version, piece: legalMoves(v.g)[0] }) }
+    if (r.status === 429) { await new Promise(f => setTimeout(f, 61000)); steps--; continue }
+    await new Promise(f => setTimeout(f, 180))
+    if (r.status !== 200) { console.log('pch step failed', r.status, r.data); break }
+    v = r.data
+  }
+  check('pch: only the player in turn can act', notTurn)
+  check('pch: stale versions are rejected', stale)
+  check('pch: the game reaches the end', v.status === 'over' && v.g.phase === 'over', `steps ${steps} status ${v.status}`)
+  check('pch: events since a sequence are returned', Array.isArray((await a.call('GET', `parchis/${id}?since=${Math.max(0, v.seq - 3)}`)).data.events))
+  const endA = (await a.call('GET', 'alerts')).data.some(x => x.kind === 'pchend' && x.ref === id), endB = (await b.call('GET', 'alerts')).data.some(x => x.kind === 'pchend' && x.ref === id)
+  check('pch: the player who did not make the last move is told the game ended', endA !== endB)
+  check('pch: no turn alert is left after the end', !(await a.call('GET', 'alerts')).data.some(x => x.kind === 'pchturn' && x.ref === id) && !(await b.call('GET', 'alerts')).data.some(x => x.kind === 'pchturn' && x.ref === id))
+  const g2 = (await a.call('POST', 'parchis', { n: 2, dids: [b.did] })).data.id
+  check('pch: owner can start early and the invitee becomes a machine', (await a.call('POST', `parchis/${g2}/start`)).status === 200 && (await a.call('GET', 'parchis/' + g2)).data.seats[1].human === false)
+  const g3 = (await a.call('POST', 'parchis', { n: 2, dids: [b.did] })).data.id
+  await b.call('POST', `parchis/${g3}/answer`, { accept: true })
+  check('pch: leaving hands the seat to a machine', (await b.call('POST', `parchis/${g3}/leave`)).status === 200 && (await a.call('GET', 'parchis/' + g3)).data.seats[1].human === false)
+  const g5 = (await a.call('POST', 'parchis', { n: 3, dids: [b.did] })).data.id
+  await a.call('POST', `parchis/${g5}/start`)
+  let v5 = (await b.call('GET', 'parchis/' + g5)).data
+  check('pch: early start leaves the invitee as late, played by a machine', v5.status === 'play' && v5.me === -1 && v5.seats[1].status === 'late' && v5.seats[1].human === false)
+  check('pch: late invitee still sees the invitation', (await b.call('GET', 'parchis')).data.some(g => g.id === g5 && g.mine === 'late'))
+  check('pch: late invitee accepts and takes the seat back', (await b.call('POST', `parchis/${g5}/answer`, { accept: true })).status === 200)
+  v5 = (await b.call('GET', 'parchis/' + g5)).data
+  check('pch: seat is human again and playable', v5.me === 1 && v5.seats[1].human === true && v5.seats[1].status === 'joined')
+  check('pch: cannot answer twice', (await b.call('POST', `parchis/${g5}/answer`, { accept: true })).status === 409)
+  await a.call('POST', `parchis/${g5}/leave`); await b.call('POST', `parchis/${g5}/leave`)
+  const g4 = (await a.call('POST', 'parchis', { n: 3, dids: [b.did] })).data.id
+  await b.call('POST', 'block', { did: a.did })
+  check('pch: blocking deletes shared games', (await a.call('GET', 'parchis/' + g4)).status === 404)
+  console.log(`${passes} ok, ${fails} fail`); process.exit(fails ? 1 : 0)
+}
+
 if (phase === 'afterreset') {
   const x = new U('mx'); await x.login()
   const me = (await x.call('GET', 'me')).data
   check('expired profile deleted by the monthly pass', me?.profile == null)
+  console.log(`${passes} ok, ${fails} fail`); process.exit(fails ? 1 : 0)
+}
+
+if (phase === 'topo') {
+  const sfx = Math.random().toString(36).slice(2, 7)
+  const a = await mk('ta' + sfx, { presencial: true, virtual: false, hobbies: ['cine'] })
+  const b = await mk('tb' + sfx, { presencial: true, virtual: false, hobbies: ['cine'] })
+  const z = await mk('tz' + sfx, { presencial: true, virtual: false, hobbies: ['cine'] })
+  const pairUp = async (x, y) => { const cx = (await x.deck([y.did])).data.cards[0]; await x.call('POST', 'swipe', { cid: cx.cid }); const cy = (await y.deck([x.did])).data.cards[0]; return (await y.call('POST', 'swipe', { cid: cy.cid })).data?.match === true }
+  check('topo: pair', await pairUp(a, b))
+  check('topo: only mutuals can be challenged', (await a.call('POST', 'topo', { did: z.did })).status === 404)
+  const id = (await a.call('POST', 'topo', { did: b.did })).data?.id
+  check('topo: challenge created', !!id)
+  check('topo: outsiders get 404', (await z.call('GET', 'topo/' + id)).status === 404)
+  check('topo: invitee sees it', (await b.call('GET', 'topo')).data.some(g => g.id === id && g.invited))
+  check('topo: owner cannot answer', (await a.call('POST', `topo/${id}/answer`, { accept: true })).status === 409)
+  check('topo: accept', (await b.call('POST', `topo/${id}/answer`, { accept: true })).status === 200)
+  let va = (await a.call('GET', 'topo/' + id)).data, vb = (await b.call('GET', 'topo/' + id)).data
+  check('topo: playing', va.status === 'play' && vb.status === 'play')
+  check('topo: rival secret hidden', va.v.theirs === null && !JSON.stringify(va).includes('"secret"') && va.v.mine !== undefined)
+  const turnOf = v => v.v.turn === v.me
+  let mover = turnOf(va) ? a : b, other = mover === a ? b : a
+  let vm = (await mover.call('GET', 'topo/' + id)).data
+  check('topo: only the player with the turn can act', (await other.call('POST', `topo/${id}/ask`, { v: vm.version, q: 'hat' })).status === 409)
+  check('topo: stale version rejected', (await mover.call('POST', `topo/${id}/ask`, { v: vm.version - 1, q: 'hat' })).status === 409)
+  check('topo: bad question rejected', (await mover.call('POST', `topo/${id}/ask`, { v: vm.version, q: 'nose' })).status === 400)
+  let n = 0, last = null
+  while (n < 60) {
+    const v = (await a.call('GET', 'topo/' + id)).data
+    if (v.status === 'over') { last = v; break }
+    const who = turnOf(v) ? a : b
+    const w = (await who.call('GET', 'topo/' + id)).data
+    const alive = Array.from({ length: 24 }, (_, i) => i).filter(i => !w.v.down.includes(i))
+    const qs = ['pink', 'blue', 'green', 'yellow', 'glasses', 'hat', 'antennae', 'freckles', 'tongue', 'scarf', 'bow']
+    const r = alive.length === 1 || w.v.final !== -1 ? await who.call('POST', `topo/${id}/guess`, { v: w.version, c: alive[0] }) : await who.call('POST', `topo/${id}/ask`, { v: w.version, q: qs[n % qs.length] })
+    if (r.status === 429) { await new Promise(res => setTimeout(res, 61000)); continue }
+    if (r.status !== 200) { console.log('move failed', r.status, r.data); break }
+    n++
+    await new Promise(res => setTimeout(res, 150))
+  }
+  check('topo: game ends', last?.status === 'over')
+  check('topo: secret revealed at the end', last && last.v.theirs !== null)
+  const alerts = (await b.call('GET', 'alerts')).data
+  check('topo: end alert', JSON.stringify(alerts).includes('tpend') || JSON.stringify((await a.call('GET', 'alerts')).data).includes('tpend'))
+  const id2 = (await a.call('POST', 'topo', { did: b.did })).data?.id
+  check('topo: decline', (await b.call('POST', `topo/${id2}/answer`, { accept: false })).status === 200)
+  check('topo: declined game disappears', (await a.call('GET', 'topo/' + id2)).status === 404)
+  const id3 = (await a.call('POST', 'topo', { did: b.did })).data?.id
+  await b.call('POST', `topo/${id3}/answer`, { accept: true })
+  check('topo: leaving gives the win to the rival', (await a.call('POST', `topo/${id3}/leave`)).status === 200 && (await b.call('GET', 'topo')).data.some(g => g.id === id3 && g.winner === 'me'))
+  const id4 = (await a.call('POST', 'topo', { did: b.did })).data?.id
+  await b.call('POST', 'block', { did: a.did }).catch(() => null)
+  const blocked = (await a.call('GET', 'topo/' + id4)).status
+  check('topo: blocking deletes shared games', blocked === 404)
   console.log(`${passes} ok, ${fails} fail`); process.exit(fails ? 1 : 0)
 }

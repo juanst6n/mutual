@@ -1,6 +1,6 @@
 # Mutual
 
-**Conoce a gente de tu entorno en AT Protocol por lo que os gusta hacer.** Mutual es una aplicación web progresiva, con gestos de deslizar, para cuentas de Bluesky, Eurosky y otras de AT Protocol. Ves a personas conectadas contigo en el grafo social, marcas a las que te gustaría conocer (en persona, en línea o de las dos formas) y solo cuando el interés es mutuo se revela algo.
+**Conoce a gente de tu entorno en AT Protocol por lo que os gusta hacer.** Mutual es una aplicación web progresiva, con gestos de deslizar, para cuentas de Bluesky y otras de AT Protocol. Ves a personas conectadas contigo en el grafo social, marcas a las que te gustaría conocer (en persona, en línea o de las dos formas) y solo cuando el interés es mutuo se revela algo.
 
 Instancia en funcionamiento (beta): <https://mutual.allbut.art> · Interfaz y textos legales en **ocho idiomas** (alemán, catalán, español, euskera, francés, gallego, inglés, italiano; los textos legales que no están en español son traducciones de cortesía) · [Read in English](README.md)
 
@@ -57,7 +57,7 @@ Mutual se ha desarrollado mediante **vibe coding**: el autor dirigió el product
 
 ## Independencia
 
-Mutual es un proyecto independiente. No está afiliado a Bluesky, Eurosky, mu.social ni a ningún otro servicio de AT Protocol, ni cuenta con su respaldo.
+Mutual es un proyecto independiente. No está afiliado a Bluesky ni a ningún otro servicio de AT Protocol, ni cuenta con su respaldo.
 
 ## Licencia y créditos
 

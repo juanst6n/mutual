@@ -81,3 +81,10 @@ export async function body(req: Request, max = 8_000): Promise<Record<string, an
   try { const v = JSON.parse(text); if (v && typeof v === 'object' && !Array.isArray(v)) return v } catch {}
   return fail(400, 'bad_request')
 }
+
+export async function adminDids(env: Env): Promise<string[]> {
+  const fromEnv = String(env.ADMIN_DIDS ?? '').split(',').map(s => s.trim()).filter(Boolean)
+  let rows: { did: string }[] = []
+  try { rows = await all<{ did: string }>(env.DB, 'SELECT did FROM admins') } catch { rows = [] }
+  return [...new Set([...fromEnv, ...rows.map(r => r.did)])]
+}

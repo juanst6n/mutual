@@ -1,32 +1,35 @@
 # Evaluación de impacto en protección de datos (borrador)
 
-Documento de trabajo, no asesoramiento jurídico. Versión 0.38, 2026-12-14. Responsable: Juan A. Esteban Ruiz, a título personal, España.
+Documento de trabajo, no asesoramiento jurídico. Versión 0.58, 18 de diciembre de 2026. Responsable: Juan A. Esteban Ruiz, a título personal, España.
 
 ## 1. ¿Hace falta?
-Indicadores de la lista de la AEPD que pueden concurrir: elaboración de perfiles y evaluación de preferencias personales (orden del mazo); combinación de datos de varias fuentes (Bluesky, ATlas, verificadores); identificadores únicos persistentes (DID); posible revelación de aspectos íntimos por aficiones; riesgo de acceso de menores. No concurren, según lo conocido: gran escala (NO VERIFICADO), decisiones automatizadas con efectos jurídicos. Decisión provisional: se documenta esta evaluación por prudencia.
+Pueden concurrir varios criterios de la lista de la AEPD: evaluación de preferencias personales (orden del mazo), combinación de fuentes (Bluesky, ATlas, verificadores), identificadores persistentes (DID), posible revelación de aspectos íntimos (aficiones, pertenencia a clubes) y riesgo de acceso de menores. No consta gran escala (NO VERIFICADO) ni decisiones automatizadas con efectos jurídicos. Se mantiene esta evaluación por prudencia.
 
-## 2. Descripción del tratamiento
-Mutual muestra, entre personas conectadas en AT Protocol, tarjetas con datos públicos de Bluesky y aficiones elegidas, y avisa solo si el interés es mutuo. No ofrece chat ni organiza encuentros. Datos y plazos: ver registro de actividades.
+## 2. Descripción
+Mutual muestra, entre personas conectadas en AT Protocol, tarjetas con datos públicos de Bluesky y aficiones elegidas, y avisa si el interés es mutuo. Desde la 0.54 permite, de forma opcional y en el navegador, usar los mensajes de Bluesky; desde la 0.56, compartir el estado; desde la 0.58, clubes privados con chat de grupo de Bluesky. Datos y plazos: ver el registro de actividades.
 
 ## 3. Necesidad y proporcionalidad
-- Minimización: perfil sin texto libre, sin fotos propias, sin género ni orientación, sin ubicación precisa. La ciudad de ATlas es opcional y se guarda solo la clave y el nombre.
-- Limitación temporal: borrado mensual si no se confirma.
-- Nadie conoce lo que otra persona ha marcado hasta que hay reciprocidad.
-- El orden del mazo no oculta a nadie ni decide coincidencias.
+- Minimización: sin texto libre en el perfil, sin fotos propias, sin género ni orientación, sin ubicación precisa. En clubes, texto libre solo en el nombre (≤ 50) y las propuestas (≤ 80).
+- Limitación temporal: borrado mensual; estado de un día; propuestas de club hasta el día 1; solicitudes 30 días; enlaces 14 días.
+- Reciprocidad antes de revelar intereses.
+- Mensajes, chats de grupo y publicaciones no pasan por los servidores de Mutual.
 
 ## 4. Riesgos y medidas
-| Riesgo | Medida actual | Riesgo residual |
+| Riesgo | Medida | Riesgo residual |
 |---|---|---|
-| Inferencia de aspectos íntimos por aficiones o por marcar a alguien | Aficiones de lista cerrada; aviso de confirmación en «Naturismo»; no se deducen categorías | Medio |
-| Exposición de relaciones entre personas | Huellas HMAC; reciprocidad antes de revelar | Medio-bajo |
-| Acceso de menores | Declaración de mayoría de edad, motivo de denuncia «posible menor», suspensión | Medio |
-| Contacto no deseado tras una coincidencia | Bloquear y denunciar; consejos de seguridad | Medio |
-| Mal uso de denuncias (falsas, datos de terceros) | Texto limitado y con aviso; acceso solo de quien modera; 90 días | Medio-bajo |
-| Brecha de la base de datos | Mínimos datos, borrado mensual, secretos fuera del repositorio, cabeceras de seguridad, límite de uso | Medio-bajo |
-| Dependencia de terceros (Cloudflare, Bluesky, ATlas) | Fallo elegante si ATlas no responde; sin datos de terceros sin opt-in | Medio-bajo |
+| Inferencia de aspectos íntimos por aficiones | Lista cerrada; aviso en «Naturismo» | Medio |
+| Revelación de datos especialmente protegidos por pertenecer a un club | Prohibición en las condiciones de clubes cuyo nombre o propuestas los revelen; clubes privados sin listado; denuncia de clubes; suspensión por el responsable | Medio |
+| Exposición de la pertenencia a un club ante los demás miembros y ante quien tenga un enlace | Aviso previo; el enlace muestra solo nombre, afición, modalidad, ciudad, mascota e invitante; caduca a los 14 días | Medio-bajo |
+| Mensajes de grupo sin cifrado de extremo a extremo | Aviso claro; Mutual no los lee ni guarda; moderación de Bluesky | Medio |
+| Personas ajenas a Mutual en el chat de un club | Sin enlace público del chat; comprobación desde el navegador de quien modera y expulsión | Medio-bajo |
+| Permiso amplio sobre la cuenta al conectar mensajes | Voluntario, solo en el navegador, desconexión inmediata | Medio |
+| Exposición de relaciones | Huellas HMAC; reciprocidad | Medio-bajo |
+| Acceso de menores | Declaración de edad, motivo de denuncia «posible menor», suspensión | Medio |
+| Contacto no deseado | Bloquear, denunciar, expulsar de clubes | Medio |
+| Brecha de la base de datos | Datos mínimos, borrado mensual, secretos fuera del código, límites de uso | Medio-bajo |
 
 ## 5. Conclusión provisional
-Con las medidas indicadas el riesgo residual se considera aceptable para un servicio pequeño y gratuito. Condiciones: revisión de los textos legales, verificación de copias de seguridad, y reevaluar si crece la escala o se añaden funciones (grupos, mensajería).
+El riesgo residual se considera aceptable para un servicio pequeño y gratuito, condicionado a la revisión profesional de los textos y a reevaluar si crece la escala.
 
 ## 6. Pendiente
-Revisión profesional de las bases jurídicas, de la suficiencia de las medidas sobre menores y de las transferencias internacionales.
+Revisión profesional de bases jurídicas, de las medidas sobre menores, de la aplicación del RGPD a la información que muestra un enlace de invitación, y de las transferencias internacionales.

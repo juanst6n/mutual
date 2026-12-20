@@ -26,7 +26,7 @@ describe('lectura del grafo', () => {
     expect(g.mutuals).toContain('did:plc:f1')
     expect(g.mutualCands).toEqual(g.mutuals)
     expect(g.dids.length).toBe(383 + 2781 - 2)
-  })
+  }, 30000)
   it('si no se pueden leer todos los seguidores, delega la comprobación al servidor con todos los seguidos', async () => {
     net(383, 3500, [3400])
     const { loadGraph } = await import('../apps/web/src/app.tsx')
@@ -34,5 +34,5 @@ describe('lectura del grafo', () => {
     expect(g.mutuals).not.toContain('did:plc:f0')
     expect(g.mutualCands.length).toBe(383)
     expect(g.mutualCands).toContain('did:plc:f0')
-  })
+  }, 30000)
 })

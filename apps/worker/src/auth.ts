@@ -1,6 +1,6 @@
 import { OAuthClient, MemoryStore, type StateStore, type ClientAssertionPrivateJwk } from '@atcute/oauth-node-client'
 import { CompositeDidDocumentResolver, CompositeHandleResolver, DohJsonHandleResolver, LocalActorResolver, PlcDidDocumentResolver, WebDidDocumentResolver, WellKnownHandleResolver } from '@atcute/identity-resolver'
-import { DAY, baseUrl, first, isLocal, open, randomId, run, seal, sha256, type Env } from './lib.ts'
+import { DAY, adminDids, baseUrl, first, isLocal, open, randomId, run, seal, sha256, type Env } from './lib.ts'
 
 const didResolver = new CompositeDidDocumentResolver({ methods: { plc: new PlcDidDocumentResolver(), web: new WebDidDocumentResolver() } })
 const handleResolver = new CompositeHandleResolver({
@@ -50,5 +50,5 @@ export async function currentUser(env: Env, req: Request): Promise<Me | null> {
   const hash = await sha256(token)
   const row = await first<{ did: string }>(env.DB, 'SELECT did FROM sessions WHERE token_hash=? AND expires_at>?', hash, Date.now())
   if (!row) return null
-  return { did: row.did, token_hash: hash, admin: (env.ADMIN_DIDS ?? '').split(',').filter(Boolean).includes(row.did) }
+  return { did: row.did, token_hash: hash, admin: (await adminDids(env)).includes(row.did) }
 }

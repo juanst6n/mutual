@@ -1,11 +1,9 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
-import { I18N, LOCALES, pickLocale, type Key, type Locale } from '../../../packages/i18n/index.ts'
+import { LOCALES, pickLocale, type Key, type Locale } from '../../../packages/i18n/index.ts'
+import { dict, loadLocale, localeReady } from '../../../packages/i18n/web.ts'
 import { pickVias } from '../../../packages/core/deck.ts'
-import { bskyCheck } from '../../../packages/core/verifiers.ts'
 import { chatSetting, type ChatSetting } from '../../../packages/core/chat.ts'
 
-export type Check = { label: string; handle: string; src?: 'bsky' }
-const bskyOf = (v: unknown): Check | null => { const c = bskyCheck(v); return c ? { ...c, src: 'bsky' } : null }
 
 export class ApiError extends Error { constructor(public code: string) { super(code) } }
 
@@ -22,18 +20,20 @@ export interface Ctx { t: T; locale: Locale; setLocale: (l: Locale) => void; me:
 export const C = createContext<Ctx>(null!)
 export const useApp = () => useContext(C)
 
-export const translator = (locale: Locale): T => (key, vars) => Object.entries(vars ?? {}).reduce((s, [k, v]) => s.replace(`{${k}}`, String(v)), I18N[locale][key] ?? key)
+export const translator = (locale: Locale): T => (key, vars) => Object.entries(vars ?? {}).reduce((s, [k, v]) => s.replace(`{${k}}`, String(v)), dict(locale)[key] ?? key)
 
 const store = {
   get(k: string): string | null { try { return localStorage.getItem(k) } catch { return mem.get(k) ?? null } },
-  set(k: string, v: string) { try { localStorage.setItem(k, v) } catch { mem.set(k, v) } }
+  set(k: string, v: string) { try { localStorage.setItem(k, v) } catch { mem.set(k, v) } },
+  remove(k: string) { try { localStorage.removeItem(k) } catch { mem.delete(k) } }
 }
 const mem = new Map<string, string>()
 export const storage = store
 
 export function useLocale(): [Locale, (l: Locale) => void] {
   const [l, set] = useState<Locale>(() => { const v = store.get('lang'); return LOCALES.includes(v as Locale) ? (v as Locale) : pickLocale(navigator.languages?.length ? navigator.languages : [navigator.language]) })
-  useEffect(() => { document.documentElement.lang = l }, [l])
+  const [, bump] = useState(0)
+  useEffect(() => { document.documentElement.lang = l; if (!localeReady(l)) loadLocale(l).then(() => bump(x => x + 1), () => {}) }, [l])
   return [l, v => { set(v); store.set('lang', v) }]
 }
 
@@ -51,10 +51,12 @@ export const madridYm = (ms = Date.now()) => {
 export const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
 
 const ICONS: Record<string, ReactNode> = {
+  back: <><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></>,
   deck: <><rect x="6" y="3" width="13" height="15" rx="3" /><path d="M3 8v9a3 3 0 0 0 3 3h9" /></>,
   matches: <><circle cx="9" cy="12" r="6.5" /><circle cx="15" cy="12" r="6.5" /></>,
   settings: <><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></>,
   x: <path d="M6 6l12 12M18 6 6 18" />,
+  xsq: <><rect x="3.5" y="3.5" width="17" height="17" rx="4.5" /><path d="M9 9l6 6M15 9l-6 6" /></>,
   heart: <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z" />,
   check: <path d="M5 12.5 10 17.5 19 7" />,
   person: <><circle cx="12" cy="8" r="3.5" /><path d="M5 20a7 7 0 0 1 14 0" /></>,
@@ -66,6 +68,10 @@ const ICONS: Record<string, ReactNode> = {
   poke: <><path d="M8 11V6a1.5 1.5 0 0 1 3 0v4M11 10V4.5a1.5 1.5 0 0 1 3 0V10M14 10V6a1.5 1.5 0 0 1 3 0v6.5a6.5 6.5 0 0 1-6.5 6.5H10a5 5 0 0 1-4-2l-2-3a1.5 1.5 0 0 1 2.3-1.8L8 14" /></>,
   renew: <><path d="M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3" /><path d="M18.5 3v4h-4M5.5 21v-4h4" /></>,
   mail: <><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" /><path d="m4.5 7.5 7.5 6 7.5-6" /></>,
+  clubs: <><circle cx="8" cy="9" r="3" /><circle cx="16.5" cy="9.5" r="2.5" /><path d="M2.5 19a5.5 5.5 0 0 1 11 0M14 15.2a4.5 4.5 0 0 1 7.5 3.8" /></>,
+  link: <><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1" /><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" /></>,
+  plus: <path d="M12 5v14M5 12h14" />,
+  spaces: <><circle cx="8" cy="9" r="3" /><circle cx="16.5" cy="9.5" r="2.5" /><path d="M2.5 19a5.5 5.5 0 0 1 11 0M14 15.2a4.5 4.5 0 0 1 7.5 3.8" /></>,
   bell: <><path d="M6 17v-6a6 6 0 0 1 12 0v6l1.5 2h-15L6 17Z" /><path d="M10 21a2 2 0 0 0 4 0" /></>
 }
 export const Icon = ({ name, filled }: { name: keyof typeof ICONS | string; filled?: boolean }) =>
@@ -80,13 +86,16 @@ export function myChat(did: string): Promise<ChatSetting | null> {
   if (!myChatP || myChatP.did !== did) myChatP = { did, p: publicProfile(did).then(r => r?.chat ?? null) }
   return myChatP.p.then(v => { if (v === null && myChatP?.did === did) myChatP = null; return v })
 }
+export async function clubConvos(): Promise<Map<string, string>> {
+  try { const d = await api<any>('clubs'); return new Map((Array.isArray(d?.clubs) ? d.clubs : []).filter((c: any) => typeof c?.convoId === 'string' && c.convoId && c.status !== 'suspended').map((c: any) => [String(c.convoId), String(c.name)])) } catch { return new Map() }
+}
 export const appviewRef = { url: 'https://public.api.bsky.app' }
-export async function publicProfile(did: string): Promise<{ name: string; handle: string; avatar: string; bsky: Check | null; chat: ChatSetting } | null> {
+export async function publicProfile(did: string): Promise<{ name: string; handle: string; avatar: string; chat: ChatSetting } | null> {
   try {
     const r = await fetch(`${appviewRef.url}/xrpc/app.bsky.actor.getProfile?actor=${encodeURIComponent(did)}`, { signal: AbortSignal.timeout(8000) })
     if (!r.ok) return null
     const p: any = await r.json()
-    return { name: String(p.displayName || p.handle || ''), handle: String(p.handle || ''), avatar: String(p.avatar || ''), bsky: bskyOf(p.verification), chat: chatSetting(p.associated?.chat?.allowIncoming) }
+    return { name: String(p.displayName || p.handle || ''), handle: String(p.handle || ''), avatar: String(p.avatar || ''), chat: chatSetting(p.associated?.chat?.allowIncoming) }
   } catch { return null }
 }
 
@@ -232,8 +241,8 @@ export async function testPush(): Promise<{ result: 'ok' | 'gone' | 'error'; sta
   return api('push/test', 'POST')
 }
 
-export const FEEDBACK_HANDLE = 'mutual.eurosky.social'
-export const feedbackLinks = { mu: `https://mu.social/profile/${FEEDBACK_HANDLE}`, bluesky: `https://bsky.app/profile/${FEEDBACK_HANDLE}` }
+export const FEEDBACK_HANDLE = 'mutual.app.leafplaza.eu'
+export const feedbackLinks = { bluesky: `https://bsky.app/profile/${FEEDBACK_HANDLE}` }
 
 export interface Person { did: string; handle: string; name: string; avatar: string }
 export async function followsPage(did: string, cursor?: string): Promise<{ items: Person[]; cursor?: string }> {
@@ -246,7 +255,7 @@ export async function followsPage(did: string, cursor?: string): Promise<{ items
 }
 export const pickedKey = (ym: string) => 'picked-' + ym
 
-export interface Profile { name: string; handle: string; avatar: string; bio: string; bsky?: Check | null }
+export interface Profile { name: string; handle: string; avatar: string; bio: string }
 export async function profilesFor(dids: string[]): Promise<Map<string, Profile>> {
   const out = new Map<string, Profile>()
   const chunks: string[][] = []
@@ -256,7 +265,7 @@ export async function profilesFor(dids: string[]): Promise<Map<string, Profile>>
       const r = await fetch(`${appviewRef.url}/xrpc/app.bsky.actor.getProfiles?${ch.map(d => 'actors=' + encodeURIComponent(d)).join('&')}`, { signal: AbortSignal.timeout(8000) })
       if (!r.ok) return
       const j: any = await r.json()
-      for (const p of Array.isArray(j?.profiles) ? j.profiles : []) if (typeof p?.did === 'string') out.set(p.did, { name: String(p.displayName || p.handle || '').slice(0, 80), handle: String(p.handle ?? '').slice(0, 80), avatar: String(p.avatar ?? ''), bio: String(p.description ?? '').slice(0, 300), bsky: bskyOf(p.verification) })
+      for (const p of Array.isArray(j?.profiles) ? j.profiles : []) if (typeof p?.did === 'string') out.set(p.did, { name: String(p.displayName || p.handle || '').slice(0, 80), handle: String(p.handle ?? '').slice(0, 80), avatar: String(p.avatar ?? ''), bio: String(p.description ?? '').slice(0, 300) })
     } catch {}
   }))
   return out

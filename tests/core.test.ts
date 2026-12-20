@@ -8,7 +8,6 @@ import { HOBBY_IDS_ORDER, HOBBY_NAMES, OTHER_HOBBY } from '../packages/i18n/lang
 import { NEWS } from '../packages/core/news.ts'
 import { NEWS_TR } from '../packages/i18n/lang/news.ts'
 import { arrange, POKE_PIN_MS } from '../packages/core/pokes.ts'
-import { MU_LIST_URI, bskyCheck, parseListSubject } from '../packages/core/verifiers.ts'
 import { legal } from '../packages/i18n/legal.ts'
 import { compatible, pickVias, profileError, rank } from '../packages/core/deck.ts'
 import { COUNTRIES, LANGS, displayName, geoError, readCodes } from '../packages/core/geo.ts'
@@ -147,39 +146,7 @@ describe('contactos de segundo grado', () => {
   })
 })
 
-import { normHandle, parseVerification, safePds, SEED_VERIFIERS } from '../packages/core/verifiers'
 import { hobbyLabel } from '../packages/core/hobbies'
-describe('verificadores', () => {
-  it('normaliza handles', () => {
-    expect(normHandle('@Spain-Atmosphe.re')).toBe('spain-atmosphe.re')
-    expect(normHandle('no es handle')).toBeNull()
-    expect(normHandle('localhost')).toBeNull()
-    expect(normHandle(5)).toBeNull()
-  })
-  it('la lista inicial es válida y sin duplicados', () => {
-    expect(SEED_VERIFIERS.every(h => normHandle(h) === h)).toBe(true)
-    expect(new Set(SEED_VERIFIERS).size).toBe(SEED_VERIFIERS.length)
-    expect(SEED_VERIFIERS[0]).toBe('eurosky.social')
-  })
-  it('lee solo registros de verificación bien formados', () => {
-    const ok = { uri: 'at://did:plc:a/app.bsky.graph.verification/1', value: { $type: 'app.bsky.graph.verification', subject: 'did:plc:b', handle: 'x.y' } }
-    expect(parseVerification(ok)).toEqual({ subject: 'did:plc:b', uri: ok.uri })
-    expect(parseVerification({ ...ok, value: { ...ok.value, $type: 'app.bsky.graph.follow' } })).toBeNull()
-    expect(parseVerification({ ...ok, value: { ...ok.value, subject: 'https://x' } })).toBeNull()
-    expect(parseVerification(null)).toBeNull()
-  })
-  it('acepta solo PDS https con dominio', () => {
-    expect(safePds('https://eurosky.social')).toBe('https://eurosky.social')
-    expect(safePds('http://eurosky.social')).toBeNull()
-    expect(safePds('https://127.0.0.1')).toBeNull()
-    expect(safePds('https://localhost')).toBeNull()
-    expect(safePds('https://a.b/ruta')).toBeNull()
-  })
-  it('una afición desconocida nunca muestra su código', () => {
-    expect(hobbyLabel('inventada_xyz', 'es')).toBe('Otra afición')
-    expect(hobbyLabel('inventada_xyz', 'en')).toBe('Other hobby')
-  })
-})
 
 describe('países e idiomas', () => {
   it('listas sin duplicados y con nombre propio en es y en', () => {
@@ -262,11 +229,22 @@ describe('idiomas', () => {
     }
     for (const l of LOCALES) { expect(hobbyName('cine', l).length).toBeGreaterThan(0); expect(hobbyName('inventada_xyz', l)).toBe(l === 'es' ? 'Otra afición' : l === 'en' ? 'Other hobby' : OTHER_HOBBY[l]) }
   })
-  it('los textos legales tienen las mismas secciones que el español', () => {
-    for (const p of ['how', 'privacy', 'conditions'] as const) for (const l of LOCALES) {
-      const a = legal('es', p, 'a@b.c'), b = legal(l, p, 'a@b.c')
-      expect(b.length, `${l}.${p}`).toBe(a.length)
-      expect(b.every(([h, t]) => h.length > 0 && t.length > 0)).toBe(true)
+  it('los textos legales solo existen en español e inglés y tienen las mismas secciones', () => {
+    for (const p of ['how', 'privacy', 'conditions'] as const) {
+      const a = legal('es', p, 'a@b.c'), en = legal('en', p, 'a@b.c')
+      expect(en.length, p).toBe(a.length)
+      for (const l of LOCALES) {
+        const b = legal(l, p, 'a@b.c')
+        expect(b.every(([h, t]) => h.length > 0 && t.length > 0)).toBe(true)
+        if (l !== 'es' && l !== 'en') { expect(b.length).toBe(en.length + 1); expect(b.slice(1)).toEqual(en) }
+      }
+    }
+  })
+  it('los textos legales mencionan el contacto y no citan servicios retirados', () => {
+    for (const l of ['es', 'en'] as const) for (const p of ['privacy', 'conditions'] as const) {
+      const txt = legal(l, p, 'hola@ejemplo.es').map(x => x.join(' ')).join(' ')
+      expect(txt).toContain('hola@ejemplo.es')
+      expect(txt).not.toMatch(/Colibri|botón de mu|mu button/)
     }
   })
   it('detecta el idioma del navegador', () => {
@@ -312,24 +290,6 @@ describe('orden de Mutuals con toques', () => {
   })
 })
 
-describe('verifier discovery', () => {
-  const item = (list: string, subject: unknown, type = 'app.bsky.graph.listitem') => ({ value: { $type: type, list, subject } })
-  it('reads only the subject of the mu list', () => {
-    expect(parseListSubject(item(MU_LIST_URI, 'did:plc:abc123'))).toBe('did:plc:abc123')
-    expect(parseListSubject(item('at://did:plc:x/app.bsky.graph.list/other', 'did:plc:abc123'))).toBeNull()
-    expect(parseListSubject(item(MU_LIST_URI, 'https://evil.example'))).toBeNull()
-    expect(parseListSubject(item(MU_LIST_URI, 'did:plc:abc123', 'app.bsky.graph.follow'))).toBeNull()
-    expect(parseListSubject(null)).toBeNull()
-  })
-  it('shows a Bluesky check only when it is valid', () => {
-    const ok = { verifiedStatus: 'valid', verifications: [{ issuerHandle: 'nytimes.com', issuerDisplayName: 'The New York Times', isValid: true }] }
-    expect(bskyCheck(ok)).toEqual({ label: 'The New York Times', handle: 'nytimes.com' })
-    expect(bskyCheck({ verifiedStatus: 'invalid', verifications: [{ issuerHandle: 'nytimes.com', isValid: false }] })).toBeNull()
-    expect(bskyCheck({ verifiedStatus: 'valid', verifications: [{ issuerHandle: 'a.b', isValid: false }] })).toBeNull()
-    expect(bskyCheck({ verifiedStatus: 'none' })).toBeNull()
-    expect(bskyCheck(undefined)).toBeNull()
-  })
-})
 
 describe('status moods', () => {
   it('validates ids', () => { expect(isMood('gato')).toBe(true); expect(isMood('cine')).toBe(false); expect(isMood(null)).toBe(false); expect(new Set(MOOD_IDS).size).toBe(MOOD_IDS.length) })
@@ -359,4 +319,23 @@ describe('direct message envelope', () => {
   })
   it('hides it when anything is unknown', () => { expect(canMessage(null, 'all', 'mutual')).toBe(false); expect(canMessage('all', null, 'mutual')).toBe(false); expect(canMessage('all', 'all', null)).toBe(false) })
   it('has the label in every language', () => { for (const l of LOCALES) expect(I18N[l].dmLabel).toBeTruthy() })
+})
+
+describe('0.57 rules', () => {
+  it('Spanish, Catalan, Galician, Basque, French and Italian write language names in lowercase; German and English keep the ICU form', () => {
+    expect(displayName('fr', 'language', 'es')).toBe('francés')
+    expect(displayName('en', 'language', 'es')).toBe('inglés')
+    expect(displayName('en', 'language', 'fr')).toBe('anglais')
+    expect(displayName('en', 'language', 'de')).toBe('Englisch')
+    expect(displayName('es', 'language', 'en')).toBe('Spanish')
+    expect(displayName('ES', 'region', 'es')).toBe('España')
+  })
+  it('a status lasts one day', () => {
+    expect(MOOD_DAYS).toBe(1)
+    const at = 1_000_000
+    expect(moodActive('sol', at, at + 23 * 3_600_000)).toBe(true)
+    expect(moodActive('sol', at, at + 25 * 3_600_000)).toBe(false)
+    expect(moodActive('tiritando', at, at + 1)).toBe(true)
+    expect(moodActive('tono', at, at + 1)).toBe(true)
+  })
 })

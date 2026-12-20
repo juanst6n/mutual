@@ -32,6 +32,10 @@ export function readCodes(raw: unknown, set: 'country' | 'lang'): string[] {
 
 export const sharedLangs = (a: string[], b: string[]) => a.filter(l => b.includes(l))
 
+const LOWER_LANGS = new Set(['es', 'ca', 'gl', 'fr', 'it', 'eu'])
 export function displayName(code: string, kind: 'region' | 'language', locale: string): string {
-  try { return new Intl.DisplayNames([locale], { type: kind }).of(code) ?? code } catch { return code }
+  try {
+    const n = new Intl.DisplayNames([locale], { type: kind }).of(code) ?? code
+    return kind === 'language' && LOWER_LANGS.has(locale) ? n.toLocaleLowerCase(locale) : n
+  } catch { return code }
 }

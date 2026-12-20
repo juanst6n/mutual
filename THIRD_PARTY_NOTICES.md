@@ -24,4 +24,6 @@ Mutual is licensed under AGPL-3.0-or-later. It uses the following direct depende
 
 ## Font
 
+Pixelify Sans, Copyright 2021 The Pixelify Sans Project Authors (<https://github.com/eifetx/Pixelify-Sans>), licensed under the SIL Open Font License 1.1. The license text is in `apps/web/src/fonts/OFL-pixelify.txt`.
+
 Bricolage Grotesque, Copyright 2022 The Bricolage Grotesque Project Authors (<https://github.com/ateliertriay/bricolage>), licensed under the SIL Open Font License 1.1. The license text is in `apps/web/src/fonts/OFL.txt`.

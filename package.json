@@ -1,7 +1,7 @@
 {
   "name": "mutual",
   "version": "0.1.0",
-  "description": "Swipe-style progressive web app to meet people around you on AT Protocol (Bluesky, Eurosky and others) by what you like doing, in person or online.",
+  "description": "Swipe-style progressive web app to meet people around you on AT Protocol (Bluesky and others) by what you like doing, in person or online.",
   "license": "AGPL-3.0-or-later",
   "author": "Juan A. Esteban Ruiz",
   "homepage": "https://mutual.allbut.art",
@@ -15,7 +15,6 @@
   "keywords": [
     "atproto",
     "bluesky",
-    "eurosky",
     "pwa",
     "cloudflare-workers",
     "d1",

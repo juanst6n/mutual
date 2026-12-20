@@ -1,17 +1,21 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { SwipeRow } from './swipe.tsx'
 import { COUNTRIES, LANGS, MAX_LANGS, MAX_PREF_COUNTRIES, displayName } from '../../../packages/core/geo.ts'
 import { NEWS, NEWS_DEFAULT_SEEN, type NewsItem } from '../../../packages/core/news.ts'
 import { canMessage } from '../../../packages/core/chat.ts'
-import { api, ApiError, myChat, fetchPosts, type PostsResult, enablePush, feedbackLinks, FEEDBACK_HANDLE, testPush, fmtDate, followsPage, searchPeople, pickedKey, type Person, BskyMark, Icon, loadGraph, relFor, type Rel, Logo, madridYm, profilesFor, publicProfile, reducedMotion, storage, useAction, useApp } from './app.tsx'
+import { api, clubConvos, ApiError, myChat, fetchPosts, type PostsResult, enablePush, feedbackLinks, FEEDBACK_HANDLE, testPush, fmtDate, followsPage, searchPeople, pickedKey, type Person, BskyMark, Icon, loadGraph, relFor, type Rel, Logo, madridYm, profilesFor, publicProfile, reducedMotion, storage, useAction, useApp } from './app.tsx'
 import { HOBBIES } from '../../../packages/core/hobbies.ts'
-import { isMood } from '../../../packages/core/moods.ts'
+import { isMood, type MoodId } from '../../../packages/core/moods.ts'
+import { CLUB_GENERAL } from '../../../packages/core/clubs.ts'
 import { MoodArt } from './moods.tsx'
 import { arrange } from '../../../packages/core/pokes.ts'
 import { lockDisable, lockEnable, lockEnabled, lockSupported, lockVerify } from './lock.ts'
-import { buzz, isUnlocked, onUnlock, playSound, setSoundEnabled, soundEnabled } from './sound.ts'
+import { buzz, isUnlocked, onUnlock, playMood, playSound, setSoundEnabled, soundEnabled } from './sound.ts'
 import { APP_VERSION } from '../../../packages/core/version.ts'
-import { hobbyName, newsText, type Key, type Locale } from '../../../packages/i18n/index.ts'
-import { legal, type Page } from '../../../packages/i18n/legal.ts'
+import type { Key, Locale } from '../../../packages/i18n/index.ts'
+import { hobbyName, newsText } from '../../../packages/i18n/web.ts'
+import type { Page } from '../../../packages/i18n/legal.ts'
 
 export const Pill = ({ on, children, onClick, label }: { on: boolean; children: ReactNode; onClick: () => void; label?: string }) =>
   <button type="button" role="checkbox" aria-checked={on} aria-label={label} className={on ? 'chip on' : 'chip'} onClick={onClick}>{on && <Icon name="check" />}{children}</button>
@@ -50,7 +54,7 @@ export function Landing() {
 
 export const LegalLinks = () => {
   const { t, locale, config } = useApp()
-  return <><footer><a className="fbk" href={feedbackLinks.mu} target="_blank" rel="noopener noreferrer">{t('feedbackShort')}</a>{(['how', 'privacy', 'conditions'] as Page[]).map(p => <a key={p} href={`#/legal/${p}`}>{t(p)}</a>)}<a href="https://github.com/juanst6n/mutual" target="_blank" rel="noopener noreferrer">{t('sourceCode')}</a></footer></>
+  return <><footer><a className="fbk" href={feedbackLinks.bluesky} target="_blank" rel="noopener noreferrer">{t('feedbackShort')}</a>{(['how', 'privacy', 'conditions'] as Page[]).map(p => <a key={p} href={`#/legal/${p}`}>{t(p)}</a>)}<a href="https://github.com/juanst6n/mutual" target="_blank" rel="noopener noreferrer">{t('sourceCode')}</a></footer></>
 }
 
 export const MutualToggle = ({ on, disabled, onChange }: { on: boolean; disabled?: boolean; onChange: (v: boolean) => void }) => {
@@ -78,7 +82,9 @@ export function CodePicker({ title, hint, options, value, max, kind, onChange }:
 
 export function LegalPage({ page }: { page: Page }) {
   const { t, locale, config } = useApp()
-  return <main><p><a className="btn ghost" href="#/">{t('back')}</a></p><h1>{t(page)}</h1>{legal(locale, page, config.contact).map(([h, b]) => <section key={h}><h2>{h}</h2><p><AtlasText text={b} /></p></section>)}<LegalLinks /></main>
+  const [legal, setLegal] = useState<typeof import('../../../packages/i18n/legal.ts').legal | null>(null)
+  useEffect(() => { let on = true; import('../../../packages/i18n/legal.ts').then(m => { if (on) setLegal(() => m.legal) }, () => {}); return () => { on = false } }, [])
+  return <main><p><a className="btn ghost" href="#/">{t('back')}</a></p><h1>{t(page)}</h1>{!legal && <p className="muted" role="status">{t('loading')}</p>}{legal && legal(locale, page, config.contact).map(([h, b]) => <section key={h}><h2>{h}</h2><p><AtlasText text={b} /></p></section>)}<LegalLinks /></main>
 }
 
 export function HobbyPicker({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
@@ -178,7 +184,7 @@ export function Onboarding({ onDone, replay, onClose }: { onDone: (wide: boolean
         <div className="sheet-body">
           <div className="obtop">
             {step > 0 ? <button type="button" className="ghost obback" disabled={busy} onClick={() => setStep(step - 1)}>{t('back')}</button> : <span />}
-            <span className="obright"><span className="muted small" aria-live="polite">{t('obStep', { n: step + 1, total: TOTAL })}</span>{replay && <button type="button" className="ghost obback" disabled={busy} onClick={() => onClose?.()}>{t('close')}</button>}</span>
+            <span className="obright"><span className="muted small" aria-live="polite">{t('obStep', { n: step + 1, total: TOTAL })}</span>{replay && <button type="button" className="ghost obback xbtn" disabled={busy} onClick={() => onClose?.()} aria-label={t('close')} title={t('close')}><Icon name="xsq" /></button>}</span>
           </div>
           <div className="obdots" aria-hidden="true">{Array.from({ length: TOTAL }, (_, i) => <i key={i} className={i <= step ? 'on' : ''} />)}</div>
           {step === 0 && <>
@@ -226,6 +232,42 @@ export function Onboarding({ onDone, replay, onClose }: { onDone: (wide: boolean
   )
 }
 
+const FEAT_KEY = 'featClub1'
+export function FeaturedClubSheet() {
+  const { t } = useApp()
+  const [busy, act] = useAction()
+  const [club, setClub] = useState<{ id: string; name: string; mascot: string } | null>(null)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (storage.get(FEAT_KEY)) return
+    let ok = true
+    api<{ club: { id: string; name: string; mascot: string } | null; member?: boolean; available?: boolean }>('clubs/featured').then(r => {
+      if (!ok || !r.club) return
+      if (!r.available) { storage.set(FEAT_KEY, '1'); return }
+      setClub(r.club)
+    }).catch(() => {})
+    return () => { ok = false }
+  }, [])
+  useEffect(() => { if (club) ref.current?.querySelector<HTMLElement>('button.primary')?.focus() }, [club])
+  if (!club) return null
+  const close = () => { storage.set(FEAT_KEY, '1'); setClub(null) }
+  const join = () => act(async () => { await api(`clubs/${club.id}/join`, 'POST'); storage.set(FEAT_KEY, '1'); setClub(null); location.hash = '#/clubs/' + club.id })
+  return (
+    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="feat-title" ref={ref} onKeyDown={e => { if (e.key === 'Escape') close() }}>
+      <div className="sheet">
+        <div className="sheet-body feat">
+          <span className="feat-art" aria-hidden="true"><MoodArt id={club.mascot as MoodId} /></span>
+          <p className="muted small">{t('featKicker')}</p>
+          <h2 id="feat-title">{club.name}</h2>
+          <p>{t('featText')}</p>
+          <button type="button" className="primary big" disabled={busy} onClick={join}>{t('featJoin')}</button>
+          <button type="button" className="ghost" disabled={busy} onClick={close}>{t('featLater')}</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export function RenewSheet({ onClose }: { onClose: () => void }) {
   const { t, me, reload } = useApp()
   const [busy, act] = useAction()
@@ -246,7 +288,7 @@ export function RenewSheet({ onClose }: { onClose: () => void }) {
           <div className="orbs small" aria-hidden="true"><i className="o1" /><i className="o2" /></div>
           {done ? <>
             <h2 id="renew-title">{t('renewed')}</h2>
-            <button className="primary big" onClick={onClose}>{t('close')}</button>
+            <button className="primary big xbtn" onClick={onClose} aria-label={t('close')} title={t('close')}><Icon name="xsq" /></button>
           </> : <>
             <h2 id="renew-title">{t('renewTitle')}</h2>
             <p><strong>{t(days === 1 ? 'windowDay' : 'windowDays', { n: days })}</strong></p>
@@ -257,17 +299,6 @@ export function RenewSheet({ onClose }: { onClose: () => void }) {
         </div>
       </div>
     </div>
-  )
-}
-
-export function VBadge({ v }: { v?: { label: string; handle: string; src?: 'bsky' } | null }) {
-  const { t } = useApp()
-  if (!v) return null
-  return (
-    <span className="vbadge" role="img" title={`${t('verifiedBy')} ${v.label}`} aria-label={`${t('verifiedBy')} ${v.label}${v.src === 'bsky' && v.handle === 'bsky.app' ? '' : ' ' + t(v.src === 'bsky' ? 'verifiedOnBsky' : 'verifiedOnMu')}`}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#d6246f" d="M12 1.8l2.5 1.9 3.1-.3 1.1 2.9 2.7 1.7-.9 3 .9 3-2.7 1.7-1.1 2.9-3.1-.3L12 21.2l-2.5-1.9-3.1.3-1.1-2.9-2.7-1.7.9-3-.9-3 2.7-1.7 1.1-2.9 3.1.3z" /><path fill="none" stroke="#fff" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" d="M8 11.8l2.9 2.9 5.2-5.4" /></svg>
-      <span>{t(v.src === 'bsky' ? 'verifiedOnBsky' : 'verifiedOnMu')}</span>
-    </span>
   )
 }
 
@@ -286,16 +317,82 @@ export function RelTag({ rel }: { rel: Rel | null }) {
 }
 
 
-function DmSheet({ did, name, onProfile, onClose }: { did: string; name: string; onProfile?: () => void; onClose: () => void }) {
+function ClubMembers({ convo, onClose }: { convo: string; onClose: () => void }) {
   const { t, me } = useApp()
+  const [list, setList] = useState<{ did: string; role: string; name: string; handle: string; avatar?: string }[] | null>(null)
+  const [err, setErr] = useState(false)
+  const [prof, setProf] = useState<any>(null)
+  useEffect(() => {
+    let ok = true
+    ;(async () => {
+      try {
+        const d = await api<any>('clubs')
+        const c = (Array.isArray(d?.clubs) ? d.clubs : []).find((x: any) => x?.convoId === convo)
+        if (!c) throw new Error('none')
+        const x = await api<any>('clubs/' + c.id)
+        const ps = await profilesFor(x.members.map((m: any) => m.did))
+        if (!ok) return
+        setList(x.members.map((m: any) => { const p: any = ps.get(m.did); return { did: m.did, role: m.role, name: p?.name || p?.handle || '', handle: p?.handle || '', avatar: p?.avatar } }))
+      } catch { if (ok) setErr(true) }
+    })()
+    return () => { ok = false }
+  }, [convo])
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !prof) { e.stopPropagation(); onClose() } }; addEventListener('keydown', k, true); return () => removeEventListener('keydown', k, true) }, [onClose, prof])
+  return (
+    <Portal><div className="overlay" role="dialog" aria-modal="true" aria-labelledby="cm-title" onClick={e => { if (e.target === e.currentTarget) onClose() }}>
+      <div className="sheet psheet">
+        <div className="sheet-body">
+          <div className="phead"><div className="who"><h2 id="cm-title">{t('clubMembersTitle')}</h2>{list && <p className="muted">{t('clubMembersN', { n: list.length })}</p>}</div><button type="button" className="ghost xbtn" onClick={onClose} aria-label={t('close')} title={t('close')}><Icon name="xsq" /></button></div>
+          {!list && !err && <p className="muted" role="status">{t('loading')}</p>}
+          {err && <p className="muted" role="alert">{t('dmError')}</p>}
+          {list && <ul className="cmlist">{list.map(m => <li key={m.did}><button type="button" onClick={() => setProf({ did: m.did, profile: m.handle ? { name: m.name, handle: m.handle, avatar: m.avatar } : undefined })}>
+            {m.avatar ? <img className="avatar" src={m.avatar} alt="" /> : <span className="avatar" aria-hidden="true">{(m.name || '?')[0]?.toUpperCase()}</span>}
+            <span className="cmtxt"><b>{m.did === me.did ? t('pchYou') : m.name || t('someone')}</b>{!!m.handle && <small>@{m.handle}</small>}</span>
+            {m.role === 'mod' && <small className="cmrole">{t('clubModTag')}</small>}
+          </button></li>)}</ul>}
+        </div>
+      </div>
+    </div>{prof && <ProfileSheet card={prof} onClose={() => setProf(null)} />}</Portal>
+  )
+}
+
+function Linked({ text }: { text: string }) {
+  const parts: ReactNode[] = []
+  let last = 0
+  for (const m of text.matchAll(/https?:\/\/[^\s<>"']+/g)) {
+    const i = m.index ?? 0
+    const mt = m[0].match(/^(.*?)([.,;:!?)\]]*)$/s)
+    const u = mt?.[1] ?? m[0], tail = mt?.[2] ?? ''
+    let ok = u.length > 8
+    try { if (ok) { const x = new URL(u); ok = x.protocol === 'https:' || x.protocol === 'http:' } } catch { ok = false }
+    if (!ok) continue
+    if (i > last) parts.push(text.slice(last, i))
+    parts.push(<a key={i} className="dmlink" href={u} target="_blank" rel="noopener noreferrer nofollow ugc" onClick={e => e.stopPropagation()}>{u}</a>)
+    if (tail) parts.push(tail)
+    last = i + m[0].length
+  }
+  if (last < text.length) parts.push(text.slice(last))
+  return <>{parts.length ? parts : text}</>
+}
+
+export function DmSheet({ did, name, group, onProfile, onClose, pin, canPin, onPin }: { did: string; name: string; group?: string; onProfile?: () => void; onClose: () => void; pin?: string; canPin?: boolean; onPin?: (text: string | null) => Promise<void> }) {
+  const { t, me } = useApp()
+  const [pinned, setPinned] = useState(pin ?? '')
+  useEffect(() => { setPinned(pin ?? '') }, [pin])
+  const doPin = async (x: string | null) => { if (!onPin) return; try { await onPin(x); setPinned(x ?? '') } catch {} setPick(null) }
   const [dm, setDm] = useState<typeof import('./dm.ts') | null>(null)
   const [conn, setConn] = useState(false)
   const [can, setCan] = useState<boolean | null>(null)
   const [convo, setConvo] = useState<string | null>(null)
-  const [msgs, setMsgs] = useState<{ id: string; text: string; mine: boolean }[] | null>(null)
+  const [msgs, setMsgs] = useState<import('./dm.ts').Msg[] | null>(null)
+  const [pick, setPick] = useState<string | null>(null)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(false)
+  const [wait, setWait] = useState(false)
+  const [pchIn, setPchIn] = useState<string[] | null>(null)
+  const [members, setMembers] = useState(false)
+  const [who, setWho] = useState<Map<string, string>>(new Map())
   const ref = useRef<HTMLDivElement>(null)
   const list = useRef<HTMLDivElement>(null)
   useEffect(() => { import('./dm.ts').then(m => { setDm(m); setConn(m.isConnected(me.did)) }).catch(() => setErr(true)) }, [me.did])
@@ -305,53 +402,75 @@ function DmSheet({ did, name, onProfile, onClose }: { did: string; name: string;
     let alive = true, id: string | null = null
     const pull = async (first: boolean) => {
       try {
-        if (first) { const o = await dm.open(did); if (!alive) return; setCan(o.can); id = o.convo; setConvo(o.convo); if (!o.convo) { setMsgs([]); return } }
+        if (first && group) { await dm.acceptConvo(group); if (!alive) return; setCan(true); id = group; setConvo(group) }
+        else if (first) { const o = await dm.open(did); if (!alive) return; setCan(o.can); id = o.convo; setConvo(o.convo); if (!o.convo) { setMsgs([]); return } }
         if (!id) return
+        if (first) void dm.markRead(id)
         const m = await dm.messages(id, me.did); if (!alive) return
-        setMsgs(m); setErr(false); void dm.markRead(id)
-      } catch { if (alive) { setErr(true); setMsgs(x => x ?? []) } }
+        setMsgs(m); setErr(false); setWait(false); if (m.length && !first) void dm.markRead(id)
+      } catch { if (alive) { if (!dm.isConnected(me.did)) { setConn(false); return } if (group) { setWait(true); setErr(false) } else setErr(true); setMsgs(x => x ?? []) } }
     }
     void pull(true)
     const iv = setInterval(() => { if (!document.hidden) void pull(false) }, 8000)
     return () => { alive = false; clearInterval(iv) }
-  }, [dm, conn, did, me.did])
+  }, [dm, conn, did, group, me.did])
+  useEffect(() => {
+    if (!group || !msgs) return
+    const need = [...new Set(msgs.filter(m => !m.mine && m.from && !who.has(m.from)).map(m => m.from))]
+    if (need.length) profilesFor(need).then(ps => setWho(w => { const n = new Map(w); for (const d of need) n.set(d, ps.get(d)?.name || ps.get(d)?.handle || d.slice(0, 18) + '…'); return n }))
+  }, [group, msgs])
   useEffect(() => { list.current?.scrollTo({ top: list.current.scrollHeight }) }, [msgs?.length])
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     const v = text.trim()
     if (!dm || !v || busy) return
     setBusy(true); setErr(false)
-    try { const id = await dm.send(did, convo, v); setConvo(id); setText(''); setMsgs(await dm.messages(id, me.did)) } catch { setErr(true) }
+    try { const id = group ? (await dm.sendTo(group, v), group) : await dm.send(did, convo, v); setConvo(id); setText(''); setMsgs(await dm.messages(id, me.did)) } catch { setErr(true) }
     setBusy(false)
+  }
+  const react = async (m: import('./dm.ts').Msg, v: string) => {
+    if (!dm || !convo) return
+    const same = m.reactions.some(r => r.mine && r.value === v)
+    setPick(null)
+    setMsgs(cur => cur && cur.map(x => x.id !== m.id ? x : { ...x, reactions: same ? x.reactions.map(r => r.value === v ? { ...r, count: r.count - 1, mine: false } : r).filter(r => r.count > 0) : x.reactions.some(r => r.value === v) ? x.reactions.map(r => r.value === v ? { ...r, count: r.count + 1, mine: true } : r) : [...x.reactions, { value: v, count: 1, mine: true }] }))
+    try { await (same ? dm.unreact : dm.react)(convo, m.id, v); setMsgs(await dm.messages(convo, me.did)) } catch { setErr(true) }
   }
   const connect = () => { if (!dm) return; setErr(false); dm.startConnect(me.did).catch(() => setErr(true)) }
   return (
-    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="dm-title" ref={ref}>
+    <Portal><div className="overlay" role="dialog" aria-modal="true" aria-labelledby="dm-title" ref={ref}>
       <div className="sheet dmsheet">
         <div className="sheet-body">
-          <div className="dmhead"><h2 id="dm-title" className="dmname"><svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" /><path d="m4.5 7.5 7.5 6 7.5-6" /></svg><span className="sr">{t('dmTitle')} · </span>{name}</h2><button type="button" className="ghost" onClick={onClose}>{t('close')}</button></div>
+          <div className="dmhead"><h2 id="dm-title" className="dmname"><svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" /><path d="m4.5 7.5 7.5 6 7.5-6" /></svg><span className="sr">{group ? t('clubChat') : t('dmTitle')} · </span>{name}</h2><span className="dmacts">{!!group && <button type="button" className="ghost xbtn" aria-haspopup="dialog" aria-label={t('clubMembersTitle')} title={t('clubMembersTitle')} onClick={() => setMembers(true)}><Icon name="clubs" /></button>}{!group && <button type="button" className="ghost pchbtn" aria-haspopup="dialog" onClick={() => setPchIn([])}>{t('chTitle')}</button>}<button type="button" className="ghost xbtn" onClick={onClose} aria-label={t('close')} title={t('close')}><Icon name="xsq" /></button></span></div>
           {!conn && <>
             <p className="muted">{t('dmConnectText')}</p>
             <button type="button" className="primary big" disabled={!dm} onClick={connect}>{t('dmConnect')}</button>
           </>}
           {conn && <>
+            {!!group && !!pinned && <div className="dmpin" role="note"><b>{t('dmPinned')}</b><p><Linked text={pinned} /></p>{canPin && <button type="button" className="ghost" onClick={() => void doPin(null)}>{t('dmUnpin')}</button>}</div>}
             <div className="dmlist" ref={list} role="log" aria-live="polite" aria-label={t('dmTitle')}>
               {msgs === null && <p className="muted small">{t('loading')}</p>}
-              {msgs?.length === 0 && <p className="muted small">{t('dmEmpty')}</p>}
-              {msgs?.map(m => <p key={m.id} className={m.mine ? 'dmmsg me' : 'dmmsg'}>{m.text}</p>)}
+              {msgs?.length === 0 && !wait && <p className="muted small">{t('dmEmpty')}</p>}
+              {msgs?.map((m, i) => <div key={m.id} className={(m.mine ? 'dmrow me' : 'dmrow') + (pick === m.id ? ' picking' : '')}>
+                {!!group && !m.mine && m.from !== msgs[i - 1]?.from && <span className="dmfrom">{who.get(m.from) ?? ''}</span>}
+                <div role="button" tabIndex={0} className={m.mine ? 'dmmsg me' : 'dmmsg'} aria-haspopup="true" aria-expanded={pick === m.id} onClick={() => setPick(pick === m.id ? null : m.id)} onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); setPick(pick === m.id ? null : m.id) } }}><Linked text={m.text} /></div>
+                {pick === m.id && <div className="dmpick" role="group" aria-label={t('dmReact')}>{!!group && canPin && <button type="button" className="dmpinbtn" onClick={() => void doPin(m.text)}>{t('dmPin')}</button>}{dm!.REACTIONS.map(v => <button key={v} type="button" className={m.reactions.some(r => r.mine && r.value === v) ? 'on' : ''} aria-pressed={m.reactions.some(r => r.mine && r.value === v)} onClick={() => { void react(m, v) }}>{v}</button>)}</div>}
+                {!!m.reactions.length && <div className="dmreacts">{m.reactions.map(r => <button key={r.value} type="button" className={r.mine ? 'dmreact mine' : 'dmreact'} aria-pressed={r.mine} aria-label={`${r.value} ${r.count}`} onClick={() => { void react(m, r.value) }}>{r.value}{r.count > 1 && <b>{r.count}</b>}</button>)}</div>}
+              </div>)}
             </div>
-            {can === false ? <p className="muted small">{t('dmCant')}</p> : <form className="dmform" onSubmit={submit}>
+            {wait ? <p className="cnote warn" role="status">{t('clubChatWait')}</p> : can === false ? <p className="muted small">{t('dmCant')}</p> : <form className="dmform" onSubmit={submit}>
               <input type="text" value={text} maxLength={1000} placeholder={t('dmPlaceholder')} aria-label={t('dmPlaceholder')} onChange={e => setText(e.target.value)} />
-              <button type="submit" className="btn primary" disabled={busy || !text.trim()}>{t('dmSend')}</button>
+              <button type="submit" className="btn primary dmsendbtn" aria-label={t('dmSend')} title={t('dmSend')} disabled={busy || !text.trim()}><svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M21 3 10.5 13.5" /><path d="M21 3 14.5 21l-4-7.5L3 9.5 21 3Z" /></svg></button>
             </form>}
           </>}
           {err && <p className="muted small" role="alert">{t('dmError')}</p>}
           <div className="dmfoot">
             {onProfile ? <button type="button" className="ghost" onClick={onProfile}>{t('dmProfile')}</button> : <span />}
           </div>
+          {pchIn && <Suspense fallback={null}><ChallengeSheet did={did} name={name} onClose={() => setPchIn(null)} /></Suspense>}
+          {members && group && <ClubMembers convo={group} onClose={() => setMembers(false)} />}
         </div>
       </div>
-    </div>
+    </div></Portal>
   )
 }
 
@@ -361,7 +480,7 @@ export function Messages() {
   const [conn, setConn] = useState(false)
   const [list, setList] = useState<import('./dm.ts').Conv[] | null>(null)
   const [err, setErr] = useState(false)
-  const [sel, setSel] = useState<{ did: string; name: string } | null>(null)
+  const [sel, setSel] = useState<{ did: string; name: string; group?: string } | null>(null)
   useEffect(() => { import('./dm.ts').then(m => { setDm(m); setConn(m.isConnected(me.did)) }).catch(() => setErr(true)) }, [me.did])
   useEffect(() => {
     if (!dm || !conn) return
@@ -369,13 +488,15 @@ export function Messages() {
     const pull = async () => {
       try {
         const ms = await api<any[]>('matches')
-        const l = await dm.convos(me.did, new Set(ms.map(m => String(m.did))))
+        const l = (await dm.convos(me.did, new Set(ms.map(m => String(m.did))), await clubConvos())).filter(c => !c.group)
         if (alive) { setList(l); setErr(false) }
-      } catch { if (alive) { setErr(true); setList(x => x ?? []) } }
+      } catch { if (alive) { if (!dm.isConnected(me.did)) { setConn(false); setList(null) } else { setErr(true); setList(x => x ?? []) } } }
     }
     void pull()
     const iv = setInterval(() => { if (!document.hidden && !sel) void pull() }, 20000)
-    return () => { alive = false; clearInterval(iv) }
+    const onRead = (e: Event) => { const id = (e as CustomEvent).detail; setList(l => l && l.map(c => c.id === id ? { ...c, unread: 0 } : c)) }
+    addEventListener('mutual-dm-read', onRead)
+    return () => { alive = false; clearInterval(iv); removeEventListener('mutual-dm-read', onRead) }
   }, [dm, conn, me.did, sel])
   return (
     <main>
@@ -383,13 +504,13 @@ export function Messages() {
       {!conn && <section className="panel"><p className="muted">{t('dmConnectText')}</p><button type="button" className="primary big" disabled={!dm} onClick={() => { void dm?.startConnect(me.did).catch(() => setErr(true)) }}>{t('dmConnect')}</button></section>}
       {conn && list === null && <p className="muted">{t('loading')}</p>}
       {conn && list?.length === 0 && !err && <p className="muted">{t('dmNone')}</p>}
-      {conn && !!list?.length && <ul className="convlist">{list.map(c => <li key={c.id}><button type="button" className={c.unread > 0 ? 'conv unread' : 'conv'} onClick={() => setSel({ did: c.did, name: c.name })}>
-        {c.avatar ? <img className="avatar" src={c.avatar} alt="" /> : <span className="avatar" aria-hidden="true">{c.name[0]?.toUpperCase()}</span>}
+      {conn && !!list?.length && <ul className="convlist">{list.map(c => <li key={c.id}><button type="button" className={c.unread > 0 ? 'conv unread' : 'conv'} onClick={() => setSel({ did: c.did, name: c.name, group: c.group ? c.id : undefined })}>
+        {c.avatar ? <img className="avatar" src={c.avatar} alt="" /> : <span className={c.group ? 'avatar grp' : 'avatar'} aria-hidden="true">{c.group ? <Icon name="clubs" /> : c.name[0]?.toUpperCase()}</span>}
         <span className="convtxt"><strong>{c.name}</strong></span>
         {c.unread > 0 && <i className="cnt" role="img" aria-label={String(c.unread)}>{c.unread > 9 ? '9+' : c.unread}</i>}
       </button></li>)}</ul>}
       {conn && err && <p className="muted small" role="alert">{t('dmError')}</p>}
-      {sel && <DmSheet did={sel.did} name={sel.name} onClose={() => setSel(null)} />}
+      {sel && <DmSheet did={sel.did} name={sel.name} group={sel.group} onClose={() => setSel(null)} />}
     </main>
   )
 }
@@ -402,8 +523,10 @@ export function useDmSync() {
   return n > 0
 }
 
-export function Reveal({ did, compact, verified, hobbies, common, rel, extra, mood, dm }: { did: string; compact?: boolean; dm?: boolean; extra?: ReactNode; rel?: Rel | null; verified?: { label: string; handle: string; src?: 'bsky' } | null; hobbies?: string[]; common?: string[]; mood?: string | null }) {
+export function Reveal({ did, compact, hobbies, common, rel, extra, mood, dm, clubs, tags }: { did: string; compact?: boolean; tags?: ReactNode; dm?: boolean; extra?: ReactNode; rel?: Rel | null; hobbies?: string[]; common?: string[]; mood?: string | null; clubs?: { id: string; name: string }[] }) {
   const { t } = useApp()
+  const [clubSheet, setClubSheet] = useState(false)
+  const [moodPlay, setMoodPlay] = useState(false)
   const [p, setP] = useState<any>(undefined)
   const [open, setOpen] = useState(false)
   const [hob, setHob] = useState(false)
@@ -416,21 +539,22 @@ export function Reveal({ did, compact, verified, hobbies, common, rel, extra, mo
   const checking = !!dm && (p === undefined || mine === null || rel === null || rel === undefined)
   useEffect(() => { if (!dm) return; let tm: ReturnType<typeof setTimeout> | undefined; if (checking) { dmPending.add(did); tm = setTimeout(() => { dmPending.delete(did); dmSync() }, 10000) } else dmPending.delete(did); dmSync(); return () => { clearTimeout(tm); dmPending.delete(did); dmSync() } }, [dm, checking, did])
   return (
-    <div className={compact ? 'reveal compact' : 'reveal'}>
+    <div className={(compact ? 'reveal compact' : 'reveal') + (!compact && isMood(mood) ? ' hasmood' : '')}>
       <button type="button" className="picbtn" disabled={p === undefined} aria-label={`${t('seeProfile')} ${p?.name || ''}`.trim()} onClick={() => setOpen(true)}>
         {p?.avatar ? <img className="avatar" src={p.avatar} alt="" /> : <span className="avatar" aria-hidden="true">{(p?.name || '?')[0]?.toUpperCase()}</span>}
       </button>
       <div className="who">
-        <div className="nameline"><h3>{p === undefined ? t('loading') : p?.name || did}</h3><VBadge v={verified ?? p?.bsky} /><RelTag rel={rel ?? null} /></div>
+        <div className="nameline"><h3>{p === undefined ? t('loading') : p?.name || did}</h3><RelTag rel={rel ?? null} />{tags}</div>
         {p === null ? <p className="muted small">{t('unresolved')}</p> : p && <div className="hline"><p className="muted">@{p.handle}</p></div>}
         {!compact && !!p && <p className="muted small">{t('seeProfileHint')}</p>}
       </div>
-      {open && <ProfileSheet card={{ did, profile: p || undefined, verified: verified ?? p?.bsky }} onClose={() => setOpen(false)} />}
+      {open && <ProfileSheet card={{ did, profile: p || undefined, mood }} onClose={() => setOpen(false)} />}
       {dmOpen && <DmSheet did={did} name={p?.name || did} onProfile={() => { setDmOpen(false); setOpen(true) }} onClose={() => setDmOpen(false)} />}
       {hob && !!hobbies && <HobbySheet card={{ did, profile: p || undefined, hobbies, common: common ?? [] }} onClose={() => setHob(false)} />}
-      {!compact && isMood(mood) && <p className="mood" role="status"><MoodArt id={mood} /><span>{t(`mood_${mood}` as Key)}</span></p>}
-      <div className="openrow"><a className="btn mubtn" aria-label={t('openMuLabel')} href={`https://mu.social/profile/${p?.handle || did}`} target="_blank" rel="noopener noreferrer"><span className="mutilt">{t('openMu')}</span></a><a className="btn bskybtn" aria-label={t('openBlueskyLabel')} href={`https://bsky.app/profile/${did}`} target="_blank" rel="noopener noreferrer"><BskyMark /></a>{!!dm && <button type="button" className={envelope ? 'btn dmbtn' : 'btn dmbtn off'} data-dm={envelope ? 'on' : 'off'} aria-haspopup="dialog" aria-disabled={!envelope} aria-label={envelope ? `${t('dmLabel')}: ${p?.name ?? ''}` : t('dmCant')} title={envelope ? t('dmLabel') : t('dmCant')} onClick={() => envelope && setDmOpen(true)}><svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" /><path d="m4.5 7.5 7.5 6 7.5-6" /></svg></button>}{extra}</div>
-      {!!hobbies && !compact && <button type="button" className="hobbtn light" aria-haspopup="dialog" aria-label={`${hobbySummary({ hobbies, common: common ?? [] }, t)}. ${t('seeHobbies')}`} onClick={() => setHob(true)}><span>{hobbies.length ? hobbySummary({ hobbies, common: common ?? [] }, t) : t('noHobbies')}</span><Icon name="chevron" /></button>}
+      {!compact && isMood(mood) && <button type="button" className={moodPlay ? 'mood moodtap corner playing' : 'mood moodtap corner'} title={t(`mood_${mood}` as Key)} aria-label={t(`mood_${mood}` as Key)} onClick={() => { playMood(mood); setMoodPlay(false); requestAnimationFrame(() => setMoodPlay(true)) }} onAnimationEnd={e => { if (e.animationName === 'moodplay') setMoodPlay(false) }}><MoodArt id={mood} /><span className="sr">{t(`mood_${mood}` as Key)}</span></button>}
+      <div className="openrow"><a className="btn bskybtn" aria-label={t('openBlueskyLabel')} href={`https://bsky.app/profile/${did}`} target="_blank" rel="noopener noreferrer"><BskyMark /></a>{!!dm && <button type="button" className={envelope ? 'btn dmbtn' : 'btn dmbtn off'} data-dm={envelope ? 'on' : 'off'} aria-haspopup="dialog" aria-disabled={!envelope} aria-label={envelope ? `${t('dmLabel')}: ${p?.name ?? ''}` : t('dmCant')} title={envelope ? t('dmLabel') : t('dmCant')} onClick={() => envelope && setDmOpen(true)}><svg className="icon" viewBox="0 0 24 24" aria-hidden="true" fill="none"><rect x="3.5" y="5.5" width="17" height="13" rx="2.5" /><path d="m4.5 7.5 7.5 6 7.5-6" /></svg></button>}{extra}</div>
+      {!compact && (!!hobbies || !!clubs?.length) && <div className="hobrow">{!!hobbies && <button type="button" className="hobbtn light" aria-haspopup="dialog" aria-label={`${hobbySummary({ hobbies, common: common ?? [] }, t)}. ${t('seeHobbies')}`} onClick={() => setHob(true)}><span>{hobbies.length ? hobbySummary({ hobbies, common: common ?? [] }, t) : t('noHobbies')}</span><Icon name="chevron" /></button>}{!!clubs?.length && <button type="button" className="hobbtn light clubbtn" aria-haspopup="dialog" aria-label={`${t(clubs!.length === 1 ? 'clubsOne' : 'clubsMany', { n: clubs!.length })}. ${t('clubsCardTitle')}`} onClick={() => setClubSheet(true)}><Icon name="clubs" /><span aria-hidden="true">{clubs!.length}</span></button>}</div>}
+      {clubSheet && !!clubs?.length && <ClubsSheet name={p?.name || ''} avatar={p?.avatar} clubs={clubs} onClose={() => setClubSheet(false)} />}
     </div>
   )
 }
@@ -453,7 +577,7 @@ export function MatchOverlay({ did, onClose }: { did: string; onClose: () => voi
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => { ref.current?.querySelector<HTMLElement>('button,a')?.focus(); const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); addEventListener('keydown', k); return () => removeEventListener('keydown', k) }, [step])
   return (
-    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="sheet-title" ref={ref}>
+    <Portal><div className="overlay" role="dialog" aria-modal="true" aria-labelledby="sheet-title" ref={ref}>
       <div className="sheet">
         {step === 'cele' && <div className="sheet-body celebrate">
           <div className="merge" aria-hidden="true"><i /><i /></div>
@@ -464,20 +588,51 @@ export function MatchOverlay({ did, onClose }: { did: string; onClose: () => voi
           <button className="ghost" onClick={onClose}>{t('later')}</button>
         </div>}
         {step === 'safety' && <Safety onDone={() => setStep('reveal')} />}
-        {step === 'reveal' && <div className="sheet-body"><h2 id="sheet-title">{t('matchTitle')}</h2><Reveal did={did} /><p className="muted small">{t('dmNote')}</p><button className="ghost" onClick={onClose}>{t('close')}</button></div>}
+        {step === 'reveal' && <div className="sheet-body"><h2 id="sheet-title">{t('matchTitle')}</h2><Reveal did={did} /><p className="muted small">{t('dmNote')}</p><button className="ghost xbtn" onClick={onClose} aria-label={t('close')} title={t('close')}><Icon name="xsq" /></button></div>}
       </div>
-    </div>
+    </div></Portal>
   )
 }
 
 const postDate = (iso: string, locale: Locale) => { const ms = Date.parse(iso); return Number.isFinite(ms) ? new Intl.DateTimeFormat(locale, { timeZone: 'Europe/Madrid', day: 'numeric', month: 'short', year: 'numeric' }).format(ms) : '' }
 
+const Portal = ({ children }: { children: ReactNode }) => createPortal(children, document.body)
+
+function InviteToClub({ did, onClose }: { did: string; onClose: () => void }) {
+  const { t } = useApp()
+  const [list, setList] = useState<{ id: string; name: string }[] | null>(null)
+  const [sent, setSent] = useState<string[]>([])
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState(false)
+  useEffect(() => { api<any>('clubs').then(x => setList((x.clubs as any[]).filter(c => c.status === 'active').map(c => ({ id: c.id, name: c.name })))).catch(() => setList([])) }, [])
+  useEffect(() => { const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); addEventListener('keydown', k); return () => removeEventListener('keydown', k) }, [onClose])
+  const go = async (id: string) => { if (busy) return; setBusy(true); setErr(false); try { await api(`clubs/${id}/invite-to`, 'POST', { did }); setSent(x => [...x, id]) } catch { setErr(true) } setBusy(false) }
+  return (
+    <Portal><div className="overlay" role="dialog" aria-modal="true" aria-labelledby="itc-title" onClick={e => { if (e.target === e.currentTarget) onClose() }}>
+      <div className="sheet">
+        <div className="sheet-body">
+          <div className="chead"><h2 id="itc-title">{t('clubInviteTo')}</h2><button type="button" className="ghost xbtn" onClick={onClose} aria-label={t('close')} title={t('close')}><Icon name="xsq" /></button></div>
+          {list === null && <p className="muted" role="status">{t('loading')}</p>}
+          {list && !list.length && <p className="muted">{t('clubInviteToNone')}</p>}
+          {list?.map(c => <div key={c.id} className="creq"><span><b>{c.name}</b></span><button type="button" className={sent.includes(c.id) ? 'ghost' : 'primary'} disabled={busy || sent.includes(c.id)} onClick={() => go(c.id)}>{sent.includes(c.id) ? t('clubInvited') : t('clubInvite')}</button></div>)}
+          {err && <p className="error notice" role="alert">{t('clubErr')}</p>}
+        </div>
+      </div>
+    </div></Portal>
+  )
+}
+
 export function ProfileSheet({ card, onClose }: { card: any; onClose: () => void }) {
-  const { t, locale } = useApp()
+  const { t, locale, me } = useApp()
+  const [psMood, setPsMood] = useState(false)
   const [res, setRes] = useState<PostsResult | null>(null)
   const [tries, setTries] = useState(0)
   const ref = useRef<HTMLDivElement>(null)
   const did = String(card.did)
+  const [pchList, setPchList] = useState<string[] | null>(null)
+  const [pchOpen, setPchOpen] = useState(false)
+  useEffect(() => { let ok = true; api<any[]>('matches').then(ms => { if (ok) setPchList(ms.map(x => String(x.did))) }).catch(() => {}); return () => { ok = false } }, [])
+  const pchOk = !!pchList && pchList.includes(did) && did !== me.did
   useEffect(() => {
     const ac = new AbortController()
     setRes(null)
@@ -493,22 +648,25 @@ export function ProfileSheet({ card, onClose }: { card: any; onClose: () => void
   }, [])
   const name = card.profile?.name || t('someone')
   return (
-    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="psheet-title" ref={ref} onClick={e => { if (e.target === e.currentTarget) onClose() }}>
+    <Portal><div className="overlay" role="dialog" aria-modal="true" aria-labelledby="psheet-title" ref={ref} onClick={e => { if (e.target === e.currentTarget) onClose() }}>
       <div className="sheet psheet">
+        {isMood(card.mood) && <button type="button" className={psMood ? 'psmood playing' : 'psmood'} aria-label={t(`mood_${card.mood}` as Key)} title={t(`mood_${card.mood}` as Key)} onClick={() => { playMood(card.mood); setPsMood(false); requestAnimationFrame(() => setPsMood(true)) }} onAnimationEnd={() => setPsMood(false)}><MoodArt id={card.mood} /></button>}
         <div className="sheet-body">
           <div className="phead">
             {card.profile?.avatar ? <img className="avatar" src={card.profile.avatar} alt="" /> : <span className="avatar" aria-hidden="true">{String(name)[0]?.toUpperCase()}</span>}
             <div className="who">
-              <div className="nameline"><h2 id="psheet-title">{name}</h2><VBadge v={card.verified ?? card.profile?.bsky} /></div>
+              <div className="nameline"><h2 id="psheet-title">{name}</h2></div>
               {!!card.profile?.handle && <p className="muted">@{card.profile.handle}</p>}
             </div>
-            <button className="ghost" onClick={onClose}>{t('close')}</button>
+            <button className="ghost xbtn" onClick={onClose} aria-label={t('close')} title={t('close')}><Icon name="xsq" /></button>
           </div>
           <p className="muted small">{t('profilePublic')}</p>
           <div className="openrow">
-            <a className="btn mubtn" aria-label={t('openMuLabel')} href={`https://mu.social/profile/${card.profile?.handle || did}`} target="_blank" rel="noopener noreferrer"><span className="mutilt">{t('openMu')}</span></a>
             <a className="btn bskybtn" aria-label={t('openBlueskyLabel')} href={`https://bsky.app/profile/${did}`} target="_blank" rel="noopener noreferrer"><BskyMark /></a>
+            {pchOk && <button type="button" className="btn mubtn2" onClick={() => { storage.set('focusMatch', did); onClose(); location.hash = '#/matches' }}>{t('openInMutual')}</button>}
+            {pchOk && <button type="button" className="btn pchbtn" aria-haspopup="dialog" onClick={() => setPchOpen(true)}>{t('chTitle')}</button>}
           </div>
+          {pchOpen && <Suspense fallback={null}><ChallengeSheet did={did} name={card.profile?.name} onClose={() => setPchOpen(false)} /></Suspense>}
           <h3 className="ptitle">{t('profilePosts')}</h3>
           {res === null && <p className="muted" role="status">{t('loading')}…</p>}
           {res?.status === 'closed' && <p role="status">{t('profileClosed')}</p>}
@@ -525,18 +683,38 @@ export function ProfileSheet({ card, onClose }: { card: any; onClose: () => void
                   {p.extra === 'link' && <p className="muted small">{t('postLink')}{p.linkTitle ? `: ${p.linkTitle}` : ''}</p>}
                   {p.extra === 'quote' && <p className="muted small">{t('postQuote')}</p>}
                 </>}
-                <a className="small" href={`https://mu.social/profile/${card.profile?.handle || did}/post/${p.rkey}`} target="_blank" rel="noopener noreferrer">{t('viewPost')}</a>
+                <a className="small" href={`https://bsky.app/profile/${card.profile?.handle || did}/post/${p.rkey}`} target="_blank" rel="noopener noreferrer">{t('viewPost')}</a>
               </li>
             ))}</ol>
           ))}
         </div>
       </div>
-    </div>
+    </div></Portal>
   )
 }
 
 const hobbySummary = (card: any, t: (k: any) => string) =>
   `${card.hobbies.length} ${t(card.hobbies.length === 1 ? 'hobbyOne' : 'hobbyMany')} · ${card.common.length ? `${card.common.length} ${t('inCommon')}` : t('noneShared')}`
+
+function ClubsSheet({ name, avatar, clubs, onClose }: { name: string; avatar?: string; clubs: { id: string; name: string }[]; onClose: () => void }) {
+  const { t, locale } = useApp()
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }; addEventListener('keydown', k, true); return () => removeEventListener('keydown', k, true) }, [onClose])
+  const list = [...clubs].sort((a, b) => a.name.localeCompare(b.name, locale))
+  return (
+    <Portal><div className="overlay" role="dialog" aria-modal="true" aria-labelledby="csheet-title" onClick={e => { if (e.target === e.currentTarget) onClose() }}>
+      <div className="sheet psheet">
+        <div className="sheet-body">
+          <div className="phead">
+            {avatar ? <img className="avatar" src={avatar} alt="" /> : <span className="avatar" aria-hidden="true">{(name || '?')[0]?.toUpperCase()}</span>}
+            <div className="who"><h2 id="csheet-title">{t('clubsCardTitle')}</h2><p className="muted">{name || t('someone')}</p></div>
+            <button className="ghost xbtn" onClick={onClose} aria-label={t('close')} title={t('close')}><Icon name="xsq" /></button>
+          </div>
+          <ul className="hobchips">{list.map(c => <li key={c.id}>{c.name}</li>)}</ul>
+        </div>
+      </div>
+    </div></Portal>
+  )
+}
 
 export function HobbySheet({ card, onClose }: { card: any; onClose: () => void }) {
   const { t, locale } = useApp()
@@ -551,7 +729,7 @@ export function HobbySheet({ card, onClose }: { card: any; onClose: () => void }
   const name = card.profile?.name || t('someone')
   const list = [...card.hobbies as string[]].sort((a, b) => +card.common.includes(b) - +card.common.includes(a) || hobbyName(a, locale).localeCompare(hobbyName(b, locale), locale))
   return (
-    <div className="overlay" role="dialog" aria-modal="true" aria-labelledby="hsheet-title" ref={ref} onClick={e => { if (e.target === e.currentTarget) onClose() }}>
+    <Portal><div className="overlay" role="dialog" aria-modal="true" aria-labelledby="hsheet-title" ref={ref} onClick={e => { if (e.target === e.currentTarget) onClose() }}>
       <div className="sheet psheet">
         <div className="sheet-body">
           <div className="phead">
@@ -560,14 +738,14 @@ export function HobbySheet({ card, onClose }: { card: any; onClose: () => void }
               <h2 id="hsheet-title">{t('hobbiesCardTitle')}</h2>
               <p className="muted">{name}</p>
             </div>
-            <button className="ghost" onClick={onClose}>{t('close')}</button>
+            <button className="ghost xbtn" onClick={onClose} aria-label={t('close')} title={t('close')}><Icon name="xsq" /></button>
           </div>
           <p className="muted small">{hobbySummary(card, t)}</p>
           <ul className="hobchips">{list.map(h => { const sh = card.common.includes(h); return <li key={h} className={sh ? 'shared' : ''}>{sh && <Icon name="check" />}{hobbyName(h, locale)}{sh && <span className="sr"> ({t('inCommon')})</span>}</li> })}</ul>
           {!!card.langs?.length && <><h3 className="small">{t('langsCard')}</h3><ul className="hobchips">{(card.langs as string[]).map(l => { const sh = card.langCommon?.includes(l); return <li key={l} className={sh ? 'shared' : ''}>{sh && <Icon name="check" />}{displayName(l, 'language', locale)}{sh && <span className="sr"> ({t('inCommon')})</span>}</li> })}</ul></>}
         </div>
       </div>
-    </div>
+    </div></Portal>
   )
 }
 
@@ -622,7 +800,7 @@ function Card({ card, top, onDecide, fling, onProfile, onHobbies, onBlock }: { c
         <div className="cwho">
           <button type="button" className="picbtn" tabIndex={top ? 0 : -1} aria-label={`${t('seeProfile')} ${card.profile?.name || ''}`.trim()} onClick={e => { if (e.detail === 0) onProfile(card) }}>{card.profile?.avatar ? <img className="pic" src={card.profile.avatar} alt="" draggable={false} /> : <span className="pic ph" aria-hidden="true">{(card.profile?.name || '?')[0]?.toUpperCase()}</span>}</button>
           <div className="wtxt">
-            <div className="nameline"><h2 className="wname">{card.profile?.name || t('someone')}</h2><VBadge v={card.verified ?? card.profile?.bsky} /><RelTag rel={relFor(me.did, card.did)} /></div>
+            <div className="nameline"><h2 className="wname">{card.profile?.name || t('someone')}</h2><RelTag rel={relFor(me.did, card.did)} /></div>
             {!!card.profile?.handle && <div className="hline"><p className="whandle">@{card.profile.handle}</p></div>}
             <p className="pichint" aria-hidden="true">{t('seeProfileHint')}</p>
           </div>
@@ -634,6 +812,85 @@ function Card({ card, top, onDecide, fling, onProfile, onHobbies, onBlock }: { c
       </div>
     </article>
   )
+}
+
+function MoodStrip() {
+  const { t } = useApp()
+  const [list, setList] = useState<any[]>([])
+  const [names, setNames] = useState<Record<string, { name: string; avatar?: string }>>({})
+  useEffect(() => {
+    let ok = true
+    api<any[]>('matches').then(async l => {
+      const w = l.filter(m => isMood(m.mood)).sort((a, b) => (b.moodAt || 0) - (a.moodAt || 0))
+      if (!ok) return
+      setList(w)
+      const got = await profilesFor(w.map(m => m.did))
+      if (!ok) return
+      const o: Record<string, { name: string; avatar?: string }> = {}
+      for (const m of w) { const p: any = got.get(m.did); o[m.did] = { name: p?.name || p?.handle || '', avatar: p?.avatar } }
+      setNames(o)
+    }).catch(() => {})
+    return () => { ok = false }
+  }, [])
+  if (!list.length) return null
+  return (
+    <>
+    <div className="moodstrip" role="list" aria-label={t('moodStrip')}>
+      {list.map(m => {
+        const n = names[m.did]
+        return (
+          <button type="button" role="listitem" key={m.did} className="stripitem" aria-label={`${n?.name || ''}: ${t(`mood_${m.mood}` as Key)}`.replace(/^: /, '')} onClick={() => { storage.set('focusMatch', m.did); location.hash = '#/matches' }}>
+            {n?.avatar ? <img className="stripava" src={n.avatar} alt="" loading="lazy" /> : <span className="stripava ph" aria-hidden="true">{(n?.name || '?')[0]?.toUpperCase()}</span>}
+            <span className="stripmood" aria-hidden="true"><MoodArt id={m.mood} /></span>
+          </button>
+        )
+      })}
+    </div>
+    </>
+  )
+}
+
+const Game2048 = lazy(() => import('./game2048.tsx'))
+const Parchis = lazy(() => import('./parchis.tsx'))
+const Topo = lazy(() => import('./topo.tsx'))
+const PchInvite = lazy(() => import('./pchonline.tsx').then(m => ({ default: m.PchInvite })))
+const ChallengeSheet = lazy(() => import('./tponline.tsx').then(m => ({ default: m.ChallengeSheet })))
+function Games() {
+  const { t } = useApp()
+  const [tab, setTab] = useState<'tapiz' | 'parchis' | 'topo'>(() => { const v = storage.get('gameTab'); return v === 'parchis' || v === 'topo' ? v : 'tapiz' })
+  const box = useRef<HTMLDivElement>(null)
+  const [online, setOnline] = useState<{ live: number; turn: number } | null>(null)
+  const [live, setLive] = useState<{ k: 'pch' | 'tp'; id: string; text: string; sub: string; turn: boolean }[]>([])
+  useEffect(() => {
+    let ok = true
+    Promise.all([api<any[]>('parchis').catch(() => []), api<any[]>('topo').catch(() => [])]).then(async ([a, b]) => {
+      const l = [...a, ...b]
+      const dids = [...new Set<string>([...b.map(x => String(x.rival)), ...a.flatMap(x => (x.seats ?? []).map((q: any) => q?.did).filter(Boolean))])]
+      const got = dids.length ? await profilesFor(dids).catch(() => new Map<string, any>()) : new Map<string, any>()
+      if (!ok) return
+      const nm = (d: string) => { const p: any = got.get(d); return p?.name || (p?.handle ? '@' + p.handle : '') || t('someone') }
+      const rows: { k: 'pch' | 'tp'; id: string; text: string; sub: string; turn: boolean }[] = []
+      for (const g of b) if (g.status !== 'over') rows.push({ k: 'tp', id: g.id, turn: !!g.myTurn, text: t('tpTitle'), sub: g.status === 'invite' ? (g.invited ? t('tpInvited', { name: nm(g.rival) }) : t('pendWait', { name: nm(g.rival) })) : g.myTurn ? t('pchYourTurn') : t('tpWait', { name: nm(g.rival) }) })
+      for (const g of a) if (g.status !== 'over') rows.push({ k: 'pch', id: g.id, turn: g.status === 'play' && !!g.myTurn, text: t('pchTitle'), sub: g.status === 'invite' ? (g.mine === 'invited' ? t('pchSeatInvited') : t('pendWaitPch')) : g.myTurn ? t('pchYourTurn') : t('pchOngoing') })
+      rows.sort((x, y) => +y.turn - +x.turn)
+      setLive(rows.slice(0, 6))
+      setOnline({ live: l.filter(g => g.status !== 'over').length, turn: l.filter(g => g.status === 'play' && g.myTurn).length })
+    })
+    return () => { ok = false }
+  }, [])
+  const pick = (v: 'tapiz' | 'parchis' | 'topo') => { setTab(v); storage.set('gameTab', v); setTimeout(() => { const b = box.current; if (b) scrollTo({ top: b.getBoundingClientRect().top + scrollY - 8, behavior: reducedMotion() ? 'auto' : 'smooth' }) }, 80) }
+  return <>
+    <div ref={box} className="g-bar">
+      <div className="g-tabs" role="tablist" aria-label={t('gamesLabel')}>
+        <button type="button" role="tab" aria-selected={tab === 'tapiz'} onClick={() => pick('tapiz')}>{t('gameTitle')}</button>
+        <button type="button" role="tab" aria-selected={tab === 'parchis'} onClick={() => pick('parchis')}>{t('pchTitle')}</button>
+        <button type="button" role="tab" aria-selected={tab === 'topo'} onClick={() => pick('topo')}>{t('tpTitle')}</button>
+      </div>
+      <a className="g-online" href="#/parchis" aria-label={online?.turn ? `${t('pchOnlineBtn')}, ${t('pchOnlineTurn', { n: online.turn })}` : t('pchOnlineBtn')}><Icon name="clubs" /><span>{t('tabMatches')}</span>{!!online?.turn && <b aria-hidden="true">{online.turn}</b>}</a>
+    </div>
+    {!!live.length && <section className="g-live" aria-label={t('pendTitle')}><h2>{t('pendTitle')}</h2><ul>{live.map(x => <li key={x.k + x.id}><a href={(x.k === 'tp' ? '#/topo/' : '#/parchis/') + x.id} className={x.turn ? 'on' : ''}><b>{x.text}</b><span>{x.sub}</span></a></li>)}</ul></section>}
+    <Suspense fallback={<p className="muted" role="status">{t('loading')}</p>}>{tab === 'tapiz' ? <Game2048 key="t" /> : tab === 'parchis' ? <Parchis key="p" /> : <Topo key="q" />}</Suspense>
+  </>
 }
 
 export function Deck({ onMatch }: { onMatch: (did: string) => void }) {
@@ -697,6 +954,7 @@ export function Deck({ onMatch }: { onMatch: (did: string) => void }) {
     addEventListener('keydown', k); return () => removeEventListener('keydown', k)
   }, [])
   const view = useMemo(() => cards.slice(0, 2), [cards])
+  const idle = state === 'empty' && !cards.length
   const deckRef = useRef<HTMLElement>(null)
   useLayoutEffect(() => {
     const deck = deckRef.current
@@ -744,16 +1002,20 @@ export function Deck({ onMatch }: { onMatch: (did: string) => void }) {
       {!me.profile.hobbies.length && <a className="btn ghost addhob" href="#/settings">{t('addHobbies')}</a>}
       <div className="deckbar">
         <NearToggle on={nearOnly} disabled={state === 'loading'} onChange={v => { setNearOnly(v); storage.set('nearOnly', v ? '1' : '0'); load(v) }} />
-        <button type="button" className="restorebtn" disabled={state === 'loading'} onClick={() => { discards.current = new Set(); saveDiscards(); load() }}>{t('restoreCards')}</button>
+        <button type="button" className="restorebtn deckbtn" aria-label={t('deckRefresh')} title={t('deckRefresh')} disabled={state === 'loading'} onClick={() => load()}><Icon name="renew" /><span>{t('tabDeck')}</span></button>
+        <button type="button" className="restorebtn" aria-label={t('restoreCards')} title={t('restoreCards')} disabled={state === 'loading'} onClick={() => { discards.current = new Set(); saveDiscards(); load() }}><Icon name="back" /><span>{t('restoreShort')}</span></button>
       </div>
-      <div className="stack">
+      <MoodStrip />
+      {idle && <>
+        <Games />
+      </>}
+      {!idle && <div className="stack">
         {view.slice().reverse().map(c => <Card key={c.cid} card={c} top={c === view[0]} onDecide={decide} fling={fling} onProfile={setProf} onHobbies={setHob} onBlock={blockCard} />)}
         {state === 'loading' && !cards.length && <div className="empty"><Shuffle /><p>{t('loading')}</p></div>}
-        {state === 'empty' && <div className="empty"><div className="orbs small" aria-hidden="true"><i className="o1" /><i className="o2" /></div><h2>{t('deckEmpty')}</h2><p className="muted">{t(nearOnly ? 'deckEmptyNear' : 'deckEmptyText')}</p><p className="muted small"><strong>{t('fewProfiles')}.</strong> {t('fewProfilesText')}</p><button onClick={() => load()}>{t('deckRefresh')}</button></div>}
         {state === 'limit' && <div className="empty"><h2>{t('dailyLimit')}</h2></div>}
         {state === 'offline' && <div className="empty"><h2>{t('offline')}</h2><button onClick={() => load()}>{t('deckRefresh')}</button></div>}
         {state === 'failed' && <div className="empty"><h2>{t('err_graph_unavailable')}</h2><button onClick={() => load()}>{t('deckRefresh')}</button></div>}
-      </div>
+      </div>}
       {!!cards.length && <div className="actions-bar">
         <button className="act pass" disabled={!cards.length} onClick={() => fling.current?.('left')}><span className="round"><Icon name="x" /></span>{t('pass')}</button>
         <button className="act like" disabled={!cards.length} onClick={() => fling.current?.('right')}><span className="round big"><Icon name="heart" filled /></span>{t('like')}</button>
@@ -770,6 +1032,8 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
   const [busy, act] = useAction()
   const [rep, setRep] = useState<{ did: string; reason: string; detail: string } | null>(null)
   const [ed, setEd] = useState<{ did: string; sel: string[] } | null>(null)
+  const [invClub, setInvClub] = useState<string | null>(null)
+  const [invPch, setInvPch] = useState<string | null>(null)
   const { locale: lc } = useApp()
   const [done, setDone] = useState('')
   const load = () => api<any[]>('matches').then(l => { setList(l); storage.set('matchesSeen', String(Date.now())) }).catch(say)
@@ -828,14 +1092,26 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
   }
   const dndRef = useRef(dnd)
   dndRef.current = dnd
+  useEffect(() => {
+    const f = storage.get('focusMatch')
+    if (!f || !list || sorting) return
+    const el = document.querySelector<HTMLElement>(`[data-mdid="${CSS.escape(f)}"]`)
+    storage.remove('focusMatch')
+    if (!el) return
+    el.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' })
+    el.classList.add('focusflash')
+    setTimeout(() => el.classList.remove('focusflash'), 1800)
+  }, [list, sorting, shownNow?.length])
   const syncing = useDmSync()
   return (
     <main>
+      {invClub && <InviteToClub did={invClub} onClose={() => setInvClub(null)} />}
+      {invPch && <Suspense fallback={null}><ChallengeSheet did={invPch} onClose={() => setInvPch(null)} /></Suspense>}
       <div className="mhead">
         <h1>{t('matches')}</h1>
         {!!list && list.length > 1 && <button type="button" className="ghost sortbtn" aria-pressed={sorting} onClick={() => setSorting(v => !v)}>{t(sorting ? 'sortDone' : 'sortList')}</button>}
       </div>
-      {syncing && <p className="syncnote" role="status">{t('dmSync')}</p>}
+      {syncing && <p className="syncnote" role="status"><Icon name="renew" /><span>{t('dmSync')}</span></p>}
       {done && <p role="status" className="notice stickynote">{done}</p>}
       {sorting && !!shown && <section className="panel sortpanel">
         <p className="muted small">{t('sortHelp')}</p>
@@ -845,7 +1121,7 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
               <button type="button" className="ohandle" aria-label={t('moveHandle')} onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); dragStart(m.did, e.clientY) }} onPointerMove={e => dragMove(e.clientY)} onPointerUp={() => dragEnd(true)} onPointerCancel={() => dragEnd(false)}>
                 <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6" /><circle cx="15" cy="6" r="1.6" /><circle cx="9" cy="12" r="1.6" /><circle cx="15" cy="12" r="1.6" /><circle cx="9" cy="18" r="1.6" /><circle cx="15" cy="18" r="1.6" /></svg>
               </button>
-              <Reveal did={m.did} compact verified={m.verified} rel={rel(m.did)} />
+              <Reveal did={m.did} compact rel={rel(m.did)} />
               <div className="oarrows">
                 <button type="button" className="ghost" aria-label={t('moveUp')} disabled={i === 0} onClick={() => move(m.did, i - 1)}>▲</button>
                 <button type="button" className="ghost" aria-label={t('moveDown')} disabled={i === shown.length - 1} onClick={() => move(m.did, i + 1)}>▼</button>
@@ -856,20 +1132,25 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
         <button type="button" className="primary" onClick={() => setSorting(false)}>{t('sortDone')}</button>
       </section>}
       {list && !list.length && <div className="empty inline"><div className="orbs small" aria-hidden="true"><i className="o1" /><i className="o2" /></div><h2>{t('noMatches')}</h2><p className="muted">{t('noMatchesText')}</p></div>}
+      {!sorting && !!shownNow?.length && <p id="swhelp" className="muted small swhelp">{t('swipeMatchHelp')}</p>}
       {!sorting && shownNow?.map(m => (
-        <article className={`match${m.crushMutual ? ' crushmutual' : ''}${shake.includes(m.did) ? ' pokeshake' : ''}${m.pokeIn && Date.now() - m.pokeIn < 3 * 864e5 && m.pokeIn >= (m.pokeOut || 0) ? ' pokedin' : ''}`} key={m.did}>
+        <SwipeRow key={m.did} helpId="swhelp" leftLabel={t('unmatch')} rightLabel={t('report')} onLeft={() => { if (!busy && confirm(t('unmatchConfirm'))) act(async () => { await api('match', 'DELETE', { did: m.did }); setDone(t('unmatched')); load() }) }} onRight={() => setRep({ did: m.did, reason: 'acoso', detail: '' })}>
+        <article data-mdid={m.did} className={`match${m.crushMutual ? ' crushmutual' : ''}${shake.includes(m.did) ? ' pokeshake' : ''}${m.pokeIn && Date.now() - m.pokeIn < 3 * 864e5 && m.pokeIn >= (m.pokeOut || 0) ? ' pokedin' : ''}`}>
           {m.crushMutual && <p className="crushtag"><Icon name="pin" /><Icon name="heart" />{t('crushMutual')}</p>}
-          <Reveal did={m.did} dm verified={m.verified} hobbies={m.hobbies} common={m.common} mood={m.mood} rel={rel(m.did)} extra={<>{!(list?.some(x => x.crush) && !m.crush) && <button type="button" className={m.crushMutual ? 'btn crushbtn on mutual' : m.crush ? 'btn crushbtn on' : 'btn crushbtn'} aria-pressed={!!m.crush} aria-label={t(m.crush ? 'crushOn' : 'crushSet')} title={t(m.crush ? 'crushOn' : 'crushSet')} disabled={busy} onClick={() => {
+          <Reveal did={m.did} dm tags={(m.presencial || m.virtual) ? <span className="mtags inline">{m.presencial && <span><Icon name="person" />{t('presencial')}</span>}{m.virtual && <span><Icon name="globe" />{t('virtual')}</span>}</span> : undefined} clubs={m.clubs} hobbies={m.hobbies} common={m.common} mood={m.mood} rel={rel(m.did)} extra={<>{!(list?.some(x => x.crush) && !m.crush) && <button type="button" className={m.crushMutual ? 'btn crushbtn on mutual' : m.crush ? 'btn crushbtn on' : 'btn crushbtn'} aria-pressed={!!m.crush} aria-label={t(m.crush ? 'crushOn' : 'crushSet')} title={t(m.crush ? 'crushOn' : 'crushSet')} disabled={busy} onClick={() => {
             if (m.crush) { if (confirm(t('crushRemove'))) act(async () => { await api('crush', 'DELETE'); setDone(t('crushRemoved')); load() }); return }
             if (!confirm(t('crushAsk'))) return
             act(async () => { const r = await api<{ mutual: boolean }>('crush', 'PUT', { did: m.did }); setDone(t(r.mutual ? 'crushMutualNow' : 'crushSaved')); if (r.mutual) playSound('mutual'); load() })
           }}><Icon name="heart" /></button>}<button type="button" className={`btn pokebtn${m.pokeCan ? ' ready' : ' cool'}${m.pokeCan && m.pokeIn > (m.pokeOut || 0) ? ' back' : ''}`} aria-disabled={!m.pokeCan} aria-label={t(!m.pokeCan ? 'pokeSent' : m.pokeIn > (m.pokeOut || 0) ? 'pokeBack' : 'pokeSend')} title={t(!m.pokeCan ? 'pokeSent' : m.pokeIn > (m.pokeOut || 0) ? 'pokeBack' : 'pokeSend')} disabled={busy} onClick={() => m.pokeCan ? poke(m.did) : setDone(t('err_poke_limit'))}><Icon name="poke" /></button></>} />
           <div className="modeact">
-          {(m.presencial || m.virtual) && <p className="mtags">{m.presencial && <span><Icon name="person" />{t('presencial')}</span>}{m.virtual && <span><Icon name="globe" />{t('virtual')}</span>}</p>}
           {!(ed && ed.did === m.did) && !!m.hobbies?.length && <button type="button" className="ghost actbtn" onClick={() => setEd({ did: m.did, sel: m.myActs ?? [] })}>{t(m.myActs?.length ? 'actsChange' : 'actsPick')}</button>}
+          <button type="button" className="ghost actbtn" onClick={() => setInvClub(m.did)}>{t('clubInviteTo')}</button>
+          <button type="button" className="ghost actbtn pchbtn" aria-haspopup="dialog" onClick={() => setInvPch(m.did)}>{t('chTitle')}</button>
           </div>
+          {(!!m.acts?.length || (!!m.myActs?.length && !(ed && ed.did === m.did))) && <div className="actsrow">
           {!!m.acts?.length && <div className="acts theirs"><span className="small">{t('actsTheirs')}</span><ul className="hobchips">{m.acts.map((h: string) => <li key={h} className={m.common.includes(h) ? 'shared' : ''}>{hobbyName(h, lc)}</li>)}</ul></div>}
           {!!m.myActs?.length && !(ed && ed.did === m.did) && <div className="acts mine"><span className="small">{t('actsMine')}</span><ul className="hobchips">{m.myActs.map((h: string) => <li key={h}>{hobbyName(h, lc)}</li>)}</ul></div>}
+          </div>}
           {ed && ed.did === m.did && <div className="panel inner">
               <p className="muted small">{t('actsHelp')}</p>
               <div className="chips">{[...m.hobbies as string[]].sort((x, y) => +m.common.includes(y) - +m.common.includes(x)).map(h => { const on = ed.sel.includes(h); return <Pill key={h} on={on} onClick={() => setEd({ did: m.did, sel: on ? ed.sel.filter(x => x !== h) : ed.sel.length < 2 ? [...ed.sel, h] : ed.sel })}>{hobbyName(h, lc)}</Pill> })}</div>
@@ -878,10 +1159,6 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
             </div>}
           {!!m.langs?.length && <p className="muted small">{t('langsCard')}: {(m.langs as string[]).map(l => displayName(l, 'language', locale)).join(', ')}</p>}
           <p className="muted small">{isMood(m.mood) ? fmtDate(m.at, locale) : `${t('dmNote')} ${fmtDate(m.at, locale)}`}</p>
-          <div className="row iconrow">
-            <button type="button" className="iconact del" disabled={busy} aria-label={t('unmatch')} title={t('unmatch')} onClick={() => confirm(t('unmatchConfirm')) && act(async () => { await api('match', 'DELETE', { did: m.did }); setDone(t('unmatched')); load() })}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round"><path d="M6.5 6.5l11 11M17.5 6.5l-11 11" /></svg></button>
-            <button type="button" className="iconact warn" aria-label={t('report')} title={t('report')} onClick={() => setRep({ did: m.did, reason: 'acoso', detail: '' })}><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M12 3.8 21 19.5H3Z" /><path d="M12 10v4.4M12 17.2h.01" /></svg></button>
-          </div>
           {rep && rep.did === m.did && <div className="panel inner">
             <label>{t('reason')}<select value={rep.reason} onChange={e => setRep({ did: m.did, reason: e.target.value, detail: rep.detail })}>{['acoso', 'amenazas', 'sexual', 'suplantacion', 'spam', 'menor', 'datos_personales', 'discriminacion', 'fraude', 'otro'].map(r => <option key={r} value={r}>{t(r as Key)}</option>)}</select></label>
             {rep.reason === 'otro' && <label>{t('reportDetail')}<textarea className="reportdetail" rows={4} maxLength={500} value={rep.detail} onChange={e => setRep({ did: m.did, reason: rep.reason, detail: e.target.value })} aria-describedby="rdh" /><span id="rdh" className="muted small">{t('reportDetailHint')} {rep.detail.length}/500</span></label>}
@@ -889,30 +1166,9 @@ export function Matches({ reloadKey }: { reloadKey: number }) {
             <div className="row"><button className="primary" disabled={busy || (rep.reason === 'otro' && rep.detail.trim().length < 3)} onClick={() => act(async () => { await api('report', 'POST', rep.reason === 'otro' ? { did: m.did, reason: rep.reason, detail: rep.detail } : { did: m.did, reason: rep.reason }); setRep(null); setDone(t('reported')) })}>{t('send')}</button><button className="ghost" onClick={() => setRep(null)}>{t('cancel')}</button></div>
           </div>}
         </article>
+        </SwipeRow>
       ))}
     </main>
-  )
-}
-
-const COLIBRI_INVITE = 'https://colibri.social/app/invite/did%3Aplc%3Aebrhc5rjmqvy42z4fipdz7ar/4zQp7uBALq'
-
-function CommunitiesPanel() {
-  const { t } = useApp()
-  const [ask, setAsk] = useState(false)
-  return (
-    <section className="panel">
-      <h2>{t('groupsTitle')}</h2>
-      <p className="muted">{t('groupsText')}</p>
-      {!ask && <div className="row"><button onClick={() => setAsk(true)}>{t('groupsGo')}</button></div>}
-      <p className="muted small">{t('groupsHost')} {t('groupsLang')}</p>
-      {ask && <div className="panel inner" role="group" aria-label={t('groupsTitle')}>
-        <p className="small">{t('groupsNotice')}</p>
-        <div className="row">
-          <a className="btn primary" href={COLIBRI_INVITE} target="_blank" rel="noopener noreferrer" onClick={() => setAsk(false)}>{t('groupsOpen')}</a>
-          <button className="ghost" onClick={() => setAsk(false)}>{t('groupsBack')}</button>
-        </div>
-      </div>}
-    </section>
   )
 }
 
@@ -1003,7 +1259,7 @@ export function Settings() {
       </section>
       <section className="panel">
         <Install />
-        <p className="followus">{t('followUs')} <a href="https://bsky.app/profile/mutual.eurosky.social" target="_blank" rel="noopener noreferrer">@mutual.eurosky.social</a></p>
+        <p className="followus">{t('followUs')} <a href="https://bsky.app/profile/mutual.app.leafplaza.eu" target="_blank" rel="noopener noreferrer">@mutual.app.leafplaza.eu</a></p>
       </section>
       <section className="panel">
         <h2>{t('hobbiesPanel')}</h2>
@@ -1024,6 +1280,11 @@ export function Settings() {
       </section>
       <AtlasPanel />
       <section className="panel">
+        <h2>{t('showClubsSetting')}</h2>
+        <p className="muted">{t(p.showClubs ? 'showClubsOn' : 'showClubsOff')}</p>
+        <label className="mutualtoggle"><input type="checkbox" checked={!!p.showClubs} disabled={busy} onChange={e => { const on = e.target.checked; act(async () => { await api('show-clubs', 'PUT', { on }); await reload(); setMsg(t('saved')) }) }} /><span>{t('showClubsLabel')}</span></label>
+      </section>
+      <section className="panel">
         <h2>{t('wideSetting')}</h2>
         <p className="muted">{t(p.wide ? 'wideOnText' : 'wideOffText')}</p>
         <label className="mutualtoggle"><input type="checkbox" checked={!!p.wide} disabled={busy} onChange={e => { const on = e.target.checked; act(async () => { await api('wide', 'PUT', { on }); await reload(); setMsg(t('saved')) }) }} /><span>{t('wideLabel')}</span></label>
@@ -1043,14 +1304,12 @@ export function Settings() {
           {p.pushMode === 'grouped' && <p className="muted small">{t('pushGroupedHint')}</p>}
         </fieldset>}
       </section>
-      <CommunitiesPanel />
       <section className="panel">
         <h2>{t('feedbackTitle')}</h2>
         <p className="muted">{t('feedbackText')}</p>
         <p className="small"><b>@{FEEDBACK_HANDLE}</b></p>
         <div className="row fbrow">
-          <a className="btn primary" aria-label={t('feedbackMu')} href={feedbackLinks.mu} target="_blank" rel="noopener noreferrer"><Icon name="external" /><span aria-hidden="true">mu</span></a>
-          <a className="btn" aria-label={t('feedbackBsky')} href={feedbackLinks.bluesky} target="_blank" rel="noopener noreferrer"><Icon name="external" /><BskyMark /></a>
+          <a className="btn primary" aria-label={t('feedbackBsky')} href={feedbackLinks.bluesky} target="_blank" rel="noopener noreferrer"><Icon name="external" /><BskyMark /></a>
         </div>
       </section>
       <section className="panel">
@@ -1076,51 +1335,31 @@ export function Admin() {
   const { t, locale, say } = useApp()
   const [list, setList] = useState<any[] | null>(null)
   const [busy, act] = useAction()
-  const [vs, setVs] = useState<any[] | null>(null)
-  const [vh, setVh] = useState('')
-  const [cands, setCands] = useState<{ did: string; handle: string }[] | null>(null)
-  const loadC = () => api<{ did: string; handle: string }[]>('admin/verifier-candidates').then(setCands).catch(say)
-  const loadV = () => api<any[]>('admin/verifiers').then(setVs).catch(say)
   const load = () => api<any[]>('admin/reports').then(setList).catch(say)
-  useEffect(() => { load(); loadV(); loadC() }, [])
+  useEffect(() => { load() }, [])
   return (
     <main>
       <p><a className="btn ghost" href="#/settings">{t('back')}</a></p>
       <h1>{t('admin')}</h1>
       {list && !list.length && <p>{t('noReports')}</p>}
       {list?.map(r => <article className="panel" key={r.id}>
-        <p className="muted small">{t('reportAbout')}</p>
-        <Reveal did={r.did} compact />
+        {r.club ? <>
+          <p className="muted small">{t('reportClubAbout')}</p>
+          {r.club.gone ? <p>{t('reportClubGone')}</p> : <>
+            <div className="ccard plain"><span className="cmasc" aria-hidden="true"><MoodArt id={r.club.mascot} /></span><span className="cbody"><b>{r.club.name}</b><span className="ctags"><span className="ctag hob">{r.club.hobby === CLUB_GENERAL ? t('clubGeneral') : hobbyName(r.club.hobby, locale)}</span><span className={`ctag ${r.club.mode}`}>{t(r.club.mode)}{r.club.city ? ' · ' + r.club.city : ''}</span></span><span className="muted small">{t('clubMembersN', { n: r.club.members })}{r.club.status === 'suspended' ? ' · ' + t('clubSuspended') : ''}</span></span></div>
+            <p className="muted small repby">{t('clubModerator')}</p>
+            <Reveal did={r.club.mod} compact />
+          </>}
+        </> : <>
+          <p className="muted small">{t('reportAbout')}</p>
+          <Reveal did={r.did} compact />
+        </>}
         <p className="muted small repby">{t('reportBy')}</p>
         {r.rep ? <Reveal did={r.rep} compact /> : <p className="muted small">{t('reportByNone')}</p>}
-        <p>{t(r.reason as Key)}. <span className="muted">{fmtDate(r.at, locale)}</span> <a className="small" href={`https://mu.social/profile/${r.did}`} target="_blank" rel="noopener noreferrer"><span className="mutilt">{t('openMu')}</span></a></p>
+        <p>{t(r.reason as Key)}. <span className="muted">{fmtDate(r.at, locale)}</span> {!r.club && <a className="small" href={`https://bsky.app/profile/${r.did}`} target="_blank" rel="noopener noreferrer" aria-label={t('openBlueskyLabel')}><BskyMark /></a>}</p>
         {r.detail && <p className="reportbox"><strong>{t('reportDetailLabel')}:</strong> {r.detail}</p>}
         <div className="row"><button disabled={busy} onClick={() => act(async () => { await api(`admin/reports/${r.id}`, 'POST', { action: 'dismiss' }); load() })}>{t('dismiss')}</button><button disabled={busy} onClick={() => act(async () => { await api(`admin/reports/${r.id}`, 'POST', { action: 'accept' }); load() })}>{t('accept')}</button><button className="danger" disabled={busy} onClick={() => act(async () => { await api(`admin/reports/${r.id}`, 'POST', { action: 'suspend' }); load() })}>{t('suspend')}</button></div>
       </article>)}
-      <section className="panel">
-        <h2 className="small">{t('adminCandidates')}</h2>
-        <p className="muted small">{t('adminCandidatesHint')}</p>
-        {cands && !cands.length && <p className="muted small">{t('adminCandidatesNone')}</p>}
-        {cands?.map(c => <div className="vrow" key={c.did}>
-          <span><strong>{c.handle}</strong></span>
-          <span className="row">
-            <button className="primary" disabled={busy} onClick={() => act(async () => { await api('admin/verifier-candidates', 'POST', { did: c.did, approve: true }); loadC(); loadV() })}>{t('approve')}</button>
-            <button className="ghost" disabled={busy} onClick={() => act(async () => { await api('admin/verifier-candidates', 'POST', { did: c.did, approve: false }); loadC() })}>{t('reject')}</button>
-          </span>
-        </div>)}
-      </section>
-      <section className="panel">
-        <h2 className="small">{t('adminVerifiers')}</h2>
-        <p className="muted small">{t('verifiersHelp')}</p>
-        <form className="vadmin" onSubmit={e => { e.preventDefault(); if (vh.trim()) act(async () => { await api('admin/verifiers', 'POST', { handle: vh }); setVh(''); loadV() }) }}>
-          <input value={vh} onChange={e => setVh(e.target.value)} placeholder={t('verifierHandle')} aria-label={t('verifierHandle')} autoCapitalize="none" autoCorrect="off" spellCheck={false} />
-          <button type="submit" disabled={busy || !vh.trim()}>{t('verifierAdd')}</button>
-        </form>
-        {vs?.map(v => <div className="vrow" key={v.handle}>
-          <span><strong>{v.handle}</strong> <span className="muted small">{v.disabled ? '' : v.error ? `${t('verifierError')}: ${v.error}` : v.complete ? `${v.n} ${t('verifierN')}` : t('verifierPending')}</span></span>
-          <button className="ghost" disabled={busy} onClick={() => act(async () => { v.disabled ? await api('admin/verifiers', 'POST', { handle: v.handle }) : await api('admin/verifiers', 'DELETE', { handle: v.handle }); loadV() })}>{v.disabled ? t('verifierOn') : t('verifierOff')}</button>
-        </div>)}
-      </section>
     </main>
   )
 }
@@ -1271,9 +1510,9 @@ export function Shuffle() {
   return <div className="shuffle" role="status" aria-label={t('loading')}>{[0, 1, 2, 3].map(k => <i key={k} className={`sc c${k}`} style={{ animationDelay: `${-(((4 - k) % 4) * 0.8)}s` }}><b /><u /><u /></i>)}</div>
 }
 
-type AlertItem = { key: string; at: number; unread: boolean; kind: string; ref?: string | null; n?: number | null; news?: NewsItem }
+type AlertItem = { key: string; at: number; unread: boolean; kind: string; ref?: string | null; n?: number | null; news?: NewsItem; text?: string }
 
-function AlertRow({ a }: { a: AlertItem }) {
+function AlertRow({ a, onGo, onExpand, club }: { a: AlertItem; onGo: () => void; onExpand?: () => void; club?: string }) {
   const { t, locale, me } = useApp()
   const [name, setName] = useState('')
   useEffect(() => { if ((a.kind === 'match' || a.kind === 'acts' || a.kind === 'crush' || a.kind === 'poke') && a.ref) publicProfile(a.ref).then(p => setName(p?.name || p?.handle || '')) }, [a.ref])
@@ -1285,22 +1524,70 @@ function AlertRow({ a }: { a: AlertItem }) {
     : a.kind === 'gone' ? ['person', t('alertGone'), '#/matches']
     : a.kind === 'expired' ? ['person', t(a.n === 1 ? 'alertExpired1' : 'alertExpiredN', { n: a.n ?? 0 }), '#/matches']
     : a.kind === 'report' ? ['bell', t('alertReport'), '#/admin']
-    : a.kind === 'verifier' ? ['bell', t('alertVerifier'), '#/admin']
-    : a.kind === 'reportres' ? ['check', t(a.ref === 'accepted' ? 'alertReportAccepted' : 'alertReportRejected'), '#/alerts']
+    : a.kind === 'reportdone' ? ['check', t(a.ref === 'accepted' ? 'alertReportDoneA' : a.ref === 'rejected' ? 'alertReportDoneR' : 'alertReportDone'), '#/admin']
+    : a.kind === 'reportres' ? ['check', t(a.ref === 'accepted' ? 'alertReportAccepted' : 'alertReportRejected'), '#/']
     : a.kind === 'renew' ? ['check', `${t(days === 1 ? 'windowDay' : 'windowDays', { n: days })} ${t('windowText')}`, '#/renew']
-    : ['heart', `${t('alertNews', { v: String(a.news?.v ?? '') })} ${a.news ? newsText(a.news, locale) : ''}`, '#/']
+    : a.kind === 'dm' ? ['mail', a.text ?? '', '#/messages']
+    : a.kind === 'clubreq' ? ['clubs', t('alertClubReq'), a.ref ? '#/clubs/' + a.ref : '#/clubs']
+    : a.kind === 'clubinv' ? ['clubs', t('alertClubInv'), '#/clubs']
+    : a.kind === 'clubin' ? ['clubs', t('alertClubIn'), a.ref ? '#/clubs/' + a.ref : '#/clubs']
+    : a.kind === 'clubmod' ? ['clubs', t('alertClubMod'), a.ref ? '#/clubs/' + a.ref : '#/clubs']
+    : a.kind === 'clubnew' ? ['clubs', t('alertClubNew'), a.ref ? '#/clubs/' + a.ref : '#/clubs']
+    : a.kind === 'pchinv' ? ['deck', t('alertPchInv'), a.ref ? '#/parchis/' + a.ref : '#/parchis']
+    : a.kind === 'pchturn' ? ['deck', t('alertPchTurn'), a.ref ? '#/parchis/' + a.ref : '#/parchis']
+    : a.kind === 'pchend' ? ['deck', t('alertPchEnd'), a.ref ? '#/parchis/' + a.ref : '#/parchis']
+    : a.kind === 'pchyes' ? ['deck', t('alertPchYes'), a.ref ? '#/parchis/' + a.ref : '#/parchis']
+    : a.kind === 'pchno' ? ['deck', t('alertPchNo'), a.ref ? '#/parchis/' + a.ref : '#/parchis']
+    : a.kind === 'tpinv' ? ['deck', t('alertTpInv'), a.ref ? '#/topo/' + a.ref : '#/parchis']
+    : a.kind === 'tpturn' ? ['deck', t('alertTpTurn'), a.ref ? '#/topo/' + a.ref : '#/parchis']
+    : a.kind === 'tpend' ? ['deck', t('alertTpEnd'), a.ref ? '#/topo/' + a.ref : '#/parchis']
+    : a.kind === 'tpyes' ? ['deck', t('alertTpYes'), a.ref ? '#/topo/' + a.ref : '#/parchis']
+    : a.kind === 'tpno' ? ['deck', t('alertTpNo'), '#/parchis']
+    : a.kind === 'clubclosed' ? ['clubs', t('alertClubClosed', { name: a.ref ?? '' }), '#/clubs']
+    : ['heart', a.news ? newsText(a.news, locale) : '', '#/']
+  const go = (e: { preventDefault: () => void }) => { if (onExpand) { e.preventDefault(); onExpand(); return } if (a.kind === 'match' || a.kind === 'crush' || a.kind === 'acts' || a.kind === 'poke') { if (a.ref) storage.set('focusMatch', a.ref) } onGo() }
   return (
-    <a className={`arow${a.unread ? ' unread' : ''}`} href={href}>
+    <a className={`arow${a.unread ? ' unread' : ''}`} href={href} onClick={go} aria-expanded={onExpand ? false : undefined}>
       <span className="aico"><Icon name={icon} /></span>
-      <span className="atxt"><span>{text}</span><span className="muted small">{fmtDate(a.at, locale)}</span></span>
+      <span className="atxt">{club && <b className="aclub">{club}</b>}<span>{text}</span>{a.at > 0 && <span className="muted small">{fmtDate(a.at, locale)}</span>}</span>
       {a.unread && <i className="adot" role="img" aria-label={t('alertNew')} />}
     </a>
   )
 }
 
-export function Alerts({ onRead }: { onRead: () => void }) {
+const ALERT_GROUPS = [
+  { id: 'report', title: 'grpReports', icon: 'bell', stack: false },
+  { id: 'clubperm', title: 'grpClubPerm', icon: 'clubs', stack: true },
+  { id: 'news', title: 'grpNews', icon: 'heart', stack: false },
+  { id: 'crush', title: 'grpCrush', icon: 'heart', stack: false },
+  { id: 'match', title: 'grpMatch', icon: 'matches', stack: true },
+  { id: 'dm', title: 'grpMsgs', icon: 'mail', stack: true },
+  { id: 'poke', title: 'grpPokes', icon: 'poke', stack: true },
+  { id: 'pch', title: 'gamesMutual', icon: 'deck', stack: true },
+  { id: 'club', title: 'grpClubs', icon: 'clubs', stack: true },
+  { id: 'other', title: 'grpOther', icon: 'bell', stack: false },
+  { id: 'reportdone', title: 'grpReportsDone', icon: 'check', stack: true }
+] as const
+
+function AlertGroup({ g, rows, onGo, clubs }: { g: (typeof ALERT_GROUPS)[number]; rows: AlertItem[]; onGo: () => void; clubs: Map<string, string> }) {
+  const { t } = useApp()
+  const [open, setOpen] = useState(false)
+  const stacked = g.stack && rows.length > 1 && !open
+  const shown = stacked ? rows.slice(0, 1) : rows
+  return (
+    <section id={`agrp-${g.id}`} className={`agrp g-${g.id}`} aria-label={t(g.title as Key)}>
+      <h3><Icon name={g.icon} />{t(g.title as Key)}{rows.length > 1 && <span className="gcount">{rows.length}</span>}</h3>
+      <div className={stacked ? 'gstack stacked' : 'gstack'}>{shown.map(a => <AlertRow key={a.key} a={a} onGo={onGo} onExpand={stacked ? () => setOpen(true) : undefined} club={a.kind.startsWith('club') && a.kind !== 'clubclosed' && a.ref ? clubs.get(a.ref) : undefined} />)}</div>
+      {g.stack && rows.length > 1 && <button type="button" className="gtoggle" aria-expanded={open} onClick={() => setOpen(o => !o)}>{open ? t('stackClose') : t('stackOpen', { n: rows.length })}</button>}
+    </section>
+  )
+}
+
+export function AlertsPanel({ onRead, onClose }: { onRead: () => void; onClose: () => void }) {
   const { t, me, say } = useApp()
   const [items, setItems] = useState<AlertItem[] | null>(null)
+  const [clubs, setClubs] = useState<Map<string, string>>(new Map())
+  useEffect(() => { api<any>('clubs').then(x => setClubs(new Map([...(x.clubs ?? []), ...(x.invitations ?? []), ...(x.offers ?? [])].map((c: any) => [String(c.id), String(c.name)])))).catch(() => {}) }, [])
   useEffect(() => {
     let ok = true
     ;(async () => {
@@ -1309,8 +1596,16 @@ export function Alerts({ onRead }: { onRead: () => void }) {
         const seen = Number(storage.get('newsSeen')) || null
         const ym = madridYm()
         const list: AlertItem[] = srv.map(x => ({ key: 's' + x.id, at: x.at, unread: !x.read, kind: x.kind, ref: x.ref, n: x.n }))
-        for (const n of NEWS) list.push({ key: 'n' + n.v, at: n.at, unread: n.v > (seen ?? NEWS_DEFAULT_SEEN), kind: 'news', news: n })
+        const latest = NEWS[0]
+        if (latest) list.push({ key: 'n' + latest.v, at: latest.at, unread: latest.v > (seen ?? NEWS_DEFAULT_SEEN), kind: 'news', news: latest })
         if (me.window.open && !me.window.renewed) list.push({ key: 'renew', at: me.now, unread: storage.get('renewSeen') !== ym, kind: 'renew' })
+        try {
+          if (localStorage.getItem('dmdid') === me.did) {
+            const dm = await import('./dm.ts')
+            const ms = await api<any[]>('matches')
+            for (const c of await dm.convos(me.did, new Set(ms.map(m => String(m.did))), await clubConvos())) if (!c.group && c.unread > 0) list.push({ key: 'd' + c.id, at: Date.parse(c.at) || 0, unread: true, kind: 'dm', text: c.name })
+          }
+        } catch { /* sin mensajes */ }
         list.sort((x, y) => y.at - x.at)
         if (!ok) return
         setItems(list)
@@ -1321,12 +1616,27 @@ export function Alerts({ onRead }: { onRead: () => void }) {
     })()
     return () => { ok = false }
   }, [])
+  const bucket = (a: AlertItem) => a.kind === 'report' ? 'report' : a.kind === 'reportdone' ? 'reportdone' : a.kind === 'news' ? 'news' : a.kind === 'crush' ? 'crush' : a.kind === 'match' || a.kind === 'acts' ? 'match' : a.kind === 'dm' ? 'dm' : a.kind === 'poke' ? 'poke' : a.kind.startsWith('pch') || a.kind.startsWith('tp') ? 'pch' : a.kind === 'clubreq' || a.kind === 'clubinv' || a.kind === 'clubmod' ? 'clubperm' : a.kind.startsWith('club') ? 'club' : 'other'
   return (
-    <main>
-      <h1>{t('alertsTitle')}</h1>
-      <p className="muted small">{t('alertsNote')}</p>
-      {!items && <div className="empty"><Shuffle /></div>}
-      {items && <div className="alist">{items.map(a => <AlertRow key={a.key} a={a} />)}</div>}
+    <div className="alertlist" role="group" aria-label={t('alertsTitle')}>
+      <div className="ahead">
+        <h2>{t('alertsTitle')}</h2>
+        {!!items?.some(a => a.unread && a.kind !== 'dm') && <button type="button" className="amark" onClick={() => setItems(l => l && l.map(a => a.kind === 'dm' ? a : { ...a, unread: false }))} aria-label={t('alertsMarkRead')}><Icon name="check" /><span>{t('alertsMarkRead')}</span></button>}
+      </div>
+      {!items && <p className="muted small">{t('loading')}</p>}
+      {items && !items.length && <p className="muted small">{t('alertsEmpty')}</p>}
+      {items && !!items.length && <nav className="asum" aria-label={t('alertsSummary')}>{ALERT_GROUPS.map(g => { const n = items.filter(a => a.unread && bucket(a) === g.id).length; return n ? <button key={g.id} type="button" className={`achip g-${g.id}`} aria-label={`${t(g.title as Key)}: ${n}`} onClick={() => document.getElementById(`agrp-${g.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}><Icon name={g.icon} /><b>{n}</b></button> : null })}</nav>}
+      {items && ALERT_GROUPS.map(g => ({ g, rows: items.filter(a => bucket(a) === g.id).sort((a, b) => +b.unread - +a.unread || b.at - a.at) })).filter(x => x.rows.length).sort((a, b) => +b.rows.some(r => r.unread) - +a.rows.some(r => r.unread)).map(({ g, rows }) => <AlertGroup key={g.id} g={g} rows={rows} onGo={onClose} clubs={clubs} />)}
+    </div>
+  )
+}
+
+export function Spaces() {
+  const { t } = useApp()
+  return (
+    <main className="spaces">
+      <div className="spacesmascot" aria-hidden="true"><MoodArt id="sol" /></div>
+      <p className="spacesbanner" role="status">{t('spacesSoon')}</p>
     </main>
   )
 }

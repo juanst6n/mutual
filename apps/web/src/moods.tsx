@@ -16,7 +16,7 @@ const Merged = ({ children, fill, w = 5 }: { children: ReactNode; fill: string; 
   <><g stroke={D} strokeWidth={w} strokeLinejoin="round" fill={D}>{children}</g><g fill={fill}>{children}</g></>
 )
 
-const OFF: Record<MoodId, [number, number]> = { sol: [0, -1], tarta: [0, 4], corazon: [0, -2.5], llama: [0, .5], nube: [-1.5, 0], fantasma: [0, -1], taza: [-3, -8.5], arcoiris: [0, -7.5], trebol: [0, -1], gato: [0, .5], bizum: [0, 0], osito: [0, -1.3], fatal: [0, 0], bola: [0, -1] }
+const OFF: Record<MoodId, [number, number]> = { baile: [0, 0], zombie: [0, 0], remojo: [0, 0], tostada: [0, 0], sueno: [0, 0], sol: [0, -1], tarta: [0, 4], corazon: [0, -2.5], llama: [0, .5], nube: [-1.5, 0], fantasma: [0, -1], taza: [-3, -8.5], arcoiris: [0, -7.5], trebol: [0, -1], gato: [0, .5], bizum: [0, 0], osito: [0, -1.3], fatal: [0, 0], bola: [0, -1], tiritando: [0, -1], tono: [0, -1] }
 
 export function MoodArt({ id }: { id: MoodId }) {
   const gid = `mg-${id}`
@@ -95,6 +95,61 @@ export function MoodArt({ id }: { id: MoodId }) {
     <circle cx="24.4" cy="32" r="1.7" fill="#fff" /><circle cx="42.4" cy="32" r="1.7" fill="#fff" />
     <path d="M28.5 45q3.5 2.6 7 0" fill="none" stroke={D} strokeWidth="1.6" strokeLinecap="round" />
     <path className="deco" d="M54 7v9M54 7l5 1.5" fill="none" stroke={D} strokeWidth="2" strokeLinecap="round" /><circle className="deco" cx="51.8" cy="16.5" r="2.6" fill="#ff6fa8" stroke={D} strokeWidth="1.4" /></>
+  if (id === 'tiritando') art = <>{grad('#e3f6ff', '#8fd0f5', true)}
+    <g><ellipse cx="32" cy="35" rx="21" ry="20" fill={fill} stroke="#4a2340" strokeWidth="2.8"/><ellipse cx="17.5" cy="40.5" rx="4" ry="2.4" fill="#ff8fa8" opacity=".6"/><ellipse cx="46.5" cy="40.5" rx="4" ry="2.4" fill="#ff8fa8" opacity=".6"/><g fill="none" stroke="#4a2340" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round"><path d="M20 31.5l6 2.8-6 2.8"/><path d="M44 31.5l-6 2.8 6 2.8"/></g><circle cx="32" cy="38.5" r="3.1" fill="#ff5a6e" stroke="#4a2340" strokeWidth="1.5"/><ellipse cx="31" cy="37.6" rx="1" ry=".7" fill="#fff" opacity=".8"/><rect x="23.5" y="43.5" width="17" height="9.5" rx="3" fill="#4a2340"/><rect x="24.6" y="44.5" width="14.8" height="3.8" rx="1" fill="#fff"/><path d="M29.5 44.5v3.8M34.5 44.5v3.8" stroke="#c9d6e6" strokeWidth=".9"/><g><rect x="24.6" y="49.2" width="14.8" height="3.1" rx="1" fill="#fff"/><path d="M29.5 49.2v3.1M34.5 49.2v3.1" stroke="#c9d6e6" strokeWidth=".9"/></g><g><path d="M11 28C11 9 53 9 53 28z" fill="#ff6fa8" stroke="#4a2340" strokeWidth="2.6" strokeLinejoin="round"/><rect x="9.5" y="25" width="45" height="6.5" rx="3.2" fill="#ffd1e6" stroke="#4a2340" strokeWidth="2.2"/><path d="M20 25v-12M27 25v-14M34 25v-14M41 25v-12M47 25v-9" stroke="#e0368c" strokeWidth="1.2" opacity=".5" strokeLinecap="round"/><circle cx="32" cy="9" r="4.8" fill="#fff4fa" stroke="#4a2340" strokeWidth="2.2"/></g><g><path d="M12.5 50q19.5 11 39 0l-1.6 7q-17.9 8.5-35.8 0z" fill="#ffc94d" stroke="#4a2340" strokeWidth="2.4" strokeLinejoin="round"/><path d="M20 55v6M30 57v6M40 55.6v6" stroke="#e8962a" strokeWidth="1.6" strokeLinecap="round" opacity=".7"/><path d="M43 56l9 5-2 5-9-4z" fill="#ffc94d" stroke="#4a2340" strokeWidth="2.2" strokeLinejoin="round"/></g></g><path d="M5 28q-3 7 0 14" fill="none" stroke="#5aaee0" strokeWidth="1.8" strokeLinecap="round"/><path d="M59 28q3 7 0 14" fill="none" stroke="#5aaee0" strokeWidth="1.8" strokeLinecap="round"/><g transform="translate(9 13)"><path d="M0 -3.4v6.8M-2.9 -1.7l5.8 3.4M-2.9 1.7l5.8 -3.4" fill="none" stroke="#5aaee0" strokeWidth="1.5" strokeLinecap="round" /></g><g transform="translate(55 16) scale(.8)"><path d="M0 -3.4v6.8M-2.9 -1.7l5.8 3.4M-2.9 1.7l5.8 -3.4" fill="none" stroke="#5aaee0" strokeWidth="1.5" strokeLinecap="round" /></g></>
+  if (id === 'tono') art = <>{grad('#e5e8f0', '#a9b2c4', true)}
+    <g><g stroke="#4a2340" strokeWidth="5" strokeLinejoin="round" fill="#4a2340"><circle cx="14.5" cy="17.5" r="8"/><circle cx="49.5" cy="17.5" r="8"/><ellipse cx="32" cy="36" rx="22" ry="19"/></g><g fill={fill}><circle cx="14.5" cy="17.5" r="8"/><circle cx="49.5" cy="17.5" r="8"/><ellipse cx="32" cy="36" rx="22" ry="19"/></g><circle cx="14.5" cy="17.5" r="4" fill="#5a4a66"/><circle cx="49.5" cy="17.5" r="4" fill="#5a4a66"/><path d="M10.5 34Q19 25 32 31Q45 25 53.5 34Q50 45 40.5 42.5Q32 40.5 23.5 42.5Q14 45 10.5 34z" fill="#4a3d5c"/><ellipse cx="32" cy="46" rx="10.5" ry="7.2" fill="#fff" stroke="#4a2340" strokeWidth="1.8"/><g><circle cx="23.2" cy="35.5" r="4.6" fill="#fff"/><circle cx="23.2" cy="35.5" r="2.1" fill="#4a2340"/></g><g><circle cx="40.8" cy="35.5" r="4.6" fill="#fff"/><circle cx="40.8" cy="35.5" r="2.1" fill="#4a2340"/></g><path d="M18.2 35.5a5 5 0 0 1 10 0z" fill="#4a3d5c"/><path d="M35.8 35.5a5 5 0 0 1 10 0z" fill="#4a3d5c"/><path d="M18.4 35.5h9.6M36 35.5h9.6" stroke="#4a2340" strokeWidth="1.5" strokeLinecap="round"/><ellipse cx="15.5" cy="44" rx="4.6" ry="3" fill="#ff5d82" opacity=".85"/><ellipse cx="48.5" cy="44" rx="4.6" ry="3" fill="#ff5d82" opacity=".85"/><ellipse cx="32" cy="41.6" rx="3.2" ry="2.3" fill="#4a2340"/><path d="M26.5 46.2q5.5 6.6 11 0z" fill="#ff8fa8" stroke="#4a2340" strokeWidth="1.5" strokeLinejoin="round"/><g><path d="M55.5 48.5h4.5a3 3 0 0 1 0 8.5h-4" fill="none" stroke="#4a2340" strokeWidth="2.2" strokeLinecap="round"/><rect x="45" y="46" width="12" height="13" rx="2.6" fill="#ffd15c" stroke="#4a2340" strokeWidth="2.2"/><circle cx="47.5" cy="45.4" r="3" fill="#fff" stroke="#4a2340" strokeWidth="1.5"/><circle cx="51" cy="44" r="3.3" fill="#fff" stroke="#4a2340" strokeWidth="1.5"/><circle cx="54.6" cy="45.4" r="3" fill="#fff" stroke="#4a2340" strokeWidth="1.5"/><path d="M48 51v5M52 50v6" stroke="#fff3b5" strokeWidth="1.6" strokeLinecap="round" opacity=".8"/><circle cx="44.5" cy="54" r="4.3" fill={fill} stroke="#4a2340" strokeWidth="2"/></g></g><circle cx="51" cy="40" r="1.6" fill="#fff" stroke="#4a2340" strokeWidth="1" opacity="0"/><circle cx="51" cy="40" r="1.6" fill="#fff" stroke="#4a2340" strokeWidth="1" opacity="0"/><circle cx="51" cy="40" r="1.6" fill="#fff" stroke="#4a2340" strokeWidth="1" opacity="0"/><path d="M0 -4.2l1.43 2.77l2.77 1.43l-2.77 1.43l-1.43 2.77l-1.43 -2.77l-2.77 -1.43l2.77 -1.43z" transform="translate(10 8)" fill="#ffe36e" stroke="#4a2340" strokeWidth="1.2" strokeLinejoin="round"/><path d="M0 -3.6l1.22 2.38l2.38 1.22l-2.38 1.22l-1.22 2.38l-1.22 -2.38l-2.38 -1.22l2.38 -1.22z" transform="translate(32 4)" fill="#ff9ec8" stroke="#4a2340" strokeWidth="1.2" strokeLinejoin="round"/><path d="M0 -4.2l1.43 2.77l2.77 1.43l-2.77 1.43l-1.43 2.77l-1.43 -2.77l-2.77 -1.43l2.77 -1.43z" transform="translate(54 8)" fill="#8fd0f5" stroke="#4a2340" strokeWidth="1.2" strokeLinejoin="round"/></>
+  if (id === 'zombie') art = <>{grad('#d8f5b0', '#86c96a', true)}
+    <path className="deco" d="M4 36h10M4 43h9" stroke={D} strokeWidth="5.4" strokeLinecap="round" /><path className="deco" d="M4 36h10M4 43h9" stroke="#a9de86" strokeWidth="2.6" strokeLinecap="round" />
+    <path className="deco" d="M50 36h10M51 43h9" stroke={D} strokeWidth="5.4" strokeLinecap="round" /><path className="deco" d="M50 36h10M51 43h9" stroke="#a9de86" strokeWidth="2.6" strokeLinecap="round" />
+    <path d="M14 24c0-10 8-15 18-15s18 5 18 15v18c0 8-7 13-18 13s-18-5-18-13z" fill={fill} stroke={D} strokeWidth="2.6" strokeLinejoin="round" />
+    <path d="M20 17l8 3M24 15l-1 5M36 14l8 2M40 12l-1 5" fill="none" stroke={D} strokeWidth="1.6" strokeLinecap="round" />
+    <ellipse cx="24" cy="31" rx="5" ry="4" fill="#9b7bbf" opacity=".55" /><ellipse cx="40" cy="31" rx="5" ry="4" fill="#9b7bbf" opacity=".55" />
+    <circle cx="24" cy="30" r="2.8" fill="#fff" stroke={D} strokeWidth="1.4" /><circle cx="24.6" cy="30.4" r="1.1" fill={D} />
+    <path d="M37 30h6" stroke={D} strokeWidth="2.6" strokeLinecap="round" />
+    <path d="M25 42l3-2 3 2 3-2 3 2 3-2" fill="none" stroke={D} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M38 44q1 4 0 6" fill="none" stroke="#8fd3ff" strokeWidth="2" strokeLinecap="round" />
+    <rect x="42" y="18" width="9" height="4" rx="1.5" transform="rotate(-28 46 20)" fill="#ffe0b8" stroke={D} strokeWidth="1.3" /></>
+  if (id === 'remojo') art = <>{grad('#dff1ff', '#7cbcf5', true)}
+    <Merged fill="#ffffff"><circle cx="20" cy="15" r="7" /><circle cx="31" cy="11" r="9" /><circle cx="43" cy="15" r="7" /><rect x="20" y="14" width="23" height="8" /></Merged>
+    {[[14, 26], [50, 24], [12, 44], [53, 44]].map(([x, y]) => <path key={x} className="deco" d={`M${x} ${y}c2 3 3 4 3 6a3 3 0 0 1-6 0c0-2 1-3 3-6z`} fill="#8fd3ff" stroke={D} strokeWidth="1.3" strokeLinejoin="round" />)}
+    <ellipse cx="32" cy="58" rx="17" ry="3.4" fill="#8fd3ff" stroke={D} strokeWidth="1.8" />
+    <path d="M32 21c10 9 15 17 15 24a15 15 0 0 1-30 0c0-7 5-15 15-24z" fill={fill} stroke={D} strokeWidth="2.6" strokeLinejoin="round" />
+    <ellipse cx="26" cy="36" rx="3" ry="4.5" fill="#fff" opacity=".7" />
+    <circle cx="27" cy="43" r="2.6" fill={D} /><circle cx="37" cy="43" r="2.6" fill={D} /><circle cx="27.8" cy="42" r="1" fill="#fff" /><circle cx="37.8" cy="42" r="1" fill="#fff" />
+    <path d="M24 39q3-2 5 0M35 39q2-2 5 0" fill="none" stroke={D} strokeWidth="1.4" strokeLinecap="round" />
+    <path d="M29.5 49q2.5-2 5 0" fill="none" stroke={D} strokeWidth="1.6" strokeLinecap="round" />
+    <path d="M41 45c1 2 2 3 2 4a2 2 0 0 1-4 0c0-1 1-2 2-4z" fill="#ffffff" stroke={D} strokeWidth="1" /></>
+  if (id === 'tostada') art = <>{grad('#ffe3a8', '#e7a04f', true)}
+    <path className="deco" d="M50 6l2 4.4 4.4 2-4.4 2L50 19l-2-4.6-4.4-2 4.4-2z" fill="#ffe36e" stroke={D} strokeWidth="1.3" strokeLinejoin="round" />
+    <path d="M14 26c-5-1-7-6-5-10 3-6 12-7 23-7s20 1 23 7c2 4 0 9-5 10v24c0 4-3 6-6 6H20c-3 0-6-2-6-6z" fill="#b96a2c" stroke={D} strokeWidth="2.6" strokeLinejoin="round" />
+    <path d="M19 27c-4-1-5-4-4-7 2-4 9-6 17-6s15 2 17 6c1 3 0 6-4 7v21c0 3-2 4-4 4H23c-2 0-4-1-4-4z" fill={fill} />
+    <path d="M18 29h12l1 4h2l1-4h12v3c0 3-2 5-5 5h-3c-2 0-4-2-5-4-1 2-3 4-5 4h-3c-3 0-5-2-5-5z" fill={D} />
+    <path d="M21 31h6M36 31h6" stroke="#7fc4ff" strokeWidth="1.4" strokeLinecap="round" opacity=".8" />
+    <ellipse cx="20" cy="43" rx="4" ry="2.4" fill="#ff6f6f" opacity=".7" /><ellipse cx="44" cy="43" rx="4" ry="2.4" fill="#ff6f6f" opacity=".7" />
+    <path d="M27 44q5 5 10 0" fill="none" stroke={D} strokeWidth="1.8" strokeLinecap="round" /></>
+  if (id === 'sueno') art = <>{grad('#fff6c2', '#ffd24d', true)}
+    <path d="M38 8a24 24 0 1 0 18 38A20 20 0 0 1 38 8z" fill={fill} stroke={D} strokeWidth="2.6" strokeLinejoin="round" />
+    <path d="M16 18c4-9 14-13 22-10-6 4-9 9-9 13z" fill="#7c4dff" stroke={D} strokeWidth="2.2" strokeLinejoin="round" /><circle cx="14" cy="19" r="3.4" fill="#fff" stroke={D} strokeWidth="1.6" />
+    <path d="M19 33q3 2 6 0M29 35q3 2 6 0" fill="none" stroke={D} strokeWidth="1.8" strokeLinecap="round" />
+    <ellipse cx="18" cy="40" rx="3.4" ry="2" fill="#ff8fa8" opacity=".65" /><path d="M23 42q3 2 6 0" fill="none" stroke={D} strokeWidth="1.6" strokeLinecap="round" />
+    <path className="deco" d="M44 16h6l-6 7h6M51 6h4l-4 5h4" fill="none" stroke="#7c4dff" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></>
+  if (id === 'baile') art = <>{grad('#f4e9ff', '#b79cff', true)}
+    <defs><clipPath id={`${gid}-c`}><circle cx="32" cy="36" r="17.5" /></clipPath></defs>
+    <path d="M32 2v14" stroke={D} strokeWidth="2.2" strokeLinecap="round" />
+    <rect x="28.5" y="14" width="7" height="5" rx="1.4" fill="#ffd15c" stroke={D} strokeWidth="1.8" />
+    <circle cx="32" cy="36" r="18" fill={fill} stroke={D} strokeWidth="2.6" />
+    <g clipPath={`url(#${gid}-c)`} opacity=".55">
+      {[22, 28, 34, 40, 46].map(y => <path key={'h' + y} d={`M10 ${y}h44`} stroke="#8a6fd1" strokeWidth=".9" />)}
+      {[16, 22, 28, 34, 40, 46].map(x => <path key={'v' + x} d={`M${x} 16q${(x - 32) * .25} 20 0 40`} fill="none" stroke="#8a6fd1" strokeWidth=".9" />)}
+      {[[17, 23], [41, 23], [23, 47], [41, 41], [35, 47], [17, 35]].map(([x, y]) => <rect key={x + '-' + y} x={x} y={y} width="5" height="5" fill="#ffffff" />)}
+      {[[29, 23], [47, 35], [23, 41]].map(([x, y]) => <rect key={'p' + x + '-' + y} x={x} y={y} width="5" height="5" fill="#ff9ec8" />)}
+    </g>
+    <ellipse cx="24" cy="26" rx="4" ry="2.4" fill="#fff" opacity=".8" transform="rotate(-30 24 26)" />
+    <Face x={32} y={39} />
+    <path className="deco" d="M8 12v9a2.6 2.6 0 1 1-2-2.5V12l6-2v7a2.6 2.6 0 1 1-2-2.5v-4z" fill="#ff5f9e" stroke={D} strokeWidth="1.2" strokeLinejoin="round" />
+    <path className="deco" d="M55 20v8a2.4 2.4 0 1 1-1.8-2.3V20z" fill="#7c4dff" stroke={D} strokeWidth="1.2" strokeLinejoin="round" />
+    <path className="deco" d="M52 6l1.6 3.4 3.4 1.6-3.4 1.6L52 16l-1.6-3.4L47 11l3.4-1.6z" fill="#ffe36e" stroke={D} strokeWidth="1.3" strokeLinejoin="round" /></>
   return <svg className="moodart" viewBox="0 0 64 64" aria-hidden="true" focusable="false"><g transform={`translate(${OFF[id].join(' ')})`}>{art}</g></svg>
 }
 
