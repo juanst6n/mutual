@@ -2,6 +2,10 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.76 (2026-12-20)
+
+La página /diag.html muestra ahora también el tamaño de la ventana, el visualViewport, la zona segura (arriba, derecha, abajo, izquierda), el modo de pantalla y la densidad de píxeles, para comparar la app y la PWA instalada en un iPhone.
+
 ## 0.75 (2026-12-20)
 
 Juegos a pantalla completa: se ocultan la barra de pestañas, la cabecera y la fila del mazo (JUEGOS ya no queda flotando). Parchís y Topo ajustan el tamaño del tablero al hueco disponible, de modo que sus botones inferiores se ven enteros sin desplazar.
