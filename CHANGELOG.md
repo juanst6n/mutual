@@ -2,6 +2,10 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.74 (2026-12-20)
+
+El botón JUEGOS pasa a la fila de «Mi entorno», el último por la derecha. «Mi entorno» ya no ocupa tanto: la franja de mutuals solo aparece si hay estados, y en pantallas estrechas los controles de la fila se compactan.
+
 ## 0.73 (2026-12-20)
 
 Sin hoja de juegos superpuesta: el botón JUEGOS retira el mazo y muestra los juegos en su sitio (otra pulsación devuelve el mazo) y, si no hay mazo, los juegos ocupan su lugar directamente. En iPhone la página no se desplaza; los juegos se desplazan dentro de su zona. El mensaje de estado compartido pierde el botón de cerrar, gana espacio y se desvanece solo al segundo.

@@ -863,7 +863,7 @@ function Card({ card, top, onDecide, fling, onProfile, onHobbies, onBlock }: { c
   )
 }
 
-function MoodStrip({ onGames, gamesOpen }: { onGames: () => void; gamesOpen: boolean }) {
+function MoodStrip() {
   const { t } = useApp()
   const [list, setList] = useState<any[]>([])
   const [names, setNames] = useState<Record<string, { name: string; avatar?: string }>>({})
@@ -883,8 +883,7 @@ function MoodStrip({ onGames, gamesOpen }: { onGames: () => void; gamesOpen: boo
   }, [])
   return (
     <>
-    <div className="moodstrip" role="list" aria-label={t('moodStrip')}>
-      <button type="button" role="listitem" className="stripgames" aria-pressed={gamesOpen} onClick={onGames}>{t('gamesBtn')}</button>
+    {!!list.length && <div className="moodstrip" role="list" aria-label={t('moodStrip')}>
       {list.map(m => {
         const n = names[m.did]
         return (
@@ -894,7 +893,7 @@ function MoodStrip({ onGames, gamesOpen }: { onGames: () => void; gamesOpen: boo
           </button>
         )
       })}
-    </div>
+    </div>}
     </>
   )
 }
@@ -1063,8 +1062,9 @@ export function Deck({ onMatch }: { onMatch: (did: string) => void }) {
         <NearToggle on={nearOnly} disabled={state === 'loading'} onChange={v => { setNearOnly(v); storage.set('nearOnly', v ? '1' : '0'); load(v) }} />
         <button type="button" className="restorebtn deckbtn" aria-label={t('deckRefresh')} title={t('deckRefresh')} disabled={state === 'loading'} onClick={() => load()}><Icon name="renew" /><span>{t('tabDeck')}</span></button>
         <button type="button" className="restorebtn" aria-label={t('restoreCards')} title={t('restoreCards')} disabled={state === 'loading'} onClick={() => { discards.current = new Set(); saveDiscards(); load() }}><Icon name="back" /><span>{t('restoreShort')}</span></button>
+        <button type="button" className="stripgames" aria-pressed={showGames} onClick={() => { if (!idle) setGamesOpen(o => !o) }}>{t('gamesBtn')}</button>
       </div>
-      <MoodStrip gamesOpen={showGames} onGames={() => { if (!idle) setGamesOpen(o => !o) }} />
+      <MoodStrip />
       {showGames && <div ref={gv} className={ios ? 'gamesview' : undefined}><Games /></div>}
       {!showGames && <div className="stack">
         {view.slice().reverse().map(c => <Card key={c.cid} card={c} top={c === view[0]} onDecide={decide} fling={fling} onProfile={setProf} onHobbies={setHob} onBlock={blockCard} />)}
