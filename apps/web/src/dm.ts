@@ -216,3 +216,31 @@ export async function convoInfo(convo: string): Promise<{ unread: number; at: nu
 export async function convoUnread(convo: string): Promise<number> {
   try { const j = await call(`/xrpc/chat.bsky.convo.getConvo?convoId=${encodeURIComponent(convo)}`); return Math.max(0, Number(j?.convo?.unreadCount) || 0) } catch { return 0 }
 }
+
+const MOD_SERVICE = 'did:plc:ar7c4by46qjdydhdevvrndac#atproto_labeler'
+const RT = 'com.atproto.moderation.defs#'
+const REASON_TYPE: Record<string, string> = { acoso: RT + 'reasonRude', amenazas: RT + 'reasonViolation', sexual: RT + 'reasonSexual', suplantacion: RT + 'reasonMisleading', spam: RT + 'reasonSpam', menor: RT + 'reasonViolation', datos_personales: RT + 'reasonOther', discriminacion: RT + 'reasonRude', fraude: RT + 'reasonMisleading', otro: RT + 'reasonOther' }
+
+export async function reportMessage(convoId: string, messageId: string, sender: string, reason: string, detail?: string): Promise<boolean> {
+  try {
+    const r = await xrpc('/xrpc/com.atproto.moderation.createReport', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'atproto-proxy': MOD_SERVICE },
+      body: JSON.stringify({ reasonType: REASON_TYPE[reason] ?? RT + 'reasonOther', ...(detail ? { reason: detail.slice(0, 1500) } : {}), subject: { $type: 'chat.bsky.convo.defs#messageRef', did: sender, convoId, messageId } })
+    })
+    return r.ok
+  } catch { return false }
+}
+
+export async function blockOnBluesky(subject: string): Promise<boolean> {
+  const me = read()
+  if (!me || !subject.startsWith('did:')) return false
+  try {
+    const r = await xrpc('/xrpc/com.atproto.repo.createRecord', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ repo: me, collection: 'app.bsky.graph.block', record: { $type: 'app.bsky.graph.block', subject, createdAt: new Date().toISOString() } })
+    })
+    return r.ok
+  } catch { return false }
+}

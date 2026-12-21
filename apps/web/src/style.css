@@ -1263,3 +1263,5 @@ html.ios .deckbar .stripgames{padding:0 7px;font-size:10px}
 html.ios .gamesview .pch:not(.fs){--pb:min(calc(100vw - 28px),400px,max(180px,calc(var(--gh,700px) - 300px)));--b:var(--pb)}
 
 .appver a{color:inherit;text-decoration:none}
+.cmlist li{display:flex;align-items:center;gap:6px}.cmlist li>button:first-child{flex:1;min-width:0}.cmmod,.cmflag{flex:none;width:48px;min-height:48px;display:inline-grid;place-items:center;padding:0}
+.dmflag{display:inline-grid;place-items:center;width:40px;padding:0}.dmflag svg,.cmmod svg,.cmflag svg{width:20px;height:20px}

@@ -11,7 +11,7 @@ import { shareOptions } from '../../../packages/core/moodshare.ts'
 import { ShareDialog, setPending, takePending, type SharePhase } from './moodshare.tsx'
 import type { Dest } from './share.ts'
 import { Clubs, ClubInvite, syncClubChats } from './clubs.tsx'
-import { FeaturedClubSheet, Onboarding, RenewSheet, Admin, AlertsPanel, Shuffle, People, Deck, Landing, LegalPage, MatchOverlay, Matches, Messages, Settings, Signup } from './views.tsx'
+import { ConsentSheet, FeaturedClubSheet, Onboarding, RenewSheet, Admin, AlertsPanel, Shuffle, People, Deck, Landing, LegalPage, MatchOverlay, Matches, Messages, Settings, Signup } from './views.tsx'
 const ParchisPage = lazy(() => import('./pchonline.tsx'))
 const TopoGame = lazy(() => import('./tponline.tsx').then(x => ({ default: x.TopoGame })))
 import { LOCALES, LOCALE_NAMES, type Key } from '../../../packages/i18n/index.ts'
@@ -208,6 +208,7 @@ function Shell() {
       {content}
       {nav && isMood(me.profile?.mood) && <Pet mood={me.profile.mood} />}
       {nav && <nav className="tabs" aria-label={t('brand')}>{tabs.map(([r, k, icon]) => <a key={r} href={`#/${r === 'deck' ? '' : r}`} aria-current={tab === r ? 'page' : undefined}><span className="ico"><Icon name={icon} />{r === 'matches' && dot && <i className="dot" role="img" aria-label={t('newMatch')} />}{r === 'messages' && dmUnread > 0 && <i className="cnt" role="img" aria-label={t('dmNew')}>{dmUnread > 9 ? '9+' : dmUnread}</i>}{r === 'clubs' && clubUnread > 0 && <i className="cnt" role="img" aria-label={t('clubChatNew', { n: clubUnread })}>{clubUnread > 9 ? '9+' : clubUnread}</i>}</span>{t(k)}</a>)}</nav>}
+      {nav && !legalPage && me.profile && !me.profile.suspended && config.consentVersion && me.profile.consentVersion !== config.consentVersion && <ConsentSheet />}
       {nav && me.profile && !me.profile.wideAsked && !me.profile.suspended && !match && <Onboarding onDone={on => { if (on) setDeckKey(k => k + 1) }} />}
       {replay && nav && me.profile?.wideAsked && !match && <Onboarding replay onClose={() => setReplay(false)} onDone={on => { if (on !== !!me.profile?.wide) setDeckKey(k => k + 1) }} />}
       {nav && me.profile?.wideAsked && !me.profile.suspended && !match && !renew && !replay && <FeaturedClubSheet />}

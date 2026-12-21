@@ -2,6 +2,14 @@ export type NewsLocale = 'ca' | 'gl' | 'eu' | 'de' | 'fr' | 'it'
 export type NewsText = Record<NewsLocale, string>
 
 export const NEWS_TR: Record<number, NewsText> = {
+  66: {
+    ca: "Novetat: pots denunciar i bloquejar qualsevol persona des dels xats i les llistes de membres, i enviar la denúncia també a la moderació de Bluesky. Mutual passa a ser un servei de Kripties Fundación i hem actualitzat les condicions i la política de privacitat: caldrà que les acceptis de nou.",
+    gl: "Novidade: podes denunciar e bloquear calquera persoa desde os chats e as listas de membros, e enviar a denuncia tamén á moderación de Bluesky. Mutual pasa a ser un servizo de Kripties Fundación e actualizamos as condicións e a política de privacidade: terás que aceptalas de novo.",
+    eu: "Berritasuna: edonor salatu eta blokea dezakezu txatetatik eta kideen zerrendetatik, eta salaketa Bluesky-ren moderazioari ere bidali. Mutual Kripties Fundación-en zerbitzua izango da eta baldintzak eta pribatutasun-politika eguneratu ditugu: berriz onartu beharko dituzu.",
+    de: "Neu: Du kannst jede Person aus Chats und Mitgliederlisten melden und blockieren und die Meldung auch an die Moderation von Bluesky senden. Mutual ist jetzt ein Dienst von Kripties Fundación und wir haben die Nutzungsbedingungen und die Datenschutzerklärung aktualisiert: Du musst sie erneut akzeptieren.",
+    fr: "Nouveau : tu peux signaler et bloquer n'importe qui depuis les discussions et les listes de membres, et envoyer aussi le signalement à la modération de Bluesky. Mutual devient un service de Kripties Fundación et nous avons mis à jour les conditions et la politique de confidentialité : tu devras les accepter de nouveau.",
+    it: "Novità: puoi segnalare e bloccare chiunque dalle chat e dalle liste dei membri e inviare la segnalazione anche alla moderazione di Bluesky. Mutual diventa un servizio di Kripties Fundación e abbiamo aggiornato le condizioni e l'informativa sulla privacy: dovrai accettarle di nuovo."
+  },
   65: {
     ca: "Novetat: més jocs i més clubs. Pantalla completa al Tapís, el Parchís i el Topo. Al Parchís pots triar la teva mascota com a fitxa i activar el mode automàtic si el teu rival triga a moure. Qui administra un club pot fixar un missatge, i els enllaços dels xats ja s'obren. En retar un mutual pots avisar també el grup «Juega con mutuals» o per Bluesky, i les partides pendents apareixen a Jocs.",
     gl: "Novidade: máis xogos e máis clubs. Pantalla completa no Tapiz, o Parchís e o Topo. No Parchís podes escoller a túa mascota como ficha e activar o modo automático se o teu rival tarda en mover. Quen administra un club pode fixar unha mensaxe, e as ligazóns dos chats xa se abren. Ao retar un mutual podes avisar tamén o grupo «Juega con mutuals» ou por Bluesky, e as partidas pendentes aparecen en Xogos.",

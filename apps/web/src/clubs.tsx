@@ -7,7 +7,7 @@ import { CLUB_GENERAL } from '../../../packages/core/clubs.ts'
 import type { Key } from '../../../packages/i18n/index.ts'
 import { hobbyName } from '../../../packages/i18n/web.ts'
 import * as dm from './dm.ts'
-import { DmSheet, ProfileSheet } from './views.tsx'
+import { DmSheet, ModerationSheet, ProfileSheet } from './views.tsx'
 
 interface Club { id: string; name: string; hobby: string; mode: 'presencial' | 'virtual'; city: string | null; mascot: MoodId; mod: string; pin?: string; convoId: string | null; status: string; open?: boolean; mutuals?: number; role?: string; members?: number; pending?: number; lastProp?: number; joinedAt?: number; expiresAt?: number; invitedBy?: string }
 interface Detail { club: Club; mod: boolean; members: { did: string; role: string; joinedAt: number }[]; props: { id: string; did: string; title: string; day: string | null; going: number; mine: boolean }[]; requests: { did: string; invitedBy: string | null; at: number }[]; offer: { expiresAt: number } | null }
@@ -210,6 +210,7 @@ function ClubDetail({ id }: { id: string }) {
   const [extra, setExtra] = useState<string[]>([])
   const [prop, setProp] = useState<{ title: string; day: string } | null>(null)
   const [rep, setRep] = useState<{ reason: string; detail: string } | null>(null)
+  const [modT, setModT] = useState<{ did: string; name: string } | null>(null)
   const [chat, setChat] = useState(false)
   const [mut, setMut] = useState<{ did: string }[] | null>(null)
   const [sent, setSent] = useState<string[]>([])
@@ -295,7 +296,8 @@ function ClubDetail({ id }: { id: string }) {
         <span className="cmasc big" aria-hidden="true"><MoodArt id={c.mascot} /></span>
         <div><h1>{c.name}</h1><Tags c={c} /><span className="muted small">{t('clubMembersN', { n: d.members.length })} · {t('clubModBy', { who: who(names, c.mod) })}</span></div>
       </div>
-      {c.status === 'suspended' && <p className="error notice" role="status">{t('clubSuspended')}</p>}
+      {c.status === 'suspended' && <p className="error notice" role="status">{t('clubSuspended')}{(c as any).suspension ? ' ' + t('suspClub', { reason: (c as any).suspension.reason || t('suspNoReason'), date: fmtDate((c as any).suspension.at, locale) }) : ''}</p>}
+      {modT && <ModerationSheet did={modT.did} name={modT.name} onClose={() => setModT(null)} />}
       {c.status === 'succession' && !d.offer && <p className="cnote warn">{t('clubSuccessionWait')}</p>}
       {d.offer && (
         <section className="coffer" aria-labelledby="coffer">
@@ -367,7 +369,7 @@ function ClubDetail({ id }: { id: string }) {
       <section aria-labelledby="cmem">
         <h2 id="cmem">{t('clubMembers')}</h2>
         <ul className="cmembers">{d.members.map(m => (
-          <li key={m.did}><button type="button" className="nick" onClick={() => setProf(m.did)}>{who(names, m.did)}</button>{m.did === c.mod && <span className="cmodtag">{t('clubModerator')}</span>}{d.mod && m.did !== me.did && <button type="button" className="ghost small" disabled={busy} onClick={() => kick(m.did)}>{t('clubKick')}</button>}</li>
+          <li key={m.did}><button type="button" className="nick" onClick={() => setProf(m.did)}>{who(names, m.did)}</button>{m.did === c.mod && <span className="cmodtag">{t('clubModerator')}</span>}{m.did !== me.did && <button type="button" className="ghost small cmflag" aria-label={t('modMsgAct')} title={t('modMsgAct')} onClick={() => setModT({ did: m.did, name: who(names, m.did) })}><Icon name="flag" /></button>}{d.mod && m.did !== me.did && <button type="button" className="ghost small" disabled={busy} onClick={() => kick(m.did)}>{t('clubKick')}</button>}</li>
         ))}</ul>
       </section>
       {rep ? (

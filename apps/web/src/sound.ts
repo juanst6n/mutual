@@ -1,5 +1,5 @@
 import { reducedMotion, storage } from './app.tsx'
-import { haptic, type HapticKind } from './native.ts'
+import { haptic, inApp, type HapticKind } from './native.ts'
 
 type Kind = 'mutual' | 'bell' | 'deck' | 'buzz'
 
@@ -51,6 +51,12 @@ export function initSound() {
   const on = () => wake()
   for (const ev of ['touchend', 'pointerup', 'click', 'keydown']) addEventListener(ev, on, { passive: true, capture: true })
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ctx && ctx.state !== 'running') void ctx.resume().catch(() => {}) })
+  if (inApp()) {
+    wake()
+    for (const ms of [250, 900, 2500]) setTimeout(wake, ms)
+    addEventListener('pageshow', wake)
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wake() })
+  }
 }
 
 function tone(a: AudioContext, out: AudioNode, type: OscillatorType, f0: number, f1: number, at: number, dur: number, vol: number) {

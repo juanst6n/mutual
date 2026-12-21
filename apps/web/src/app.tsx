@@ -57,6 +57,7 @@ const ICONS: Record<string, ReactNode> = {
   matches: <><circle cx="9" cy="12" r="6.5" /><circle cx="15" cy="12" r="6.5" /></>,
   settings: <><path d="M4 7h9M17 7h3M4 17h3M11 17h9" /><circle cx="15" cy="7" r="2" /><circle cx="9" cy="17" r="2" /></>,
   x: <path d="M6 6l12 12M18 6 6 18" />,
+  flag: <><path d="M5 21V4" /><path d="M5 4h11l-2 4 2 4H5" /></>,
   xsq: <><rect x="3.5" y="3.5" width="17" height="17" rx="4.5" /><path d="M9 9l6 6M15 9l-6 6" /></>,
   heart: <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10Z" />,
   check: <path d="M5 12.5 10 17.5 19 7" />,

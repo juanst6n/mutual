@@ -7,6 +7,7 @@ import { NEWS, NEWS_DEFAULT_SEEN, type NewsItem } from '../../../packages/core/n
 import { canMessage } from '../../../packages/core/chat.ts'
 import { api, clubConvos, ApiError, myChat, fetchPosts, type PostsResult, enablePush, pushSupported, dropNativePush, feedbackLinks, FEEDBACK_HANDLE, testPush, fmtDate, followsPage, searchPeople, pickedKey, type Person, BskyMark, Icon, loadGraph, relFor, type Rel, Logo, madridYm, profilesFor, publicProfile, reducedMotion, storage, useAction, useApp } from './app.tsx'
 import { HOBBIES } from '../../../packages/core/hobbies.ts'
+import { offensive } from '../../../packages/core/filter.ts'
 import { isMood, type MoodId } from '../../../packages/core/moods.ts'
 import { CLUB_GENERAL } from '../../../packages/core/clubs.ts'
 import { MoodArt } from './moods.tsx'
@@ -184,21 +185,20 @@ export function Signup() {
   const { t, reload } = useApp()
   const [p, setP] = useState(false)
   const [v, setV] = useState(false)
-  const [c, setC] = useState({ adult: false, consent: false, monthly: false })
+  const [c, setC] = useState({ adult: false, privacy: false, consent: false, monthly: false })
   const [busy, act] = useAction()
-  const ready = (p || v) && c.adult && c.consent && c.monthly
+  const ready = (p || v) && c.adult && c.privacy && c.consent && c.monthly
   return (
     <main>
       <h1>{t('joinTitle')}</h1>
       <ModePicker presencial={p} virtual={v} onChange={(a, b) => { setP(a); setV(b) }} hideTitle />
       <div className="checks">
-        {([['adult', 'adult'], ['consent', 'terms'], ['monthly', 'monthly']] as const).map(([k, key]) =>
-          <label className="check" key={k}><input type="checkbox" checked={c[k]} onChange={e => setC({ ...c, [k]: e.target.checked })} /><span>{t(key)}{k === 'consent' && <> <a href="#/legal/conditions">{t('conditions')}</a></>}</span></label>)}
+        {([['adult', 'adult'], ['privacy', 'privacyRead'], ['consent', 'terms'], ['monthly', 'monthly']] as const).map(([k, key]) =>
+          <label className="check" key={k}><input type="checkbox" checked={c[k]} onChange={e => setC({ ...c, [k]: e.target.checked })} /><span>{t(key)}{k === 'privacy' && <> <a href="#/legal/privacy">{t('privacy')}</a></>}{k === 'consent' && <> <a href="#/legal/conditions">{t('conditions')}</a></>}</span></label>)}
       </div>
-      <p className="muted small">{t('privacyInfo')} <a href="#/legal/privacy">{t('privacy')}</a>.</p>
       <p className="muted small">{t('revealInfo')}</p>
       <p className="muted small">{t('ageNote')} {t('hobbiesLater')}</p>
-      <button className="primary big sticky" disabled={busy || !ready} onClick={() => act(async () => { await api('profile', 'PUT', { presencial: p, virtual: v, hobbies: [], adult: c.adult, consent: c.consent, monthly: c.monthly }); await reload(); location.hash = '#/people' })}>{t('joinGo')}</button>
+      <button className="primary big sticky" disabled={busy || !ready} onClick={() => act(async () => { await api('profile', 'PUT', { presencial: p, virtual: v, hobbies: [], adult: c.adult, privacy: c.privacy, consent: c.consent, monthly: c.monthly }); await reload(); location.hash = '#/people' })}>{t('joinGo')}</button>
       <LegalLinks />
     </main>
   )
@@ -332,6 +332,26 @@ export function FeaturedClubSheet() {
   )
 }
 
+export function ConsentSheet() {
+  const { t, config, reload } = useApp()
+  const [a, setA] = useState(false)
+  const [b, setB] = useState(false)
+  const [busy, act] = useAction()
+  return (
+    <Portal><div className="overlay" role="dialog" aria-modal="true" aria-labelledby="rc-title">
+      <div className="sheet">
+        <div className="sheet-body">
+          <h2 id="rc-title">{t('reconsentTitle')}</h2>
+          <p>{t('reconsentText')}</p>
+          <label className="check"><input type="checkbox" checked={a} onChange={e => setA(e.target.checked)} /><span>{t('privacyRead')} <a href="#/legal/privacy">{t('privacy')}</a></span></label>
+          <label className="check"><input type="checkbox" checked={b} onChange={e => setB(e.target.checked)} /><span>{t('terms')} <a href="#/legal/conditions">{t('conditions')}</a></span></label>
+          <button type="button" className="primary big" disabled={busy || !a || !b} onClick={() => act(async () => { await api('consent', 'POST', { accept: true, privacy: true, version: config.consentVersion }); await reload() })}>{t('reconsentGo')}</button>
+        </div>
+      </div>
+    </div></Portal>
+  )
+}
+
 export function RenewSheet({ onClose }: { onClose: () => void }) {
   const { t, me, reload } = useApp()
   const [busy, act] = useAction()
@@ -381,11 +401,59 @@ export function RelTag({ rel }: { rel: Rel | null }) {
 }
 
 
+const MOD_REASONS = ['acoso', 'amenazas', 'sexual', 'suplantacion', 'spam', 'menor', 'datos_personales', 'discriminacion', 'fraude', 'otro'] as const
+
+export function ModerationSheet({ did, name, msg, onClose }: { did: string; name: string; msg?: { convo: string; id: string }; onClose: () => void }) {
+  const { t, me } = useApp()
+  const [reason, setReason] = useState<string>('acoso')
+  const [detail, setDetail] = useState('')
+  const [sendB, setSendB] = useState(true)
+  const [blockM, setBlockM] = useState(false)
+  const [blockB, setBlockB] = useState(false)
+  const [done, setDone] = useState('')
+  const [dm, setDm] = useState<typeof import('./dm.ts') | null>(null)
+  const [conn, setConn] = useState(false)
+  const [busy, act] = useAction()
+  useEffect(() => { import('./dm.ts').then(m => { setDm(m); setConn(m.isConnected(me.did)) }).catch(() => {}) }, [me.did])
+  useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }; addEventListener('keydown', k, true); return () => removeEventListener('keydown', k, true) }, [onClose])
+  const short = reason === 'otro' && detail.trim().length < 3
+  const doBlock = async () => { await api('block', 'POST', { did }); if (blockB && dm && conn) await dm.blockOnBluesky(did) }
+  const report = () => act(async () => {
+    await api('report', 'POST', reason === 'otro' ? { did, reason, detail } : { did, reason })
+    let ok = true
+    if (msg && sendB && dm && conn) ok = await dm.reportMessage(msg.convo, msg.id, did, reason, reason === 'otro' ? detail : undefined)
+    if (blockM) await doBlock()
+    setDone(t(ok ? 'modDone' : 'modBskyFail'))
+  })
+  const only = () => act(async () => { await doBlock(); setDone(t('modBlockedDone')) })
+  const bskyCheck = (on: boolean, set: (v: boolean) => void, key: Key) => conn ? <label className="check"><input type="checkbox" checked={on} onChange={e => set(e.target.checked)} /><span>{t(key)}</span></label> : null
+  return (
+    <Portal><div className="overlay" role="dialog" aria-modal="true" aria-labelledby="mod-title" onClick={e => { if (e.target === e.currentTarget) onClose() }}>
+      <div className="sheet">
+        <div className="sheet-body">
+          <div className="phead"><div className="who"><h2 id="mod-title">{t('modTitle', { name })}</h2></div><button type="button" className="ghost xbtn" onClick={onClose} aria-label={t('close')} title={t('close')}><Icon name="xsq" /></button></div>
+          {done ? <><p role="status">{done}</p><button type="button" className="primary" onClick={onClose}>{t('close')}</button></> : <>
+            <label>{t('reason')}<select value={reason} onChange={e => setReason(e.target.value)}>{MOD_REASONS.map(r => <option key={r} value={r}>{t(r as Key)}</option>)}</select></label>
+            {reason === 'otro' && <label>{t('reportDetail')}<textarea className="reportdetail" rows={4} maxLength={500} value={detail} onChange={e => setDetail(e.target.value)} aria-describedby="mdh" /><span id="mdh" className="muted small">{t('reportDetailHint')} {detail.length}/500</span></label>}
+            {!!msg && bskyCheck(sendB, setSendB, 'modSendBsky')}
+            <label className="check"><input type="checkbox" checked={blockM} onChange={e => setBlockM(e.target.checked)} /><span>{t('modBlockToo')}</span></label>
+            {blockM && bskyCheck(blockB, setBlockB, 'modBlockBsky')}
+            <p className="muted small">{t('reportNotice')}</p>
+            <div className="row"><button type="button" className="primary" disabled={busy || short} onClick={report}>{t('report')}</button><button type="button" className="ghost" disabled={busy} onClick={only}>{t('modBlockOnly')}</button></div>
+            {!blockM && bskyCheck(blockB, setBlockB, 'modBlockBsky')}
+          </>}
+        </div>
+      </div>
+    </div></Portal>
+  )
+}
+
 function ClubMembers({ convo, onClose }: { convo: string; onClose: () => void }) {
   const { t, me } = useApp()
   const [list, setList] = useState<{ did: string; role: string; name: string; handle: string; avatar?: string }[] | null>(null)
   const [err, setErr] = useState(false)
   const [prof, setProf] = useState<any>(null)
+  const [modT, setModT] = useState<{ did: string; name: string } | null>(null)
   useEffect(() => {
     let ok = true
     ;(async () => {
@@ -413,10 +481,10 @@ function ClubMembers({ convo, onClose }: { convo: string; onClose: () => void })
             {m.avatar ? <img className="avatar" src={m.avatar} alt="" /> : <span className="avatar" aria-hidden="true">{(m.name || '?')[0]?.toUpperCase()}</span>}
             <span className="cmtxt"><b>{m.did === me.did ? t('pchYou') : m.name || t('someone')}</b>{!!m.handle && <small>@{m.handle}</small>}</span>
             {m.role === 'mod' && <small className="cmrole">{t('clubModTag')}</small>}
-          </button></li>)}</ul>}
+          </button>{m.did !== me.did && <button type="button" className="ghost xbtn cmmod" aria-label={t('modMsgAct')} title={t('modMsgAct')} onClick={() => setModT({ did: m.did, name: m.name || m.handle || t('someone') })}><Icon name="flag" /></button>}</li>)}</ul>}
         </div>
       </div>
-    </div>{prof && <ProfileSheet card={prof} onClose={() => setProf(null)} />}</Portal>
+    </div>{prof && <ProfileSheet card={prof} onClose={() => setProf(null)} />}{modT && <ModerationSheet did={modT.did} name={modT.name} onClose={() => setModT(null)} />}</Portal>
   )
 }
 
@@ -450,6 +518,8 @@ export function DmSheet({ did, name, group, onProfile, onClose, pin, canPin, onP
   const [convo, setConvo] = useState<string | null>(null)
   const [msgs, setMsgs] = useState<import('./dm.ts').Msg[] | null>(null)
   const [pick, setPick] = useState<string | null>(null)
+  const [modT, setModT] = useState<{ did: string; name: string; msg: { convo: string; id: string } } | null>(null)
+  const [off, setOff] = useState(false)
   const [text, setText] = useState('')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState(false)
@@ -488,6 +558,8 @@ export function DmSheet({ did, name, group, onProfile, onClose, pin, canPin, onP
     e.preventDefault()
     const v = text.trim()
     if (!dm || !v || busy) return
+    if (offensive(v)) { setOff(true); return }
+    setOff(false)
     setBusy(true); setErr(false)
     try { const id = group ? (await dm.sendTo(group, v), group) : await dm.send(did, convo, v); setConvo(id); setText(''); setMsgs(await dm.messages(id, me.did)) } catch { setErr(true) }
     setBusy(false)
@@ -517,7 +589,7 @@ export function DmSheet({ did, name, group, onProfile, onClose, pin, canPin, onP
               {msgs?.map((m, i) => <div key={m.id} className={(m.mine ? 'dmrow me' : 'dmrow') + (pick === m.id ? ' picking' : '')}>
                 {!!group && !m.mine && m.from !== msgs[i - 1]?.from && <span className="dmfrom">{who.get(m.from) ?? ''}</span>}
                 <div role="button" tabIndex={0} className={m.mine ? 'dmmsg me' : 'dmmsg'} aria-haspopup="true" aria-expanded={pick === m.id} onClick={() => setPick(pick === m.id ? null : m.id)} onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); setPick(pick === m.id ? null : m.id) } }}><Linked text={m.text} /></div>
-                {pick === m.id && <div className="dmpick" role="group" aria-label={t('dmReact')}>{!!group && canPin && <button type="button" className="dmpinbtn" onClick={() => void doPin(m.text)}>{t('dmPin')}</button>}{dm!.REACTIONS.map(v => <button key={v} type="button" className={m.reactions.some(r => r.mine && r.value === v) ? 'on' : ''} aria-pressed={m.reactions.some(r => r.mine && r.value === v)} onClick={() => { void react(m, v) }}>{v}</button>)}</div>}
+                {pick === m.id && <div className="dmpick" role="group" aria-label={t('dmReact')}>{!!group && canPin && <button type="button" className="dmpinbtn" onClick={() => void doPin(m.text)}>{t('dmPin')}</button>}{!m.mine && !!convo && !!m.from && <button type="button" className="dmpinbtn dmflag" aria-label={t('modMsgAct')} title={t('modMsgAct')} onClick={() => { setPick(null); setModT({ did: m.from, name: group ? (who.get(m.from) ?? name) : name, msg: { convo, id: m.id } }) }}><Icon name="flag" /></button>}{dm!.REACTIONS.map(v => <button key={v} type="button" className={m.reactions.some(r => r.mine && r.value === v) ? 'on' : ''} aria-pressed={m.reactions.some(r => r.mine && r.value === v)} onClick={() => { void react(m, v) }}>{v}</button>)}</div>}
                 {!!m.reactions.length && <div className="dmreacts">{m.reactions.map(r => <button key={r.value} type="button" className={r.mine ? 'dmreact mine' : 'dmreact'} aria-pressed={r.mine} aria-label={`${r.value} ${r.count}`} onClick={() => { void react(m, r.value) }}>{r.value}{r.count > 1 && <b>{r.count}</b>}</button>)}</div>}
               </div>)}
             </div>
@@ -527,11 +599,13 @@ export function DmSheet({ did, name, group, onProfile, onClose, pin, canPin, onP
             </form>}
           </>}
           {err && <p className="muted small" role="alert">{t('dmError')}</p>}
+          {off && <p className="muted small" role="alert">{t('err_offensive')}</p>}
           <div className="dmfoot">
             {onProfile ? <button type="button" className="ghost" onClick={onProfile}>{t('dmProfile')}</button> : <span />}
           </div>
           {pchIn && <Suspense fallback={null}><ChallengeSheet did={did} name={name} onClose={() => setPchIn(null)} /></Suspense>}
           {members && group && <ClubMembers convo={group} onClose={() => setMembers(false)} />}
+          {modT && <ModerationSheet did={modT.did} name={modT.name} msg={modT.msg} onClose={() => setModT(null)} />}
         </div>
       </div>
     </div></Portal>
@@ -1308,6 +1382,7 @@ export function Settings() {
       <section className="panel">
         <h2>{t('status')}</h2>
         <p>{p.suspended ? t('suspended') : t('active')}. {t('validUntil')} {fmtDate(p.validUntil, locale)}.</p>
+        {p.suspended && <div className="notice error" role="status"><b>{t('suspTitle')}</b><p>{t('suspBody', { reason: p.suspension?.reason || t('suspNoReason'), date: p.suspension?.at ? fmtDate(p.suspension.at, locale) : '' })}</p></div>}
         {showRenew && <><p className="muted">{t(days === 1 ? 'windowDay' : 'windowDays', { n: days })} {t('windowText')}</p><button className="primary" disabled={busy} onClick={() => act(async () => { await api('renew', 'POST'); await reload(); setMsg(t('renewed')) })}><Icon name="renew" />{t('renew')}</button></>}
         {me.window.renewed && me.window.open && <p className="muted">{t('renewed')}</p>}
       <div className="substatus">
