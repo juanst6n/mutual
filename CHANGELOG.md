@@ -2,6 +2,10 @@
 
 Mutual uses a simple `0.N` version number that increases with each deployment. The current number is shown, discreetly, at the bottom of the Settings screen and lives in `packages/core/version.ts`. Each release is tagged `v0.N`.
 
+## 0.80 (2026-12-21)
+
+El mazo deja de mostrar a quien el usuario ha bloqueado en Bluesky, a quien lo ha bloqueado a él y a quien está bloqueado por lista de moderación, también en «personas con las que no tengo relación» y en la segunda línea de contactos. La comprobación usa los campos de bloqueo de `getRelationships`, que antes se ignoraban, y también se aplica al marcar interés. Si Bluesky no responde, el mazo falla cerrado.
+
 ## 0.79 (2026-12-21)
 
 Moderación y textos legales. Se puede denunciar y bloquear a cualquier persona desde una tarjeta, un chat o la lista de miembros de un club; la denuncia de un mensaje puede enviarse también a la moderación de Bluesky y el bloqueo publicarse en Bluesky, siempre por elección de la persona. Los nombres de club, mensajes fijados, propuestas y mensajes escritos en la aplicación se rechazan si contienen términos de la lista de palabras ofensivas. Al suspender un perfil o un club se guarda y muestra el motivo y la fecha, y se guarda durante 365 días una huella del DID para impedir un nuevo registro (migración 0026). Textos legales en versión 1.0 con Kripties Fundación como responsable; el registro pide por separado edad, lectura de la política de privacidad y aceptación de las condiciones, y las personas ya registradas deben aceptar de nuevo (`POST /api/consent`). En la app de iPhone el sonido queda activo desde el inicio sin esperar a un toque en la web integrada.

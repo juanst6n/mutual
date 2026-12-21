@@ -3,7 +3,7 @@ import { offensive } from '../../../packages/core/filter.ts'
 import { createSession, currentUser, oauthClient, type Me } from './auth.ts'
 import { apnsReady, pushReady, sendApns, sendPushDetailed, validApnsToken, validEndpoint, webPushReady, type ApnsEnv, type PushResult, type PushUrgency } from './push.ts'
 import { pushLang, pushMessage, type PeekInfo } from './pushtext.ts'
-import { relatedDids, verifyCandidates } from './graph.ts'
+import { blockedOnBluesky, relatedDids, verifyCandidates } from './graph.ts'
 import { atlasCity } from './atlas.ts'
 import { pchBlock, pchErase, pchPass, pchPeek, pchPurge, pchRoutes, type PchDeps } from './parchis.ts'
 import { tpBlock, tpErase, tpPass, tpPeek, tpPurge, tpRoutes } from './topo.ts'
@@ -358,6 +358,9 @@ route('POST', '/api/deck', async ({ env, req, me, now, wait }) => {
   const out: any[] = []
   for (const c of rest) verified.add(c.did)
   pool.push(...rest)
+  if (!devMode(env) && pool.length) {
+    try { for (const d of await blockedOnBluesky(me.did, pool.map(c => c.did).filter(d => verified.has(d)), fetch, appview(env))) verified.delete(d) } catch (e) { console.log('graph_failed', (e as Error).message.slice(0, 40)); return fail(502, 'graph_unavailable') }
+  }
   for (const c of pool) {
     if (!verified.has(c.did)) continue
     out.push({ cid: (await hmac(env.HMAC_SECRET, 'cid', me.did, c.did)).slice(0, 24), did: c.did, presencial: c.presencial && prof!.presencial, virtual: c.virtual && prof!.virtual, hobbies: c.hobbies, common: sharedHobbies(prof!.hobbies, c.hobbies), langs: c.langs, langCommon: sharedLangs(prof!.langs, c.langs) })
@@ -378,7 +381,7 @@ route('POST', '/api/like', async ({ env, req, me, now, wait }) => {
   const blocked = await blockedSets(env, me.did, dids, env.HMAC_SECRET)
   let cands = dids.filter(x => live.has(x) && !blocked.has(x))
   if (cands.length && !devMode(env)) {
-    try { const ok = await relatedDids(me.did, cands, fetch, appview(env), 'following'); cands = cands.filter(d => ok.has(d)) } catch (e) { console.log('graph_failed', (e as Error).message.slice(0, 40)); return fail(502, 'graph_unavailable') }
+    try { const ok = await relatedDids(me.did, cands, fetch, appview(env), 'following', true); cands = cands.filter(d => ok.has(d)) } catch (e) { console.log('graph_failed', (e as Error).message.slice(0, 40)); return fail(502, 'graph_unavailable') }
   }
   const mine = new Map<string, string>()
   const back = new Map<string, string>()

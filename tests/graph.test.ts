@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { relatedDids, verifyCandidates } from '../apps/worker/src/graph.ts'
+import { blockedOnBluesky, relatedDids, verifyCandidates } from '../apps/worker/src/graph.ts'
 
 const fake = (rel: Record<string, { following?: string; followedBy?: string }>, status = 200): typeof fetch =>
   (async (url: string) => {
@@ -77,5 +77,25 @@ describe('filtro de mutuals', () => {
     const v = await verifyCandidates('did:plc:me', ['did:plc:a'], new Map([['did:plc:z', 'did:plc:a']]), f, undefined, true)
     expect([...v]).toEqual(['did:plc:a'])
     expect(calls).toBe(1)
+  })
+})
+
+describe('bloqueos en Bluesky', () => {
+  const rel = (m: Record<string, object>): typeof fetch => (async (url: string) => new Response(JSON.stringify({ relationships: new URL(url).searchParams.getAll('others').map(d => ({ did: d, ...(m[d] ?? {}) })) }))) as any
+  it('blockedOnBluesky detecta bloqueo en ambos sentidos y por lista', async () => {
+    const r = await blockedOnBluesky('did:plc:me', ['did:plc:a', 'did:plc:b', 'did:plc:c', 'did:plc:d', 'did:plc:e'], rel({ 'did:plc:a': { blocking: 'at://x' }, 'did:plc:b': { blockedBy: true }, 'did:plc:c': { blockingByList: 'at://l' }, 'did:plc:d': { following: 'at://f' } }))
+    expect([...r].sort()).toEqual(['did:plc:a', 'did:plc:b', 'did:plc:c'])
+  })
+  it('relatedDids descarta bloqueados solo cuando se pide', async () => {
+    const f = rel({ 'did:plc:a': { following: 'at://x', blocking: 'at://b' }, 'did:plc:b': { following: 'at://y' } })
+    expect([...await relatedDids('did:plc:me', ['did:plc:a', 'did:plc:b'], f)].sort()).toEqual(['did:plc:a', 'did:plc:b'])
+    expect([...await relatedDids('did:plc:me', ['did:plc:a', 'did:plc:b'], f, undefined, 'any', true)]).toEqual(['did:plc:b'])
+  })
+  it('verifyCandidates no muestra a quien el usuario bloqueó aunque lo siga', async () => {
+    const f = rel({ 'did:plc:a': { following: 'at://x', blocking: 'at://b' }, 'did:plc:b': { followedBy: 'at://y' } })
+    expect([...await verifyCandidates('did:plc:me', ['did:plc:a', 'did:plc:b'], new Map(), f)]).toEqual(['did:plc:b'])
+  })
+  it('falla cerrado si Bluesky responde error', async () => {
+    await expect(blockedOnBluesky('did:plc:me', ['did:plc:a'], (async () => new Response('', { status: 500 })) as any)).rejects.toThrow()
   })
 })
